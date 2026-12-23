@@ -22,7 +22,11 @@ import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
-import { contentWidth, fitFontSize, tagFontMm, LABEL_FONT_MM, TAG_GAP_MM, VERTICAL_TEXT_DEG } from "../render/toSvg";
+import {
+  contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm,
+  LABEL_FONT_MM, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
+} from "../render/toSvg";
+import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { clampZoom } from "./zoom";
 
 export interface Selection {
@@ -110,7 +114,7 @@ export default function FabricStage(props: Props) {
     const cw = canvas.getWidth();
     const ch = canvas.getHeight();
     const W = contentWidth(ref.current.model); // include the row-dimension margin
-    const H = ref.current.model.plate.height_mm;
+    const H = contentHeight(ref.current.model, ref.current.library);
     if (cw <= 0 || ch <= 0) return;
     const pad = 24;
     const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - 2 * pad) / H));
@@ -388,6 +392,9 @@ export default function FabricStage(props: Props) {
         : tightIds.has(id) ? { stroke: "#e08600", strokeWidth: 1.0, fill: "#fff3e0" }
           : {};
 
+    // a size nobody confirmed is drawn dashed (same dashes as the exports)
+    const dashFor = (key: string) => (sizeUnconfirmed(library[key]) ? { strokeDashArray: [...UNCONFIRMED_DASH_MM] } : {});
+
     for (const d of model.ducts) {
       const horizontal = d.rot_deg % 180 === 0;
       const w = horizontal ? d.length_mm : d.width_mm;
@@ -419,14 +426,16 @@ export default function FabricStage(props: Props) {
       // one interactive rect spanning the whole run (incl. caps) = the drag/select target
       canvas.add(tag({ id: g.id, kind: "group", offX: +(g.x_mm - layout.bbox.x).toFixed(2), offY: +(g.y_mm - layout.bbox.y).toFixed(2) }, new Rect({
         left: layout.bbox.x, top: layout.bbox.y, width: layout.bbox.w, height: layout.bbox.h,
-        fill: "#ffffff", stroke: "#222", strokeWidth: 0.4, ...EQUIP_OPTS, ...styleFor(g.id),
+        // no frame when a piece is dashed: it would hide the dashes, and the exports draw none
+        fill: "#ffffff", stroke: layout.pieces.some((p) => sizeUnconfirmed(library[p.lib_key])) ? null : "#222",
+        strokeWidth: 0.4, ...EQUIP_OPTS, ...styleFor(g.id),
       })));
       // piece outlines (members + caps) + member auto-numbers, matching the exports
       const capMm = tagFontMm(item.band);
       for (const p of layout.pieces) {
         canvas.add(new Rect({
           left: p.x_mm, top: p.y_mm, width: p.w, height: p.h,
-          fill: "transparent", stroke: "#555", strokeWidth: 0.25,
+          fill: "transparent", stroke: "#555", strokeWidth: 0.25, ...dashFor(p.lib_key),
           selectable: false, evented: false, originX: "left", originY: "top",
         }));
         if (p.kind === "member" && g.tag_start) {
@@ -447,7 +456,7 @@ export default function FabricStage(props: Props) {
       const f = item ? rotatedFootprint(libItemSize(item), el.rot_deg) : { w: 10, h: 10 };
       canvas.add(tag({ id: el.id, kind: "element" }, new Rect({
         left: el.x_mm, top: el.y_mm, width: f.w, height: f.h,
-        fill: item ? "#ffffff" : "#fdecec", stroke: item ? "#222" : "#c00", strokeWidth: 0.4, ...EQUIP_OPTS, ...styleFor(el.id),
+        fill: item ? "#ffffff" : "#fdecec", stroke: item ? "#222" : "#c00", strokeWidth: 0.4, ...dashFor(el.lib_key), ...EQUIP_OPTS, ...styleFor(el.id),
       })));
       // a stopper carrying a label plate renders plain WHITE (skip its DXF graphic) so the
       // label's marker text reads clearly on top
@@ -519,6 +528,13 @@ export default function FabricStage(props: Props) {
         borderColor: "#2f6fed",
       });
       canvas.add(tag({ id: l.id, kind: "label" }, t as unknown as Rect));
+    }
+
+    if (unconfirmedKeys(model, library).size > 0) {
+      canvas.add(new FabricText(UNCONFIRMED_NOTE, {
+        left: 0, top: model.plate.height_mm + NOTE_MARGIN_MM / 2, originX: "left", originY: "center",
+        fontSize: noteFontMm(model.plate.width_mm), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
+      }));
     }
 
     // row-height dimensions in the right margin (non-interactive)

@@ -39,6 +39,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **Bundle ZIP:** two uploaded parts with the same name overwrote each other, so one DXF was missing from
   the ZIP. Each part now gets its own file.
 
+### Added — a size nobody confirmed now shows on the drawing
+- **+ Custom part** starts as a 60 × 60 mm box that nobody measured, and it used to print like any other
+  part. Until you type both numbers it is now drawn **dashed** — on screen, in PDF/PNG/SVG and in the
+  DXF — with the line **DASHED = SIZE NOT CONFIRMED** under the plate, and Validation names the part.
+- New **Size confirmed** tick box on a custom part: tick it if the size really is 60 mm, or untick it to
+  mark a size you typed as an estimate. A drawing with every size confirmed looks exactly as before.
+- **Older projects:** a custom part that is still exactly 60 × 60 shows up dashed. For any other size the
+  app can't know whether it was measured, so it stays solid.
+
 ### Added — zoom & pan on the read-only share page
 - **The share-link page is now a real drawing viewer.** The drawing fills the window (slim header with
   the PDF/PNG/BOM downloads on top) instead of a 1100 px column, starts fitted to the whole plate, and

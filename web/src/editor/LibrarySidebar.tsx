@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from "react";
 import { BANDS, byName } from "../model/library";
+import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
 import type { UploadResult } from "../service/dxfClient";
 
@@ -91,7 +92,7 @@ export default function LibrarySidebar({
                 <button type="button" className="lib-item" title={`${it.name || "(unnamed)"} · ${it.width_mm}×${it.height_mm} mm — click or drag to add`}
                   draggable onDragStart={(e) => e.dataTransfer.setData("text/lib-key", it.lib_key)}
                   onClick={() => onAddPart(it.lib_key)}>
-                  {it.name || "(unnamed)"}{it.confirm ? " *" : ""}
+                  {it.name || "(unnamed)"}{sizeUnconfirmed(it) ? " *" : ""}
                 </button>
                 <button type="button" className="lib-mini" title="Edit part (name, category, BOM details)" onClick={() => onEditPart(it.lib_key)}>✎</button>
                 <button type="button" className="lib-mini" title="Delete from library" onClick={() => onDeletePart(it.lib_key)}>✕</button>

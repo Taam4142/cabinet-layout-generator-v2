@@ -9,6 +9,7 @@
 import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
+import { sizeUnconfirmed } from "../model/confirm";
 import { fileStem } from "../model/filename";
 
 /** Bearer header when signed in; empty when offline/local (service is open then). */
@@ -87,7 +88,7 @@ export async function exportDxf(
   const leanLibrary = Object.fromEntries(
     Object.entries(library).map(([k, v]) => {
       const { svg_ref: _omit, ...rest } = v as { svg_ref?: string };
-      return [k, rest];
+      return [k, { ...rest, confirm: sizeUnconfirmed(v) }]; // one rule decides what is drawn dashed
     }),
   );
   // The BOM aggregation is the tested TS core (single source of truth); the service

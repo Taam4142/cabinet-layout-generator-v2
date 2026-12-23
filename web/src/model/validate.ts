@@ -10,6 +10,7 @@ import { placedBox, boxWithinPlate } from "./geometry";
 import { libItemSize } from "./resolve";
 import { findOverlaps, tightClearances } from "./overlap";
 import { detectRows, rowOverflowMm } from "./rows";
+import { unconfirmedKeys } from "./confirm";
 
 export type IssueLevel = "error" | "warning";
 
@@ -106,6 +107,14 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     if (!ok) {
       add("error", "BAD_ANCHOR", `label "${l.id}" anchor "${l.anchor}" does not resolve`, l.id);
     }
+  }
+
+  // --- sizes nobody confirmed: drawn dashed, and named here (once per part) ---
+  for (const key of unconfirmedKeys(model, library)) {
+    const item = library[key];
+    const el = model.elements.find((e) => e.lib_key === key);
+    add("warning", "SIZE_UNCONFIRMED",
+      `"${el?.tag || item.name || "Custom part"}": the size ${item.width_mm} × ${item.height_mm} mm is not confirmed`, el?.id ?? key);
   }
 
   // --- overlaps: nothing on the plate should overlap (warn-but-allow) ---

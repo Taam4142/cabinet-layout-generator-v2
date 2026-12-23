@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
-import type { Library, DxfLibItem, RectLibItem } from "./model/types";
+import { newCustomPart } from "./model/confirm";
+import type { Library, DxfLibItem } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { projectLocal } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
@@ -355,8 +356,7 @@ export default function App() {
    */
   function addCustomPart() {
     const key = `custom_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const item: RectLibItem = { lib_key: key, source: "rect", name: "", width_mm: 60, height_mm: 60, confirm: false, custom: true };
-    const lib2 = { ...library, [key]: item };
+    const lib2 = { ...library, [key]: newCustomPart(key) };
     setLibrary(lib2);
     const { model: m2, id } = addElement(model, key, lib2);
     set(m2);

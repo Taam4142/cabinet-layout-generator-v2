@@ -19,6 +19,7 @@
 import type { LayoutModel, Library, LibItem } from "./types";
 import { BANDS } from "./library";
 import { stepTag } from "./edit";
+import { sizeUnconfirmed } from "./confirm";
 
 export interface BomRow {
   /** Aggregation identity: a part's `lib_key`, or `__label__` for all label plates. */
@@ -64,7 +65,7 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
     const row = byKey.get(key);
     if (row) {
       row.qty += qty;
-      row.confirm = row.confirm || !!item.confirm;
+      row.confirm = row.confirm || sizeUnconfirmed(item);
       for (const t of clean) if (!row.tags.includes(t)) row.tags.push(t);
       return;
     }
@@ -78,7 +79,7 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
       category: label ? "Labels" : bandName(band) ?? "Uncategorized",
       band,
       qty,
-      confirm: !!item.confirm,
+      confirm: sizeUnconfirmed(item),
     });
   };
 

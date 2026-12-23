@@ -149,7 +149,8 @@ renamed `Taamrock04` → `Taam4142`; Cloudflare/Render still deploy via the redi
 - **Model is the source of truth.** Fabric is view-only; exports never read the canvas.
 - **Pure core, tested.** Anything risky (re-flow, pack, insert, bbox/rotation, BOM, marquee) is a
   pure function in `web/src/model/` with unit tests — no DOM.
-- **Never invent data** (CLAUDE.md §0): unknown BOM fields render "-", estimated sizes carry
-  `confirm:true` → `*`, unresolved lib_keys draw the red dashed placeholder + validation error.
+- **Never invent data** (CLAUDE.md §0): unknown BOM fields render "-"; a size nobody confirmed
+  (`model/confirm.ts`) is drawn **dashed** with a line under the plate in all three renderers, `*` in the
+  BOM, and a Validation warning; unresolved lib_keys draw the red dashed placeholder + validation error.
 - **Every part is a named block** `EQ_<lib_key>` in DXF (CAD "Count Block" / BOM-able).
 - **Free + portable:** layouts are JSON, parts are raw DXF; local-only mode must keep working.

@@ -308,6 +308,7 @@
       <ul>
         <li>Click <kbd>+ Custom part</kbd> (under <b>Objects</b> in the Library) to drop a blank rectangle.</li>
         <li>In the panel set its <b>Part No</b>, <b>Width</b> and <b>Height</b> — each custom part is independent, so editing one never changes another.</li>
+        <li>Until you have typed both sizes the box is only a 60 × 60 mm placeholder, so it is drawn <b>dashed</b> and the drawing says <b>DASHED = SIZE NOT CONFIRMED</b>. Tick <b>Size confirmed</b> if the size is right as it is, or untick it when the size is only an estimate.</li>
         <li>The <b>Tag</b> shows above the box; the <b>Part No</b> is drawn centred inside and auto-fits so a long number simply shrinks to stay within the box.</li>
       </ul>
     </section>
@@ -318,6 +319,7 @@
       <ul>
         <li><b style="color:var(--err)">Overlap</b> — two parts physically clash (highlighted red on the canvas).</li>
         <li><b style="color:var(--warn)">Too tight</b> — a part is closer to a duct than its wiring clearance allows.</li>
+        <li><b style="color:var(--warn)">Size not confirmed</b> — nobody has typed or confirmed this custom part's size yet; it is drawn dashed.</li>
         <li><b style="color:var(--warn)">Overflow</b> — a row or the plate is too small for what's in it, itemised by how much.</li>
       </ul>
       <p>These <b>warn but allow</b> — the tool never silently moves, crops or overlaps your geometry. (Coincident markers like a stopper's label are excluded, so they don't raise false overlaps.)</p>

@@ -10,7 +10,7 @@
  * into a mm-unit jsPDF) and a rasterised PNG (mm → px at the chosen DPI).
  */
 import type { LayoutModel, Library } from "../model/types";
-import { renderPlateBody, contentWidth } from "./toSvg";
+import { renderPlateBody, contentHeight, contentWidth } from "./toSvg";
 import { sheetSpec, SHEET, type SheetLine, type SheetText } from "../model/sheet";
 import { bomSheetPages } from "../model/bomsheet";
 import { buildBom } from "../model/bom";
@@ -68,7 +68,7 @@ function bestFit(paper: Paper, plateW: number, plateH: number): Fit {
 
 export function composePageSvg(model: LayoutModel, library: Library, paper: Paper): PageResult {
   const plateW = contentWidth(model); // include the row-dimension margin
-  const plateH = model.plate.height_mm;
+  const plateH = contentHeight(model, library);
   const fit = bestFit(paper, plateW, plateH);
   const scaleN = Math.max(1, Math.round(1 / fit.scale));
   const titleLine = `SCALE 1:${scaleN} — PAPER SIZE: ${paper}`;

@@ -139,6 +139,11 @@ VERTICAL_TEXT_DEG = -90
 # whose baseline sits 0.879 em below the top. MUST match web/src/render/toSvg.ts.
 LABEL_FONT_MM = 10.0
 LABEL_BASELINE_MM = 8.79
+# Parts whose size nobody confirmed (library `confirm`) are drawn dashed, and a line under
+# the plate says so — only when there is such a part. MUST match web/src/render/toSvg.ts.
+UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED"
+UNCONFIRMED_DASH_MM, UNCONFIRMED_GAP_MM = 8.0, 5.0
+NOTE_MARGIN_MM = 30.0
 
 
 def _num(v: object) -> str:
@@ -191,6 +196,23 @@ def rotated_footprint(w: float, h: float, rot_deg: float) -> tuple[float, float]
     return w * c + h * s, w * s + h * c
 
 
+def dashed_side(p: tuple[float, float], q: tuple[float, float]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """The dashes along one side, as real lines, with a dash at both ends so corners stay
+    closed. Not a CAD linetype: those stretch with LTSCALE, the viewport and the insert
+    scale, so an unconfirmed part could look solid on one sheet and dotted on the next."""
+    length = math.dist(p, q)
+    if length <= 0:
+        return []
+    n = max(1, round((length + UNCONFIRMED_GAP_MM) / (UNCONFIRMED_DASH_MM + UNCONFIRMED_GAP_MM)))
+    dash = (length - (n - 1) * UNCONFIRMED_GAP_MM) / n
+
+    def at(d: float) -> tuple[float, float]:
+        return (p[0] + (q[0] - p[0]) * d / length, p[1] + (q[1] - p[1]) * d / length)
+
+    starts = [i * (dash + UNCONFIRMED_GAP_MM) for i in range(n)]
+    return [(at(s), at(s + dash)) for s in starts]
+
+
 def rotate_point(x: float, y: float, rot_deg: float) -> tuple[float, float]:
     r = math.radians(rot_deg % 360)
     cs, sn = math.cos(r), math.sin(r)
@@ -224,6 +246,10 @@ class DxfAssembler:
         # never re-aggregated here (single source of truth). None → no BOM tab.
         self.bom = bom or []
         self.plate_h = float(model["plate"]["height_mm"])
+        placed = [e.get("lib_key") for e in model.get("elements", [])]
+        for g in model.get("groups", []):
+            placed += [g.get("lib_key"), g.get("cap_start_key"), g.get("cap_end_key")]
+        self.has_unconfirmed = any((library.get(k) or {}).get("confirm") for k in placed if k)
         self.doc = ezdxf.new("R2018", setup=True)
         self.doc.units = ezdxf.units.MM
         for name, color in LAYERS.items():
@@ -321,20 +347,25 @@ class DxfAssembler:
         self._imported_blocks[lib_key] = block_name
         return block_name
 
-    def _unit_block(self, lib_key: str, w: float, h: float) -> str:
+    def _unit_block(self, lib_key: str, w: float, h: float, dashed: bool = False) -> str:
         """A named block holding the part's rectangle at local origin (0,0)-(w,h)
         in real mm, so rect/symbol parts are countable INSERTs in CAD (BOM /
-        'Count Block'), just like uploaded-DXF parts. Base point = lower-left."""
+        'Count Block'), just like uploaded-DXF parts. Base point = lower-left.
+        `dashed` = the size isn't confirmed."""
         cached = self._imported_blocks.get(lib_key)
         if cached:
             return cached
         name = f"EQ_{lib_key}"
         if name not in self.doc.blocks:
             blk = self.doc.blocks.new(name=name)
-            blk.add_lwpolyline(
-                [(0, 0), (w, 0), (w, h), (0, h), (0, 0)],
-                dxfattribs={"layer": "EQUIP", "color": MONO},
-            )
+            corners = [(0, 0), (w, 0), (w, h), (0, h), (0, 0)]
+            attribs = {"layer": "EQUIP", "color": MONO}
+            if dashed:
+                for p, q in zip(corners, corners[1:]):
+                    for a, b in dashed_side(p, q):
+                        blk.add_line(a, b, dxfattribs=attribs)
+            else:
+                blk.add_lwpolyline(corners, dxfattribs=attribs)
             blk.block.dxf.base_point = (0, 0, 0)
         self._imported_blocks[lib_key] = name
         return name
@@ -387,11 +418,7 @@ class DxfAssembler:
         x, y_top = float(el["x_mm"]), float(el["y_mm"])
 
         # every part is a named block (EQ_<lib_key>) so it is countable in CAD
-        if item["source"] == "dxf" and item.get("block_ref"):
-            block_name = self._import_block(el["lib_key"], item["block_ref"])
-        else:
-            block_name = self._unit_block(el["lib_key"], w, h)
-        self._place_block(block_name, w, h, x, y_top, rot)
+        self._place_block(self._block_for(el["lib_key"], item), w, h, x, y_top, rot)
         # a labelled stopper: mask its geometry so the marker on the label reads
         if self._has_label(el):
             self._wipeout(x, y_top, fw, fh)
@@ -417,7 +444,7 @@ class DxfAssembler:
         """The named block for a part — imported DXF geometry or a unit rect."""
         if item["source"] == "dxf" and item.get("block_ref"):
             return self._import_block(lib_key, item["block_ref"])
-        return self._unit_block(lib_key, float(item["width_mm"]), float(item["height_mm"]))
+        return self._unit_block(lib_key, float(item["width_mm"]), float(item["height_mm"]), bool(item.get("confirm")))
 
     @staticmethod
     def _rail_off(item: dict[str, Any], rot: float) -> float:
@@ -646,7 +673,8 @@ class DxfAssembler:
         plate_w = float(self.model["plate"]["width_mm"])
         n_horiz = sum(1 for d in self.model.get("ducts", []) if float(d.get("rot_deg", 0)) % 180 == 0)
         content_w = plate_w + (90.0 if n_horiz >= 2 else 0.0)  # rows.ts ROW_DIM_MARGIN_MM
-        content_h = self.plate_h
+        note_h = NOTE_MARGIN_MM if self.has_unconfirmed else 0.0  # the line under the plate
+        content_h = self.plate_h + note_h
         need = max(content_w / draw_w, content_h / draw_h)
         n_std = next((n for n in STD_SCALES if n >= need), STD_SCALES[-1])
 
@@ -658,7 +686,7 @@ class DxfAssembler:
         vp_cy_top = draw_y + draw_h / 2
         # model-space coords (already flipped/scaled by _to_dxf conventions)
         view_cx = content_w * self.scale / 2
-        view_cy = self.plate_h * self.scale / 2
+        view_cy = (self.plate_h - note_h) * self.scale / 2
         layout.add_viewport(
             center=(vp_cx, fy(vp_cy_top)),
             size=(vp_w, vp_h),
@@ -757,6 +785,11 @@ class DxfAssembler:
         for l in self.model.get("labels", []):
             self._place_label(l)
         self._row_dims()
+        if self.has_unconfirmed:
+            plate_w = float(p["width_mm"])
+            self._text(UNCONFIRMED_NOTE, 0, self.plate_h + NOTE_MARGIN_MM / 2,
+                       min(16.0, _width_fit(UNCONFIRMED_NOTE, plate_w, 0.95)),
+                       align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT)
         self._paper_sheet()  # A3 layout tab: frame + title block + viewport
         self._bom_sheets()   # BOM layout tab(s): frame + title block + BOM table
         return self.doc

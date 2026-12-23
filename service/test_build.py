@@ -11,6 +11,7 @@ asserts placement.
 from __future__ import annotations
 
 import io
+import math
 from collections import Counter
 
 import ezdxf
@@ -251,6 +252,35 @@ for text, bw, bh in (("FC6A-D16R1CEE", 60, 60), ("WARNING-LAMP", 35, 8), ("ACME-
 assert dxf_build._tag_font("X1", 5.2, 4) == 2.5 and dxf_build._tag_font("PLC01", 70, 2) == 3.5, \
     "short tags keep their shop-drawing height"
 print("OK: terminal numbers and part names stay inside their part")
+
+# 6e) a size nobody confirmed is dashed, with a line under the plate saying what that means
+# — and a drawing without one gets neither. SAME text as web/src/render/toSvg.ts.
+_est = {"est": {"source": "rect", "name": "", "width_mm": 60, "height_mm": 60, "custom": True, "confirm": True},
+        "ok": {"source": "rect", "name": "", "width_mm": 60, "height_mm": 60, "custom": True, "confirm": False}}
+def _est_doc(key: str, scale: float = 1.0, in_set: bool = False):
+    part = {"id": "e", "lib_key": key, "tag": None, "x_mm": 100, "y_mm": 100, "rot_deg": 0}
+    grp = {"id": "g", "lib_key": "ok", "cap_end_key": key, "count": 2, "x_mm": 100, "y_mm": 100, "rot_deg": 0}
+    return dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": FPH}, "elements": [] if in_set else [part],
+                               "groups": [grp] if in_set else []}, _est, scale)
+for scale in (1.0, 0.01):
+    for in_set in (False, True):
+        edoc = _est_doc("est", scale, in_set)
+        lines = list(edoc.blocks.get("EQ_est").query("LINE"))
+        assert not edoc.blocks.get("EQ_est").query("LWPOLYLINE") and len(lines) == 20, "60x60 → 5 dashes a side"
+        for l in lines:
+            assert abs(math.dist(l.dxf.start, l.dxf.end) - 8) < 0.01, "8 mm dashes, 5 mm gaps"
+        ends = {(round(p.x, 2), round(p.y, 2)) for l in lines for p in (l.dxf.start, l.dxf.end)}
+        assert {(0, 0), (60, 0), (60, 60), (0, 60)} <= ends, "corners stay closed (and snap-able)"
+        note = [t for t in edoc.modelspace().query("TEXT") if t.dxf.text == dxf_build.UNCONFIRMED_NOTE]
+        assert len(note) == 1 and abs(note[0].get_placement()[1].y - -15 * scale) < 1e-6, "one line, under the plate"
+        vp = [v for v in edoc.layouts.get("A3 SHEET").query("VIEWPORT") if v.dxf.id != 1][-1]
+        bottom = vp.dxf.view_center_point.y - vp.dxf.view_height / 2
+        assert abs(bottom - -30 * scale) < 1e-6, "the A3 sheet must show that line too"
+    plain = _est_doc("ok", scale)
+    assert plain.blocks.get("EQ_ok").query("LWPOLYLINE") and not plain.blocks.get("EQ_ok").query("LINE")
+    assert not [t for t in plain.modelspace().query("TEXT") if "DASHED" in t.dxf.text]
+assert len(edoc.audit().errors) == 0
+print("OK: an unconfirmed size is dashed and explained; a confirmed one is not")
 
 # 7) the paper-space sheet: A3 layout tab with the AMR title band + a viewport
 sheet = doc.layouts.get("A3 SHEET")

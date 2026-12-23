@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import type { Library, RectLibItem, LayoutModel } from "../model/types";
 import { STOPPER_BANDS, byName } from "../model/library";
+import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
 import { validate } from "../model/validate";
 import { detectRows, setRowHeight, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import {
@@ -103,13 +104,18 @@ export default function PropertiesPanel({
           {(() => {
             const it = library[selEl.lib_key];
             if (it && it.source === "rect" && it.custom) {
-              const patch = (p: Partial<RectLibItem>) =>
-                setLibrary((l) => ({ ...l, [selEl.lib_key]: { ...(l[selEl.lib_key] as RectLibItem), ...p } }));
+              const edit = (f: (i: RectLibItem) => RectLibItem) =>
+                setLibrary((l) => ({ ...l, [selEl.lib_key]: f(l[selEl.lib_key] as RectLibItem) }));
+              const open = sizeUnconfirmed(it);
               return (
                 <>
-                  <Field label="Part No" value={it.name} onChange={(v) => patch({ name: v })} />
-                  <Num label="Width (mm)" value={it.width_mm} onChange={(v) => patch({ width_mm: v })} />
-                  <Num label="Height (mm)" value={it.height_mm} onChange={(v) => patch({ height_mm: v })} />
+                  <Field label="Part No" value={it.name} onChange={(v) => edit((i) => ({ ...i, name: v }))} />
+                  <Num label="Width (mm)" value={it.width_mm} onChange={(v) => edit((i) => withCustomSize(i, { width_mm: v }))} />
+                  <Num label="Height (mm)" value={it.height_mm} onChange={(v) => edit((i) => withCustomSize(i, { height_mm: v }))} />
+                  <Row label="Size confirmed">
+                    <input type="checkbox" aria-label="Size confirmed" checked={!open} onChange={(e) => edit((i) => withSizeConfirmed(i, e.target.checked))} />
+                  </Row>
+                  {open && <p className="rail-note">Drawn dashed: nobody confirmed {it.width_mm} × {it.height_mm} mm yet. Type both numbers, or tick the box if they are right.</p>}
                 </>
               );
             }

@@ -350,3 +350,15 @@ Found by exporting one layout three ways and measuring every text. Three separat
   missing) and `TONE_SHIFT`.
 - **Same day, same cause ("only Latin was tried"):** file names dropped every Thai letter, and the bundle
   ZIP lost a DXF when two parts shared a name → `model/filename.ts`, `partFileNames`.
+
+## R5-4. A size nobody measured printed like a real one — ✅ FIXED (2026-12-23)
+- **Why:** "+ Custom part" created a 60 × 60 mm part and saved it as `confirm: false`, i.e. confirmed. So
+  even the `*` in the BOM never appeared. And `confirm` only ever reached the BOM and the sidebar: no
+  drawing showed it, although "flag an unknown" is the first law of this project (CLAUDE.md §0).
+- **Fix:** `model/confirm.ts` is the one rule for "not confirmed"; canvas, SVG/PDF, DXF, BOM, sidebar and
+  Validation all ask it. The DXF service only sees the resulting flag. Dashed outline + one line under
+  the plate, inside the drawing area: the title block is a 1:1 copy of the company template.
+- **DXF dashes are real short lines, not a CAD linetype.** A linetype stretches with LTSCALE, the
+  viewport and the insert scale, so the same part could look solid at 1:1 and dotted at 1:100.
+- **Accepted:** custom parts saved before this carry no history. Exactly 60 × 60 is treated as "never
+  typed"; any other old size stays solid because we can't know.

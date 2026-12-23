@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LayoutModel, Library } from "../model/types";
 import { loadSharedProject } from "../store/projectStore";
 import { cloudEnabled } from "../lib/supabaseClient";
-import { contentWidth, renderToSvg } from "../render/toSvg";
+import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
 import { downloadPdf, downloadPng, downloadBomPdf } from "../export/inBrowser";
 import type { Paper } from "../render/page";
 import { timeAgo } from "../lib/timeAgo";
@@ -52,7 +52,7 @@ export default function ShareViewer({ token }: { token: string }) {
     const { model, library } = state;
     return {
       src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderToSvg(model, library, { unitsPerMm: 1 }))}`,
-      content: { w: contentWidth(model), h: model.plate.height_mm },
+      content: { w: contentWidth(model), h: contentHeight(model, library) },
     };
   }, [state]);
 

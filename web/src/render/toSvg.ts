@@ -16,6 +16,7 @@ import { rotatedFootprint } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
 import { stepTag } from "../model/edit";
 import { groupLayout } from "../model/sets";
+import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { ARIAL_CAP_PER_EM } from "../model/sheet";
 import { buildPartDef, placePartUse, type PartDef } from "./embedSvg";
 
@@ -98,6 +99,18 @@ export const TAG_GAP_MM = 2.5;
 export const VERTICAL_TEXT_DEG = -90;
 
 /**
+ * Parts whose size nobody confirmed are drawn dashed, and a line under the plate says so
+ * (only when there is such a part). MUST match dxf_build.py.
+ */
+export const UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED";
+export const UNCONFIRMED_DASH_MM = [8, 5];
+/** Room under the plate for that line; the text sits in the middle of it. */
+export const NOTE_MARGIN_MM = 30;
+/** Same height as the row dimensions, smaller on a plate too narrow for it. */
+export const noteFontMm = (plateW: number): number => Math.min(16, (0.95 * plateW) / (UNCONFIRMED_NOTE.length * 0.62));
+const dash = (on: boolean) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.join(" ")}"` : "");
+
+/**
  * Free labels. `dx/dy` is the label's TOP-LEFT corner — where it was dropped on the
  * canvas, which draws a text's baseline 0.879 em below its top (Fabric's own metrics).
  * The exports follow, so a label prints where you put it. MUST match dxf_build.py.
@@ -130,7 +143,7 @@ function renderElement(el: Element, library: Library, stampArt: StampArt): strin
   }
   const size = libItemSize(item);
   const f = rotatedFootprint(size, el.rot_deg);
-  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="0.4"/>`;
+  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="0.4"${dash(sizeUnconfirmed(item))}/>`;
   if (item.source === "rect" && item.label_plate) {
     // marker plate: tag centered + vertical, fit to the plate so a long label (e.g.
     // "WARNING-LAMP") stays inside it — length fits the height, glyph fits the width
@@ -204,7 +217,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
     if (!item || !layout) continue;
     parts.push(`<g data-id="${g.id}" data-layer="EQUIP">`);
     for (const p of layout.pieces) {
-      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="0.3"/>`);
+      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="0.3"${dash(sizeUnconfirmed(library[p.lib_key]))}/>`);
       // real linework for members/caps too (an uploaded terminal drawing repeats)
       parts.push(pd.stamp(library[p.lib_key], p.x_mm, p.y_mm, g.rot_deg, p.w, p.h));
       // auto-number each member in place (caps stay untagged)
@@ -236,6 +249,11 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
   // row-height dimensions in the right margin
   parts.push(renderRowDims(model));
 
+  if (unconfirmedKeys(model, library).size > 0) {
+    const h = noteFontMm(W);
+    parts.push(`<text x="0" y="${centredBaseline(H + NOTE_MARGIN_MM / 2, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${UNCONFIRMED_NOTE}</text>`);
+  }
+
   // part definitions FIRST so every <use> resolves forward-safe in any renderer
   parts.unshift(pd.defsMarkup());
 
@@ -247,8 +265,13 @@ export function contentWidth(model: LayoutModel): number {
   return model.plate.width_mm + (detectRows(model).length > 0 ? ROW_DIM_MARGIN_MM : 0);
 }
 
+/** Total drawing height including the "not confirmed" line under the plate (if any). */
+export function contentHeight(model: LayoutModel, library: Library): number {
+  return model.plate.height_mm + (unconfirmedKeys(model, library).size > 0 ? NOTE_MARGIN_MM : 0);
+}
+
 export function renderToSvg(model: LayoutModel, library: Library, opts: RenderOptions = {}): string {
-  const { height_mm: H } = model.plate;
+  const H = contentHeight(model, library);
   const W = contentWidth(model); // include the dimension margin in the viewBox
   const scale = opts.unitsPerMm ?? 1;
   const wPx = W * scale;
