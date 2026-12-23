@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { fitFontSize, renderToSvg } from "./toSvg";
 import { newModel } from "../model/factory";
-import { addElement, updateElement } from "../model/edit";
+import { addDuct, addElement, addLabel, updateDuct, updateElement, updateLabel } from "../model/edit";
 import type { RectLibItem, Library, RotDeg } from "../model/types";
 
 describe("fitFontSize", () => {
@@ -75,5 +75,45 @@ describe("facing — must match the DXF (service/test_build.py)", () => {
   it("a marker's text turns with its plate", () => {
     const angle = (rot: RotDeg) => Number(/rotate\((-?\d+) [^>]*>AC-L/.exec(placed("lbl", rot, "AC-L"))?.[1] ?? 0);
     expect(([0, 90, 180, 270] as RotDeg[]).map(angle)).toEqual([-90, 0, 90, 180]);
+  });
+});
+
+describe("text position — the same on screen, in the PDF and in the DXF", () => {
+  const lib: Library = {
+    box: { lib_key: "box", source: "rect", name: "ACME-9", width_mm: 60, height_mm: 40, custom: true } as RectLibItem,
+    lbl: { lib_key: "lbl", source: "rect", name: "", width_mm: 8, height_mm: 35, label_plate: true } as RectLibItem,
+  };
+  /** y and font size of the <text> holding exactly this text */
+  const textAt = (svg: string, text: string) => {
+    const m = new RegExp(`<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)"([^>]*)>${text}</text>`).exec(svg)!;
+    return { x: +m[1], y: +m[2], h: +m[3], rest: m[4] };
+  };
+
+  it("centred text is centred by its numbers (the PDF writer ignores dominant-baseline)", () => {
+    let m = newModel("T");
+    for (const y of [100, 400]) { const d = addDuct(m, "horizontal"); m = updateDuct(d.model, d.id, { y_mm: y, width_mm: 40 }); }
+    m = addElement(m, "box", lib, 200, 200).model;
+    const l = addElement(m, "lbl", lib, 300, 200); m = updateElement(l.model, l.id, { tag: "AC-L" });
+    const svg = renderToSvg(m, lib);
+    expect(svg).not.toMatch(/(dominant|alignment)-baseline/);
+    // the middle of the capitals = baseline minus half of Arial's cap height (0.716 em)
+    const middle = (t: string) => { const a = textAt(svg, t); return a.y - 0.358 * a.h; };
+    expect(middle("ACME-9")).toBeCloseTo(200 + 20);            // custom part 60x40 at y 200
+    expect(middle("WIRE DUCT 40X60 MM")).toBeCloseTo(100 + 20); // first row duct
+    expect(middle("260")).toBeCloseTo((140 + 400) / 2);        // row dimension
+    expect(middle("AC-L")).toBeCloseTo(200 + 17.5);            // turned about its own centre
+  });
+
+  // SAME numbers as service/test_build.py: a label's dx/dy is its top-left corner
+  it("a free label prints where it was put, and turns about that corner", () => {
+    const e = addElement(newModel("T"), "box", lib, 200, 200);
+    const l = addLabel(e.model, "element", e.id);
+    const at = (rot: RotDeg) => textAt(renderToSvg(updateLabel(l.model, l.id, { text: "24VDC", dx_mm: 5, dy_mm: 46, rot_deg: rot }), lib), "24VDC");
+    const host = l.model.elements[0];
+    expect(at(0)).toMatchObject({ x: host.x_mm + 5, h: 10 });
+    expect(at(0).y).toBeCloseTo(host.y_mm + 46 + 8.79);
+    expect(at(0).rest).not.toContain("transform");
+    expect(at(0).rest).not.toContain("text-anchor");           // starts at the corner, not centred on it
+    expect(at(90).rest).toContain(`rotate(90 ${host.x_mm + 5} ${host.y_mm + 46})`);
   });
 });

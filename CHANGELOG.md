@@ -19,6 +19,15 @@ re-tagged here at the same commits so the whole story lives in one place._
   as-built drawings, so DXF text is unchanged (only labels on a *turned* stopper move, with the part).
 - The service's `/health` page now also shows which commit is live, so a deploy can be checked.
 
+### Fixed — text prints in the same place on screen, in the PDF and in the DXF
+- **PDF:** centred text sat half a letter too high — "WIRE DUCT" was up to 13 mm (cabinet size) above the
+  middle of its duct, and part names, stopper labels and row dimensions were off too. All centred now.
+- **Free labels** ("Add label") landed in three different places: where you dropped them on screen, one
+  line higher in the PDF/PNG/SVG (often on top of the part), and centred on that corner in the DXF. All
+  outputs now follow the screen.
+- **DXF:** terminal numbers with three characters or more ran into each other (`X10X11X12`), and long
+  names could leave their box. They now shrink to fit, like on screen. Short tags keep their size.
+
 ### Added — zoom & pan on the read-only share page
 - **The share-link page is now a real drawing viewer.** The drawing fills the window (slim header with
   the PDF/PNG/BOM downloads on top) instead of a 1100 px column, starts fitted to the whole plate, and

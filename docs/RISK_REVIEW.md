@@ -322,3 +322,16 @@ geometry, and our tests compared **size and position only**.
 - **What it touched:** DXFs exported before this with a part or set turned 90°/270°. Re-export them.
 - Vertical text ran the other way on screen/PDF than in the DXF. Which one is right was settled from the
   engineer's real sheets (all vertical text reads bottom-to-top), so the screen changed, not the DXF.
+
+## R5-2. The same text printed in different places per output — ✅ FIXED (2026-12-23)
+Found by exporting one layout three ways and measuring every text. Three separate causes:
+- **PDF only, centred text half a letter too high** (13 mm on a 60 mm duct). `svg2pdf` ignores
+  `dominant-baseline` and says nothing, so the browser looked right and the PDF did not. **Rule:** never
+  use a `*-baseline` attribute in SVG we export; `centredBaseline()` writes the number. A test rejects it.
+- **Free labels: three anchors for one `dx/dy`.** Canvas = top-left corner, SVG = baseline, DXF = centre.
+  The canvas is where the engineer places it, so the other two follow (`LABEL_BASELINE_MM`, both files).
+- **DXF, fitted text 1.4x too wide.** The fit formula gives an em size; a DXF height is a cap height.
+  `_width_fit` converts. The fixed shop-drawing heights (duct, tag caps) were calibrated as cap heights
+  and are unchanged.
+- **Guard:** same numbers in `toSvg.test.ts` and `test_build.py` 6c/6d (checked: both fail on the old
+  code). Measured after the fix in the running app: every text agrees within 0.01 mm, PDF vs DXF.

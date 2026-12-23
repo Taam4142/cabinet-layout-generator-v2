@@ -81,7 +81,8 @@ const H_LABEL = 1.28, H_REVVAL = 1.02, H_TITLE = 1.88, H_TITLE2 = 1.65, H_CELLVA
 /** Measured heights are CAP heights (the DXF unit); SVG font-size is EM size.
  *  Arial caps ≈ 0.716 em, so SVG emits h/0.716 to print caps at the true size.
  *  (dxf_build.py uses the measured cap heights directly — DXF's native unit.) */
-const CAP_TO_EM = 1 / 0.716;
+export const ARIAL_CAP_PER_EM = 0.716;
+const CAP_TO_EM = 1 / ARIAL_CAP_PER_EM;
 
 export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleText: string): SheetSpec {
   // everything is specced on the measured A3 sheet, scaled proportionally

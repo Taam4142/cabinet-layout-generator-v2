@@ -219,6 +219,39 @@ facing = {e.dxf.text: round(e.dxf.rotation) % 360 for e in tdoc.modelspace() if 
 assert facing == {"WIRE DUCT 60X60 MM": 90, "M0": 90, "M90": 0, "M180": 270, "M270": 180}, f"text facing: {facing}"
 print("OK: vertical text reads bottom-to-top; a marker's text turns with its plate")
 
+# 6c) a free label prints where it was dropped: dx/dy is its top-left corner, the text
+# starts at the baseline 8.79 mm below it. SAME numbers as web/src/render/toSvg.test.ts.
+for rot, bx, by in ((0, 0.0, 8.79), (90, -8.79, 0.0)):
+    ldoc = dxf_build.assemble({
+        "plate": {"width_mm": 800, "height_mm": FPH},
+        "elements": [{"id": "e", "lib_key": "marked", "tag": None, "x_mm": 200, "y_mm": 200, "rot_deg": 0}],
+        "labels": [{"id": "l", "text": "24VDC", "anchor": "element:e", "dx_mm": 5, "dy_mm": 46, "rot_deg": rot}],
+    }, _lib)
+    t = next(e for e in ldoc.modelspace() if e.dxftype() == "TEXT")
+    align, start, _ = t.get_placement()
+    assert align == ezdxf.enums.TextEntityAlignment.LEFT, f"label must start at its corner, not {align}"
+    assert abs(start.x - (205 + bx)) < 0.01 and abs(FPH - start.y - (246 + by)) < 0.01, \
+        f"label turned {rot}: baseline starts at {(start.x, FPH - start.y)}"
+    assert round(t.dxf.rotation) % 360 == -rot % 360
+print("OK: a free label starts where it was put on the canvas")
+
+# 6d) fitted text stays inside its part. DXF height is the CAP height, so measure with
+# Arial's real letter widths (em) over 0.716 — an average-width guess can't check itself.
+_EM = {**{c: 0.556 for c in "0123456789"}, "B": 0.667, "X": 0.667, "A": 0.667, "C": 0.722, "D": 0.722,
+       "F": 0.611, "R": 0.722, "E": 0.667, "W": 0.944, "N": 0.722, "I": 0.278, "G": 0.778, "L": 0.556,
+       "M": 0.833, "P": 0.667, "-": 0.333}
+def _arial_width(s: str, cap_h: float) -> float:
+    return sum(_EM[c] for c in s) * cap_h / 0.716
+for tag in ("X1", "X12", "B101", "B1012"):
+    tag_w = _arial_width(tag, dxf_build._tag_font(tag, 5.2, 4))
+    assert tag_w <= 5.2, f"terminal number {tag} is {tag_w:.1f} mm wide on a 5.2 mm terminal"
+for text, bw, bh in (("FC6A-D16R1CEE", 60, 60), ("WARNING-LAMP", 35, 8), ("ACME-9", 60, 40)):
+    name_w = _arial_width(text, dxf_build._fit_font(text, bw, bh))
+    assert name_w <= bw, f"{text} is {name_w:.1f} mm wide in a {bw} mm box"
+assert dxf_build._tag_font("X1", 5.2, 4) == 2.5 and dxf_build._tag_font("PLC01", 70, 2) == 3.5, \
+    "short tags keep their shop-drawing height"
+print("OK: terminal numbers and part names stay inside their part")
+
 # 7) the paper-space sheet: A3 layout tab with the AMR title band + a viewport
 sheet = doc.layouts.get("A3 SHEET")
 s_texts = [e.dxf.text for e in sheet if e.dxftype() == "TEXT"]

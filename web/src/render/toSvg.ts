@@ -16,6 +16,7 @@ import { rotatedFootprint } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
 import { stepTag } from "../model/edit";
 import { groupLayout } from "../model/sets";
+import { ARIAL_CAP_PER_EM } from "../model/sheet";
 import { buildPartDef, placePartUse, type PartDef } from "./embedSvg";
 
 /** Placement stamp for a part's real linework (uploaded-DXF SVG) — the
@@ -54,9 +55,16 @@ export interface RenderOptions {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/**
+ * The baseline that centres `h`-em capitals on `cy`. Worked out here because the PDF
+ * writer (svg2pdf) ignores `dominant-baseline`: with that attribute the screen looked
+ * right while every centred text in the PDF sat half a letter too high.
+ */
+const centredBaseline = (cy: number, h: number): number => +(cy + (ARIAL_CAP_PER_EM / 2) * h).toFixed(3);
+
 function tagText(text: string, cx: number, cy: number, rot: number, h = 6): string {
   const t = rot ? ` transform="rotate(${rot} ${cx} ${cy})"` : "";
-  return `<text x="${cx}" y="${cy}" font-size="${h}" text-anchor="middle" dominant-baseline="central"${t}>${esc(text)}</text>`;
+  return `<text x="${cx}" y="${centredBaseline(cy, h)}" font-size="${h}" text-anchor="middle"${t}>${esc(text)}</text>`;
 }
 
 /**
@@ -88,6 +96,14 @@ export const TAG_GAP_MM = 2.5;
  * NEGATIVE in SVG/canvas terms. Kept in sync with dxf_build.py + FabricStage.tsx.
  */
 export const VERTICAL_TEXT_DEG = -90;
+
+/**
+ * Free labels. `dx/dy` is the label's TOP-LEFT corner — where it was dropped on the
+ * canvas, which draws a text's baseline 0.879 em below its top (Fabric's own metrics).
+ * The exports follow, so a label prints where you put it. MUST match dxf_build.py.
+ */
+export const LABEL_FONT_MM = 10;
+const LABEL_BASELINE_MM = 8.79;
 
 /** The tag height cap for a part, by its library category (band). */
 export function tagFontMm(band: number | undefined): number {
@@ -152,7 +168,7 @@ function renderRowDims(model: LayoutModel): string {
     parts.push(ln(d.dimX, d.topY, d.dimX, d.bottomY));             // dimension line
     parts.push(`<path d="M${d.dimX} ${d.topY} L${d.dimX - 2} ${d.topY + 7} L${d.dimX + 2} ${d.topY + 7} Z" fill="#333"/>`);
     parts.push(`<path d="M${d.dimX} ${d.bottomY} L${d.dimX - 2} ${d.bottomY - 7} L${d.dimX + 2} ${d.bottomY - 7} Z" fill="#333"/>`);
-    parts.push(`<text x="${d.textX}" y="${d.midY}" font-size="16" dominant-baseline="central">${d.value}</text>`);
+    parts.push(`<text x="${d.textX}" y="${centredBaseline(d.midY, 16)}" font-size="16">${d.value}</text>`);
     parts.push(`</g>`);
   }
   return parts.join("");
@@ -213,7 +229,8 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
     if (!host) continue;
     const x = host.x_mm + l.dx_mm;
     const y = host.y_mm + l.dy_mm;
-    parts.push(`<text x="${x}" y="${y}" font-size="10" data-id="${l.id}" data-layer="TEXT">${esc(l.text)}</text>`);
+    const turn = l.rot_deg % 360 !== 0 ? ` transform="rotate(${l.rot_deg} ${x} ${y})"` : "";
+    parts.push(`<text x="${x}" y="${+(y + LABEL_BASELINE_MM).toFixed(3)}" font-size="${LABEL_FONT_MM}" data-id="${l.id}" data-layer="TEXT"${turn}>${esc(l.text)}</text>`);
   }
 
   // row-height dimensions in the right margin

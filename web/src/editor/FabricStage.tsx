@@ -22,7 +22,7 @@ import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
-import { contentWidth, fitFontSize, tagFontMm, TAG_GAP_MM, VERTICAL_TEXT_DEG } from "../render/toSvg";
+import { contentWidth, fitFontSize, tagFontMm, LABEL_FONT_MM, TAG_GAP_MM, VERTICAL_TEXT_DEG } from "../render/toSvg";
 import { clampZoom } from "./zoom";
 
 export interface Selection {
@@ -513,7 +513,7 @@ export default function FabricStage(props: Props) {
       if (!host) continue;
       const t = new FabricText(l.text, {
         left: host.x_mm + l.dx_mm, top: host.y_mm + l.dy_mm,
-        fontSize: 10, fontFamily: "Arial", fill: "#1a7f37", angle: l.rot_deg,
+        fontSize: LABEL_FONT_MM, fontFamily: "Arial", fill: "#1a7f37", angle: l.rot_deg,
         originX: "left", originY: "top",
         hasControls: false, lockScalingX: true, lockScalingY: true, lockRotation: true,
         borderColor: "#2f6fed",

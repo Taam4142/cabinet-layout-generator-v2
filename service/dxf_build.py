@@ -135,6 +135,10 @@ TAG_GAP_MM = 2.5
 # on the engineer's as-built sheets. An EDITOR angle: -90 = a quarter turn counter-
 # clockwise. MUST match VERTICAL_TEXT_DEG in web/src/render/toSvg.ts.
 VERTICAL_TEXT_DEG = -90
+# Free labels: dx/dy is the label's TOP-LEFT corner — where it was dropped on the canvas,
+# whose baseline sits 0.879 em below the top. MUST match web/src/render/toSvg.ts.
+LABEL_FONT_MM = 10.0
+LABEL_BASELINE_MM = 8.79
 
 
 def _num(v: object) -> str:
@@ -154,11 +158,24 @@ def _step_tag(start: str, n: int) -> str:
     return f"{prefix}{int(num) + n:0{len(num)}d}"
 
 
+def _width_fit(text: str, w: float, fill: float) -> float:
+    """The height at which `text` spans `fill` of `w` mm — the web's estimate (0.62 em per
+    letter), converted because a DXF height is the CAP height. Used as it was, fitted text
+    came out 1.4x too wide: terminal numbers ran into each other, long names left their box."""
+    return ARIAL_CAP_PER_EM * (fill * w) / (max(1, len(text)) * 0.62)
+
+
 def _fit_font(text: str, w: float, h: float) -> float:
     """Font height (mm) so `text` fits centered in a w x h box without overflowing.
-    Matches the web renderer's fitFontSize so the editor and DXF agree."""
-    n = max(1, len(text))
-    return max(2.5, min((0.85 * w) / (n * 0.62), 0.45 * h, 10.0))
+    Matches the web renderer's fitFontSize: never wider than on screen."""
+    return max(2.5 * ARIAL_CAP_PER_EM, min(_width_fit(text, w, 0.85), 0.45 * h, 10.0))
+
+
+def _tag_font(tag: str, part_w: float, band: object) -> float:
+    """Height of the tag above a part: the category's shop-drawing height, shrunk so it
+    stays over its own part (mirrors partTag in web/src/render/toSvg.ts)."""
+    cap = TAG_FONT_TERMINAL_MM if band == TERMINAL_BAND else TAG_FONT_MM
+    return max(1.5 * ARIAL_CAP_PER_EM, min(cap, _width_fit(tag, part_w, 0.92)))
 
 
 # --------------------------- geometry helpers ---------------------------
@@ -389,10 +406,8 @@ class DxfAssembler:
             else:
                 # centered just above the part; small category font (Terminal blocks
                 # smaller so 2 digits fit), shrunk to fit if it'd overflow. Never rotated.
-                cap = TAG_FONT_TERMINAL_MM if item.get("band") == TERMINAL_BAND else TAG_FONT_MM
-                tag_h = max(1.5, min(cap, (0.92 * fw) / (max(1, len(tag)) * 0.62)))
                 bc = ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER
-                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, tag_h, align=bc)
+                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, item.get("band")), align=bc)
         # custom placeholder: model / part-no centered inside, auto-fit to the box
         name = item.get("name")
         if item.get("custom") and name:
@@ -451,15 +466,13 @@ class DxfAssembler:
         block_name = self._block_for(g["lib_key"], item)
         tag_start = g.get("tag_start")
         tag_step = int(g.get("tag_step", 1))
-        cap = TAG_FONT_TERMINAL_MM if item.get("band") == TERMINAL_BAND else TAG_FONT_MM
         bc = ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER
         for i in range(int(g["count"])):
             self._place_block(block_name, w, h, x, y_top, rot)
             # auto-number each member in place (so a set is tagged without exploding)
             if tag_start:
                 tag = _step_tag(str(tag_start), i * tag_step)
-                tag_h = max(1.5, min(cap, (0.92 * fw) / (max(1, len(tag)) * 0.62)))
-                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, tag_h, align=bc)
+                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, item.get("band")), align=bc)
             x += fw + gap
 
         place_cap(g.get("cap_end_key"))
@@ -483,9 +496,14 @@ class DxfAssembler:
             host = next((g for g in self.model["groups"] if g["id"] == ref), None)
         if host is None:
             return
+        # (x, y) is the label's top-left corner; its text starts on the baseline below it,
+        # and turns about the corner — exactly like the canvas
         x = float(host["x_mm"]) + float(l.get("dx_mm", 0))
         y = float(host["y_mm"]) + float(l.get("dy_mm", 0))
-        self._text(l["text"], x, y, 10, rot_deg=float(l.get("rot_deg", 0)))
+        rot = float(l.get("rot_deg", 0))
+        r = math.radians(rot)
+        self._text(l["text"], x - LABEL_BASELINE_MM * math.sin(r), y + LABEL_BASELINE_MM * math.cos(r),
+                   LABEL_FONT_MM, rot_deg=rot, align=ezdxf.enums.TextEntityAlignment.LEFT)
 
     # ----- paper-space sheets (frame + zone grid + AMR title band + content) -----
 
