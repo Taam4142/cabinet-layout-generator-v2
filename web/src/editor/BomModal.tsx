@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LayoutModel, Library, BomExtra } from "../model/types";
 import { buildBom, bomToCsv, itemNo } from "../model/bom";
 import { downloadBomPdf } from "../export/inBrowser";
+import { fileStem } from "../model/filename";
 import type { Paper } from "../render/page";
 
 const dash = (s: string) => (s && s.trim() ? s : "-");
@@ -44,7 +45,7 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(model.project.name || "layout").replace(/\s+/g, "_")}_BOM.csv`;
+    a.download = `${fileStem(model.project.name)}_BOM.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();

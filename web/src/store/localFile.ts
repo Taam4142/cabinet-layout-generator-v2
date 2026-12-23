@@ -4,6 +4,7 @@
  * too; tolerates a bare model file. The caller still runs the model through
  * validate() (against the merged library) before using it.
  */
+import { fileStem } from "../model/filename";
 import { SEED_LIBRARY } from "../model/library";
 import type { LayoutModel, Library } from "../model/types";
 
@@ -30,9 +31,8 @@ export function downloadLayout(model: LayoutModel, library: Library): void {
   const blob = new Blob([layoutEnvelopeJson(model, library)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const safe = (model.project.name || "layout").replace(/[^\w.-]+/g, "_");
   a.href = url;
-  a.download = `${safe}.layout.json`;
+  a.download = `${fileStem(model.project.name)}.layout.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

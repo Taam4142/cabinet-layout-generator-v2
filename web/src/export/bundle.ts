@@ -9,7 +9,8 @@
  */
 import JSZip from "jszip";
 import type { LayoutModel, Library } from "../model/types";
-import { bundleParts, partFileName } from "../model/bundle";
+import { bundleParts, partFileNames } from "../model/bundle";
+import { fileStem } from "../model/filename";
 import { layoutEnvelopeJson } from "../store/localFile";
 import { fetchBlock } from "../service/dxfClient";
 
@@ -34,15 +35,15 @@ export async function downloadBundle(model: LayoutModel, library: Library): Prom
   zip.file("layout.json", layoutEnvelopeJson(model, library));
   zip.file("README.txt", readme(model, parts.length));
   // fetch sequentially — free-tier service; a bundle has a handful of parts
-  for (const p of parts) {
-    zip.file(partFileName(p), await fetchBlock(p.block_ref));
+  const names = partFileNames(parts);
+  for (const [i, p] of parts.entries()) {
+    zip.file(names[i], await fetchBlock(p.block_ref));
   }
   const blob = await zip.generateAsync({ type: "blob" });
-  const safe = (model.project.name || "layout").replace(/[^\w.-]+/g, "_");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${safe}.bundle.zip`;
+  a.download = `${fileStem(model.project.name)}.bundle.zip`;
   a.click();
   URL.revokeObjectURL(url);
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bundleParts, partFileName } from "./bundle";
+import { bundleParts, partFileNames } from "./bundle";
 import { newModel } from "./factory";
 import type { Library, LayoutModel } from "./types";
 
@@ -49,9 +49,14 @@ describe("bundleParts", () => {
     expect(bundleParts(m, library)).toEqual([]);
   });
 
-  it("partFileName is ZIP-safe and unique enough", () => {
-    expect(partFileName({ lib_key: "plc", name: "IDEC FC6A-D16R1CEE (24V)", block_ref: "b" }))
-      .toBe("parts/IDEC_FC6A-D16R1CEE_24V.dxf");
-    expect(partFileName({ lib_key: "k1", name: "", block_ref: "b" })).toBe("parts/k1.dxf");
+  it("every part gets its own ZIP-safe file name, also when names are the same", () => {
+    const named = (lib_key: string, name: string) => ({ lib_key, name, block_ref: "b" });
+    expect(partFileNames([
+      named("plc", "IDEC FC6A-D16R1CEE (24V)"), named("k1", ""), named("k2", "รีเลย์ 24V"),
+      named("r1", "Relay"), named("r2", "relay"), named("r3", "Relay "),
+    ])).toEqual([
+      "parts/IDEC_FC6A-D16R1CEE_24V.dxf", "parts/k1.dxf", "parts/รีเลย์_24V.dxf",
+      "parts/Relay.dxf", "parts/relay_2.dxf", "parts/Relay_3.dxf",
+    ]);
   });
 });

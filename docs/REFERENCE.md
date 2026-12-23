@@ -54,11 +54,14 @@ the engineer's Template.dxf, 2026-07-20 — kept OUT of the public repo) is in *
 tabs use them natively, `sheet.ts` converts cap→em (`CAP_TO_EM`) for SVG. The BOM **table** spec stays
 in EM terms and converts em→cap at its DXF call sites (`ARIAL_CAP_PER_EM`). Model-space heights
 (below) are CAD-calibrated — no conversion.
-**Thai text:** **Arial is the sheet default**; only text runs containing Thai list "Sarabun" in their
-font-family (`render/page.ts` `THAI_RE`) and embed **Sarabun** (OFL, `web/src/assets/`, registered in
-`export/pdfFont.ts` — registered but NOT made active). So Latin-only PDFs stay pure Arial/Helvetica
-with no font embedded; Thai runs embed just the Sarabun subset. PNG/preview use OS font fallback; DXF
-stores UTF-8 and CAD substitutes fonts at render time.
+**Thai text & symbols:** the page SVG is plain **Arial** throughout. Only the PDF export needs help: a
+text with any character the built-in font can't print (Thai, Ω ≤ → …) is switched to the bundled
+**Sarabun** (OFL, `web/src/assets/`, registered in `export/pdfFont.ts`) by `export/pdfText.ts`, which also
+picks the Thai letter shapes and centres by Sarabun's own widths. So Latin-only PDFs embed no font.
+Screen/PNG/SVG use the computer's own Thai font; the DXF stores UTF-8 and the CAD program substitutes a
+Windows Thai font when it draws (seen on real plots: Leelawadee UI / Tahoma).
+**Vertical text** reads bottom-to-top (`VERTICAL_TEXT_DEG` in `toSvg.ts` + `dxf_build.py`), as on the
+as-built sheets. **Centring:** write the baseline (`centredBaseline`), never a `*-baseline` attribute.
 Arial everywhere. Part tags **3.5 mm** (`TAG_FONT_MM`), Terminal-blocks band **2.5 mm**
 (`TAG_FONT_TERMINAL_MM`), gap above part **2.5 mm** (`TAG_GAP_MM`) — defined in `toSvg.ts`,
 mirrored in `dxf_build.py`. Duct label = 0.6 × duct thickness. Row-dim text 16 mm. Stopper
@@ -91,11 +94,11 @@ cabinet-layout-generator-v2/
 │     │   types · edit · geometry · rows · align · sets · insert · marquee · bom · validate ·
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
-│     │   bundle (which uploaded DXFs a portable bundle needs) ·
+│     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
 │     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap · reflow (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · embedSvg.ts (part linework: define-once/<use>, sanitize)
-│     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont (Thai/Sarabun)
+│     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (undo/redo) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · OpenDialog ·
 │     │                            modals: Upload / EditPart / Insert / Bom / Revisions(+Activity) / Share

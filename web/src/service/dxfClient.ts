@@ -9,6 +9,7 @@
 import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
+import { fileStem } from "../model/filename";
 
 /** Bearer header when signed in; empty when offline/local (service is open then). */
 async function authHeader(): Promise<Record<string, string>> {
@@ -109,8 +110,7 @@ export async function exportDxf(
     throw new Error(`Export failed (${res.status}). ${await errorDetail(res)}`.trim());
   }
   const blob = await res.blob();
-  const name = (model.project.name || "layout").replace(/\s+/g, "_");
-  triggerDownload(blob, `${name}.dxf`);
+  triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);
 }
 
 /** Download a retained equipment DXF by block ref (for the portable bundle). */

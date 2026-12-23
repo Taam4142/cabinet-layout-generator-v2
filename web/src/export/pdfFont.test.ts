@@ -4,18 +4,19 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsPDF } from "jspdf";
-import { registerThaiFont, PDF_FONT } from "./pdfFont";
+import { registerPdfFont } from "./pdfFont";
+import { PDF_FONT } from "./pdfText";
 
 // the bundled font, straight from disk (the browser path fetches the same asset)
 const b64 = readFileSync(join(__dirname, "../assets/Sarabun-Regular.ttf")).toString("base64");
 
 const THAI_TITLE = "แบบแปลนตู้ควบคุม"; // "control-cabinet layout drawing"
 
-describe("registerThaiFont", () => {
+describe("registerPdfFont", () => {
   it("registers Sarabun but leaves Arial/helvetica the active default", () => {
     const pdf = new jsPDF();
     const before = pdf.getFont().fontName;
-    registerThaiFont(pdf, b64);
+    registerPdfFont(pdf, b64);
     expect(Object.keys(pdf.getFontList())).toContain(PDF_FONT); // available for selection
     expect(pdf.getFont().fontName).toBe(before);                // but NOT made active
   });
@@ -26,7 +27,7 @@ describe("registerThaiFont", () => {
     const bareLen = bare.output("arraybuffer").byteLength;
 
     const pdf = new jsPDF();
-    registerThaiFont(pdf, b64);
+    registerPdfFont(pdf, b64);
     pdf.setFont(PDF_FONT); // svg2pdf selects it per Thai run; here we select explicitly
     pdf.text(THAI_TITLE, 20, 20);
     const out = pdf.output("arraybuffer");

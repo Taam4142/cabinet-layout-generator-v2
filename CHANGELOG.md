@@ -28,6 +28,17 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **DXF:** terminal numbers with three characters or more ran into each other (`X10X11X12`), and long
   names could leave their box. They now shrink to fit, like on screen. Short tags keep their size.
 
+### Fixed — Thai words and symbols in the PDF, and Thai file names
+- **Tone marks and vowels sit where they should** in the PDF: ที่, น้ำ, ตู้, ปั๊ม used to print with the marks
+  on top of each other. Screen, PNG, SVG and DXF were never affected.
+- **Thai now also prints in part tags, labels, part names and stopper labels.** Before, only the title
+  block could print Thai in the PDF; everywhere else it came out as nonsense.
+- **Symbols such as Ω, ≤, → and μ print correctly.** One of them used to garble the whole text around it
+  ("10 kΩ" came out as "1 0  k ©"). A sign the font doesn't have prints as "?", never silently missing.
+- **Downloads keep a Thai project name.** The PDF and PNG of "ตู้ควบคุมปั๊มน้ำ 1" were saved as "1.pdf".
+- **Bundle ZIP:** two uploaded parts with the same name overwrote each other, so one DXF was missing from
+  the ZIP. Each part now gets its own file.
+
 ### Added — zoom & pan on the read-only share page
 - **The share-link page is now a real drawing viewer.** The drawing fills the window (slim header with
   the PDF/PNG/BOM downloads on top) instead of a 1100 px column, starts fitted to the whole plate, and

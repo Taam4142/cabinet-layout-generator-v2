@@ -1,20 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { composePageSvg, composeBomPagesSvg } from "./page";
 import { newModel } from "../model/factory";
+import { needsPdfFont } from "../export/pdfText";
 
 describe("page SVG font", () => {
-  it("defaults to Arial; only Thai-bearing runs opt into the embedded Sarabun", () => {
-    const page = composePageSvg(newModel("แบบแปลนตู้ RTU - type 2"), {}, "A3");
-    // sheet default is Arial (the house font)
-    expect(page.svg).toContain(`font-family="Arial, Helvetica, sans-serif"`);
-    // the Thai title text run carries Sarabun so it doesn't garble in the PDF
-    expect(page.svg).toMatch(/<text[^>]*font-family="Sarabun, Arial, Helvetica, sans-serif"[^>]*>แบบแปลนตู้ RTU - type 2<\/text>/);
-  });
-
-  it("a Latin-only sheet has NO per-run Sarabun override (stays pure Arial)", () => {
-    const page = composePageSvg(newModel("RTU FLOOR TYPE 4"), {}, "A3");
-    expect(page.svg).not.toContain("Sarabun");
-    for (const svg of composeBomPagesSvg(newModel("RTU FLOOR TYPE 4"), {}, "A3").svgs)
-      expect(svg).not.toContain("Sarabun");
+  it("is Arial, the house font; the PDF export asks for the bundled font only when a text needs it", () => {
+    for (const [name, needed] of [["แบบแปลนตู้ RTU - type 2", true], ["RTU FLOOR TYPE 4", false]] as const) {
+      const pages = [composePageSvg(newModel(name), {}, "A3").svg, ...composeBomPagesSvg(newModel(name), {}, "A3").svgs];
+      for (const svg of pages) {
+        expect(svg).toContain(`font-family="Arial, Helvetica, sans-serif"`);
+        expect(svg).toContain(`>${name}</text>`);
+        expect(needsPdfFont(svg)).toBe(needed);
+      }
+    }
   });
 });

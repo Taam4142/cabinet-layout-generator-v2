@@ -335,3 +335,18 @@ Found by exporting one layout three ways and measuring every text. Three separat
   and are unchanged.
 - **Guard:** same numbers in `toSvg.test.ts` and `test_build.py` 6c/6d (checked: both fail on the old
   code). Measured after the fix in the running app: every text agrees within 0.01 mm, PDF vs DXF.
+
+## R5-3. Thai tone marks collided in the PDF; one "Ω" garbled a whole text — ✅ FIXED (2026-12-23)
+- **Why:** jsPDF prints one fixed shape per character. Thai needs the font's alternate shapes (its GSUB
+  rules), which a browser applies by itself and jsPDF never does. The earlier Thai fix embedded the font
+  and tested that Thai code points survive in the file; nobody looked at the printed word.
+- **Also:** only the title block was switched to the Thai font, and any character outside Windows-1252
+  makes jsPDF write the whole text in the wrong encoding.
+- **Fix:** `export/pdfText.ts` applies Sarabun's own rules before the text reaches the PDF writer.
+- **How it was checked:** all 3,864 letter × vowel × tone × ำ combinations against HarfBuzz (the browsers'
+  engine) on the same font: identical shapes, marks within 0.03 em. A small table of real words from that
+  comparison is the permanent test.
+- **Accepted:** swapping the bundled font file means re-checking the shape names (a test fails if one is
+  missing) and `TONE_SHIFT`.
+- **Same day, same cause ("only Latin was tried"):** file names dropped every Thai letter, and the bundle
+  ZIP lost a DXF when two parts shared a name → `model/filename.ts`, `partFileNames`.

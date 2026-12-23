@@ -6,6 +6,7 @@
  * members and set caps — so nothing about the drawing is trapped in a cloud
  * bucket. Rect/custom/label parts carry no CAD file and need no entry.
  */
+import { fileStem } from "./filename";
 import type { LayoutModel, Library } from "./types";
 
 export interface BundlePart {
@@ -34,8 +35,15 @@ export function bundleParts(model: LayoutModel, library: Library): BundlePart[] 
   return out;
 }
 
-/** ZIP-safe file name for a part's DXF ("parts/<name>.dxf"). */
-export function partFileName(p: BundlePart): string {
-  const safe = (p.name || p.lib_key).replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || p.lib_key;
-  return `parts/${safe}.dxf`;
+/** File names in the ZIP ("parts/<name>.dxf"), one per part. Two parts may share a name — the
+ *  second used to replace the first, so the bundle was a DXF short without a word. */
+export function partFileNames(parts: BundlePart[]): string[] {
+  const taken = new Set<string>();
+  return parts.map((p) => {
+    const stem = fileStem(p.name, p.lib_key);
+    let name = stem;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${stem}_${n}`; // Windows ignores case
+    taken.add(name.toLowerCase());
+    return `parts/${name}.dxf`;
+  });
 }

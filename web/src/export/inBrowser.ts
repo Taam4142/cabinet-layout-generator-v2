@@ -9,17 +9,17 @@
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
 import type { LayoutModel, Library } from "../model/types";
+import { fileStem } from "../model/filename";
 import { renderToSvg } from "../render/toSvg";
 import { composePageSvg, composeBomPagesSvg, type Paper } from "../render/page";
-import { ensureThaiFont } from "./pdfFont";
+import { pdfFont } from "./pdfFont";
+import { needsPdfFont, restoreCharacters, setInPdfFont } from "./pdfText";
 
 const MM_PER_INCH = 25.4;
 /** Guard against runaway canvases (≈ A3@300dpi). */
 const MAX_CANVAS_PX = 25_000_000;
 
-function safeName(model: LayoutModel): string {
-  return (model.project.name || "layout").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "layout";
-}
+const safeName = (model: LayoutModel): string => fileStem(model.project.name);
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -90,11 +90,13 @@ export async function downloadPng(
 
 /** svg2pdf needs the element in the DOM to measure text/layout; render off-screen. */
 async function svgIntoPdf(pdf: jsPDF, svg: string, wMm: number, hMm: number): Promise<void> {
+  // Arial is the default; the bundled font is embedded only when a text needs it (pdfText.ts)
+  const font = needsPdfFont(svg) ? await pdfFont(pdf) : null;
   const holder = document.createElement("div");
   holder.style.position = "fixed";
   holder.style.left = "-10000px";
   holder.style.top = "0";
-  holder.innerHTML = svg;
+  holder.innerHTML = font ? setInPdfFont(svg, font) : svg;
   const el = holder.firstElementChild as SVGSVGElement;
   document.body.appendChild(holder);
   try {
@@ -102,11 +104,8 @@ async function svgIntoPdf(pdf: jsPDF, svg: string, wMm: number, hMm: number): Pr
   } finally {
     holder.remove();
   }
+  if (font) restoreCharacters(font);
 }
-
-/** frameSvg tags a text run with "Sarabun" only when it contains Thai; so if no
- *  page SVG mentions it, the sheet is pure Arial and needs no embedded font. */
-const needsThaiFont = (svgs: string[]): boolean => svgs.some((s) => s.includes("Sarabun"));
 
 /** Paper-fitted vector PDF (svg2pdf into a mm-unit jsPDF). */
 export async function downloadPdf(model: LayoutModel, library: Library, paper: Paper): Promise<void> {
@@ -116,8 +115,6 @@ export async function downloadPdf(model: LayoutModel, library: Library, paper: P
     unit: "mm",
     format: paper.toLowerCase(),
   });
-  // Arial is the default; embed Sarabun only when a Thai run needs it (pdfFont.ts).
-  if (needsThaiFont([page.svg])) await ensureThaiFont(pdf);
   await svgIntoPdf(pdf, page.svg, page.pageW, page.pageH);
   pdf.save(`${safeName(model)}.pdf`);
 }
@@ -126,7 +123,6 @@ export async function downloadPdf(model: LayoutModel, library: Library, paper: P
 export async function downloadBomPdf(model: LayoutModel, library: Library, paper: Paper): Promise<void> {
   const { svgs, pageW, pageH } = composeBomPagesSvg(model, library, paper);
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: paper.toLowerCase() });
-  if (needsThaiFont(svgs)) await ensureThaiFont(pdf);
   for (const [i, svg] of svgs.entries()) {
     if (i > 0) pdf.addPage(paper.toLowerCase(), "landscape");
     await svgIntoPdf(pdf, svg, pageW, pageH);
