@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — turned parts face the same way in the DXF as on screen
+- A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
+  right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and
+  180° were never affected. **Re-export any DXF that contains a part turned 90° or 270°.**
+- **Vertical text reads bottom-to-top everywhere now** (side ducts, stopper label plates) — on screen
+  and in PDF/PNG/SVG it ran top-to-bottom. The DXF already had it the right way round, matching the
+  as-built drawings, so DXF text is unchanged (only labels on a *turned* stopper move, with the part).
+- The service's `/health` page now also shows which commit is live, so a deploy can be checked.
+
 ### Added — zoom & pan on the read-only share page
 - **The share-link page is now a real drawing viewer.** The drawing fills the window (slim header with
   the PDF/PNG/BOM downloads on top) instead of a 1100 px column, starts fitted to the whole plate, and

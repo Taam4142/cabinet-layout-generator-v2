@@ -51,6 +51,9 @@ def health() -> dict[str, Any]:
         # require_auth=true + auth=false means the service is FAILING CLOSED (503s)
         # because REQUIRE_AUTH is set but the secret is missing — a config alarm.
         "require_auth": require_auth_configured(),
+        # which build is live (Render sets this; the repo is public, so it's no secret):
+        # a deploy can be confirmed instead of assumed. Empty when run locally.
+        "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7],
     }
 
 

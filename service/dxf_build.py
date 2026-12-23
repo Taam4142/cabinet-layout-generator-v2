@@ -5,7 +5,8 @@ It NEVER invents geometry — it places exactly what the validated model says.
 
 Conventions honoured here:
   - Editor coords are top-left, +y DOWN, mm. DXF is bottom-left, +y UP.
-    The flip happens in ONE function: `_to_dxf`. (CLAUDE.md §4)
+    The flip happens in ONE function: `_to_dxf`. (CLAUDE.md §4) Angles flip with the
+    axis (editor turns clockwise, DXF counter-clockwise) — also once: `_dxf_angle`.
   - Layers: PLATE / DUCT / EQUIP / TEXT / GROUND.
   - Text style "ARIAL" (TrueType arial.ttf) — matches the engineer's GstarCAD text.
   - Scale: 1:1 (factor 1.0) or 1:100 (factor 0.01). Geometry is multiplied by the
@@ -130,6 +131,10 @@ TAG_FONT_MM = 3.5
 TAG_FONT_TERMINAL_MM = 2.5
 TERMINAL_BAND = 4  # BANDS: 4 = "Terminal blocks"
 TAG_GAP_MM = 2.5
+# Vertical text (side ducts, marker plates) reads BOTTOM-TO-TOP, like every vertical text
+# on the engineer's as-built sheets. An EDITOR angle: -90 = a quarter turn counter-
+# clockwise. MUST match VERTICAL_TEXT_DEG in web/src/render/toSvg.ts.
+VERTICAL_TEXT_DEG = -90
 
 
 def _num(v: object) -> str:
@@ -216,6 +221,13 @@ class DxfAssembler:
     def _to_dxf(self, x_mm: float, y_top_mm: float) -> tuple[float, float]:
         return (x_mm * self.scale, (self.plate_h - y_top_mm) * self.scale)
 
+    # the ONE place an angle changes hands: with +y down a positive angle turns
+    # CLOCKWISE (canvas, SVG, PDF); with +y up the same number turns the other way.
+    # Passing it through unchanged put every part turned 90°/270° upside down.
+    @staticmethod
+    def _dxf_angle(editor_deg: float) -> float:
+        return -editor_deg % 360
+
     def _s(self, v: float) -> float:
         return v * self.scale
 
@@ -231,10 +243,11 @@ class DxfAssembler:
     def _text(self, s: str, cx_mm: float, cy_top_mm: float, height_mm: float,
               rot_deg: float = 0, layer: str = "TEXT",
               align: ezdxf.enums.TextEntityAlignment = ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER) -> None:
+        """Text at an EDITOR position and angle (clockwise, like everything the model holds)."""
         x, y = self._to_dxf(cx_mm, cy_top_mm)
         t = self.msp.add_text(
             s, dxfattribs={"layer": layer, "height": self._s(height_mm),
-                           "style": TEXT_STYLE, "rotation": rot_deg},
+                           "style": TEXT_STYLE, "rotation": self._dxf_angle(rot_deg)},
         )
         t.set_placement((x, y), align=align)
 
@@ -315,10 +328,11 @@ class DxfAssembler:
         in editor coords. Same anchor math for uploaded-DXF and unit blocks."""
         fw, fh = rotated_footprint(w, h, rot)
         ll_x, ll_y = self._to_dxf(x, y_top + fh)  # footprint lower-left in DXF
-        ins_x, ins_y = insert_point_for(self._s(w), self._s(h), rot, ll_x, ll_y)
+        angle = self._dxf_angle(rot)
+        ins_x, ins_y = insert_point_for(self._s(w), self._s(h), angle, ll_x, ll_y)
         self.msp.add_blockref(
             block_name, (ins_x, ins_y),
-            dxfattribs={"layer": "EQUIP", "rotation": rot,
+            dxfattribs={"layer": "EQUIP", "rotation": angle,
                         "xscale": self.scale, "yscale": self.scale},
         )
 
@@ -371,7 +385,7 @@ class DxfAssembler:
                 # marker plate: tag centered + vertical, fit to the plate so a long
                 # label stays inside it (length fits the height, glyph fits the width)
                 self._text(tag, x + fw / 2, y_top + fh / 2,
-                           _fit_font(tag, h, w), rot_deg=(rot + 90) % 360)
+                           _fit_font(tag, h, w), rot_deg=rot + VERTICAL_TEXT_DEG)
             else:
                 # centered just above the part; small category font (Terminal blocks
                 # smaller so 2 digits fit), shrunk to fit if it'd overflow. Never rotated.
@@ -458,7 +472,7 @@ class DxfAssembler:
         # label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of thickness
         label = f"WIRE DUCT {_num(d['width_mm'])}X{_num(d['label_h_mm'])} MM"
         self._text(label, float(d["x_mm"]) + w / 2, float(d["y_mm"]) + h / 2,
-                   float(d["width_mm"]) * 0.6, rot_deg=0 if horizontal else 90)
+                   float(d["width_mm"]) * 0.6, rot_deg=0 if horizontal else VERTICAL_TEXT_DEG)
 
     def _place_label(self, l: dict[str, Any]) -> None:
         kind, ref = l["anchor"].split(":")

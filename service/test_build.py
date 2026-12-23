@@ -3,9 +3,10 @@
 Self-contained: it builds a synthetic equipment DXF in memory (no external file),
 uploads it, and exercises the real assembler paths — rect/symbol geometry, an
 UPLOADED DXF re-embedded as a block INSERT placed at rot 0 and rot 90 (the
-rotated-anchor fix), a labelled stopper WIPEOUT, in-place set auto-numbering, and
-a set with rail-aligned start/end caps. Writes out_service.dxf (+ .svg), audits it,
-and asserts placement.
+rotated-anchor fix), which way turned parts and vertical text FACE (must match the
+screen), a labelled stopper WIPEOUT, in-place set auto-numbering, and a set with
+rail-aligned start/end caps. Writes out_service.dxf (+ .svg), audits it, and
+asserts placement.
 """
 from __future__ import annotations
 
@@ -162,7 +163,7 @@ plc = [e for e in all_inserts if e.dxf.name == "EQ_plc_sample"]
 boxes = []
 for ins in plc:
     ext = bbox.extents([ins], fast=False)
-    boxes.append((ins.dxf.rotation, ext.extmin, ext.extmax))
+    boxes.append((round(ins.dxf.rotation), ext.extmin, ext.extmax))
     print(f"  PLC rot={ins.dxf.rotation:>3.0f} ll=({ext.extmin.x:.1f},{ext.extmin.y:.1f}) "
           f"size={ext.size.x:.1f}x{ext.size.y:.1f}")
 assert len(plc) == 2
@@ -171,11 +172,52 @@ overlap = amin.x < bmax.x and amax.x > bmin.x and amin.y < bmax.y and amax.y > b
 assert not overlap, "the two placements must NOT overlap (rotated-anchor fix)"
 print("OK: no overlap between rot0 and rot90 placements")
 
-# 6) verify rot=90 footprint swapped W x H
-rot90 = next(b for b in boxes if b[0] == 90)
+# 6) verify rot=90 footprint swapped W x H (the editor turns clockwise, so the DXF
+# angle of a part turned 90° is 270°)
+rot90 = next(b for b in boxes if b[0] == 270)
 sw, sh = rot90[2].x - rot90[1].x, rot90[2].y - rot90[1].y
 assert abs(sw - part_h) < 0.5 and abs(sh - part_w) < 0.5, "rot90 must swap W x H"
 print(f"OK: rot90 footprint {sw:.1f}x{sh:.1f} == swapped {part_h:.1f}x{part_w:.1f}")
+
+# 6b) which way things FACE. Size and position can be right with a part upside down
+# (it was, for 90°/270°, until 2026-12), so follow one mark, 5 mm in from the part's
+# top-left corner. SAME table as web/src/render/toSvg.test.ts — change one, change both.
+_marked = ezdxf.new("R2018", setup=True)
+_marked.units = ezdxf.units.MM
+_marked.modelspace().add_lwpolyline([(0, 0), (70, 0), (70, 100), (0, 100), (0, 0)])
+_marked.modelspace().add_circle((5, 95), 2)  # DXF y is up: 95 = 5 mm below the top edge
+_buf = io.StringIO()
+_marked.write(_buf)
+_up = dxf_upload.process_upload(_buf.getvalue().encode("utf-8"))
+_lib = {"marked": {"source": "dxf", "name": "Marked", "width_mm": 70, "height_mm": 100, "block_ref": _up["block_ref"]},
+        "lbl": {"source": "rect", "name": "", "width_mm": 8, "height_mm": 35, "label_plate": True}}
+FX, FY, FPH = 200.0, 300.0, 1000.0
+for face_scale in (1.0, 0.01):
+    for rot, corner, dx, dy in ((0, "top-left", 5, 5), (90, "top-right", 95, 5),
+                                (180, "bottom-right", 65, 95), (270, "bottom-left", 5, 65)):
+        placed = {"lib_key": "marked", "tag": None, "x_mm": FX, "y_mm": FY, "rot_deg": rot}
+        # a loose part and a set member take the same path — check both
+        for kind, m in (("part", {"elements": [{"id": "e", **placed}]}),
+                        ("set", {"elements": [], "groups": [{"id": "g", "count": 1, **placed}]})):
+            fdoc = dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": FPH}, **m}, _lib, scale=face_scale)
+            ins = next(e for e in fdoc.modelspace() if e.dxftype() == "INSERT")
+            c = next(e for e in ins.virtual_entities() if e.dxftype() == "CIRCLE").dxf.center
+            got = (c.x / face_scale - FX, FPH - c.y / face_scale - FY)  # back to editor mm, from the part's corner
+            assert abs(got[0] - dx) < 0.1 and abs(got[1] - dy) < 0.1, \
+                f"{kind} turned {rot}: mark should be at the {corner} {(dx, dy)}, got {got}"
+print("OK: turned parts and sets face the same way as on screen (0/90/180/270, 1:1 and 1:100)")
+
+# vertical text reads bottom-to-top (DXF 90°), like the engineer's as-built sheets; a
+# marker's text turns with its plate
+tdoc = dxf_build.assemble({
+    "plate": {"width_mm": 800, "height_mm": FPH},
+    "ducts": [{"id": "d", "x_mm": 0, "y_mm": 0, "length_mm": FPH, "width_mm": 60, "label_h_mm": 60, "rot_deg": 90}],
+    "elements": [{"id": f"l{r}", "lib_key": "lbl", "tag": f"M{r}", "x_mm": 100 + r, "y_mm": 100, "rot_deg": r}
+                 for r in (0, 90, 180, 270)],
+}, _lib)
+facing = {e.dxf.text: round(e.dxf.rotation) % 360 for e in tdoc.modelspace() if e.dxftype() == "TEXT"}
+assert facing == {"WIRE DUCT 60X60 MM": 90, "M0": 90, "M90": 0, "M180": 270, "M270": 180}, f"text facing: {facing}"
+print("OK: vertical text reads bottom-to-top; a marker's text turns with its plate")
 
 # 7) the paper-space sheet: A3 layout tab with the AMR title band + a viewport
 sheet = doc.layouts.get("A3 SHEET")

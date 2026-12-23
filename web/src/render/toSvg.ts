@@ -82,6 +82,13 @@ export const TAG_FONT_TERMINAL_MM = 2.5;
 export const TERMINAL_BAND = 4; // BANDS: 4 = "Terminal blocks"
 export const TAG_GAP_MM = 2.5;
 
+/**
+ * Vertical text (side ducts, marker plates) reads BOTTOM-TO-TOP, like every vertical
+ * text on the engineer's as-built sheets: a quarter turn counter-clockwise, so
+ * NEGATIVE in SVG/canvas terms. Kept in sync with dxf_build.py + FabricStage.tsx.
+ */
+export const VERTICAL_TEXT_DEG = -90;
+
 /** The tag height cap for a part, by its library category (band). */
 export function tagFontMm(band: number | undefined): number {
   return band === TERMINAL_BAND ? TAG_FONT_TERMINAL_MM : TAG_FONT_MM;
@@ -112,7 +119,7 @@ function renderElement(el: Element, library: Library, stampArt: StampArt): strin
     // marker plate: tag centered + vertical, fit to the plate so a long label (e.g.
     // "WARNING-LAMP") stays inside it — length fits the height, glyph fits the width
     const txt = el.tag
-      ? tagText(el.tag, el.x_mm + f.w / 2, el.y_mm + f.h / 2, el.rot_deg + 90, fitFontSize(el.tag, size.h, size.w))
+      ? tagText(el.tag, el.x_mm + f.w / 2, el.y_mm + f.h / 2, el.rot_deg + VERTICAL_TEXT_DEG, fitFontSize(el.tag, size.h, size.w))
       : "";
     return `<g data-id="${el.id}" data-layer="EQUIP">${body}${txt}</g>`;
   }
@@ -170,7 +177,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
     parts.push(`<g data-id="${d.id}" data-layer="DUCT">`);
     parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="0.4"/>`);
     // label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of the duct thickness
-    parts.push(tagText(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, cx, cy, horizontal ? 0 : 90, d.width_mm * 0.6));
+    parts.push(tagText(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, cx, cy, horizontal ? 0 : VERTICAL_TEXT_DEG, d.width_mm * 0.6));
     parts.push(`</g>`);
   }
 

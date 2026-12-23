@@ -300,3 +300,25 @@ below asks "how else could backups be silently not happening, or be useless when
   Render env + Actions secrets (so a local script can't pull the private bucket). Options to decide
   with the engineer — e.g. an admin-only "Download latest backup" in the app (private, manual) that
   the monthly watchdog reminds about, or a free off-site bucket with its own credentials.
+
+---
+
+# Round 5 — is the drawing itself right? · 2026-12-23 · `main` @ `ab6cfb9`
+
+Trigger: a written list of 23 defects found in an older, separate cabinet app. This repo shares none of
+that code, so the list was used as a checklist and every item was tried here, on the running code, not
+assumed. The theme: the three renderers (canvas · SVG/PDF · DXF) are separate copies of the same
+geometry, and our tests compared **size and position only**.
+
+## R5-1. A part turned 90°/270° was upside down in the DXF — ✅ FIXED (2026-12-23)
+- **Why:** with +y down a positive angle turns clockwise (canvas, SVG, PDF); with +y up the same number
+  turns counter-clockwise. The position was converted in one place (`_to_dxf`), the angle was passed
+  through unchanged. 0° and 180° look the same either way, so it hid.
+- **Why nobody noticed:** `test_build.py` checked that a turned part's box swaps W×H and doesn't overlap
+  — true for a part that is upside down as well.
+- **Fix:** `_dxf_angle` next to `_to_dxf`, used by blocks and text alike; no other sign flips.
+- **Guard:** both suites follow one mark in the part's top-left corner through 0/90/180/270 against the
+  SAME table (`toSvg.test.ts`, `test_build.py` 6b). Verified to fail on the old builder.
+- **What it touched:** DXFs exported before this with a part or set turned 90°/270°. Re-export them.
+- Vertical text ran the other way on screen/PDF than in the DXF. Which one is right was settled from the
+  engineer's real sheets (all vertical text reads bottom-to-top), so the screen changed, not the DXF.

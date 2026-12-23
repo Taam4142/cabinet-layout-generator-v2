@@ -22,7 +22,7 @@ import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
-import { contentWidth, fitFontSize, tagFontMm, TAG_GAP_MM } from "../render/toSvg";
+import { contentWidth, fitFontSize, tagFontMm, TAG_GAP_MM, VERTICAL_TEXT_DEG } from "../render/toSvg";
 import { clampZoom } from "./zoom";
 
 export interface Selection {
@@ -407,7 +407,7 @@ export default function FabricStage(props: Props) {
         left: d.x_mm + w / 2, top: d.y_mm + h / 2,
         originX: "center", originY: "center",
         width: horizontal ? w : h, fontSize: d.width_mm * 0.6,
-        fontFamily: "Arial", textAlign: "center", angle: horizontal ? 0 : 90,
+        fontFamily: "Arial", textAlign: "center", angle: horizontal ? 0 : VERTICAL_TEXT_DEG,
         selectable: false, evented: false,
       }));
     }
@@ -483,7 +483,7 @@ export default function FabricStage(props: Props) {
           selectable: false, evented: false,
           originX: "center", originY: "center",
           left: el.x_mm + f.w / 2, top: el.y_mm + f.h / 2,
-          angle: el.rot_deg + 90,
+          angle: el.rot_deg + VERTICAL_TEXT_DEG,
         }));
       } else if (el.tag) {
         // small, centered, horizontal tag by category — shrink to fit if it'd overflow
