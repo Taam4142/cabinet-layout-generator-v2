@@ -79,7 +79,7 @@ export interface RowVersion {
 export interface OpenRow {
   id: string;
   folderId: string | null;
-  /** The saved version this work started from. */
+  /** The saved version this work started from; null = unknown, then Save asks before it overwrites. */
   base: RowVersion | null;
 }
 
@@ -179,14 +179,14 @@ export type SaveResult =
 
 /**
  * Save a layout. `existingId` = the cloud row id of the open project (null = fresh).
- * `baseUpdatedAt` = the `updated_at` we loaded; when set, the update is a
- * compare-and-set (`.eq(updated_at, base)`) so a save that would silently clobber a
- * newer version returns `{ conflict }` instead. Pass the conflict's `updatedAt` back
- * as `baseUpdatedAt` to force an overwrite ("Save anyway"). Returns the new version.
+ * `base` = the version we loaded. The update is a compare-and-set (`.eq(updated_at, base)`),
+ * so a save that would silently clobber another version returns `{ conflict }` instead; an
+ * unknown `base` (null) always does. Pass the conflict back as `base` to overwrite
+ * ("Save anyway"). Returns the new version.
  */
 export async function saveProject(
   model: LayoutModel, library: Library, sharedKeys: ReadonlySet<string>,
-  userId: string, existingId: string | null, baseUpdatedAt: string | null,
+  userId: string, existingId: string | null, base: RowVersion | null,
 ): Promise<SaveResult> {
   if (!supabase) return { error: "offline" };
   const p = model.project;
@@ -201,23 +201,22 @@ export async function saveProject(
     updated_at: now,
   };
   if (existingId && UUID_RE.test(existingId)) {
-    let q = supabase.from("projects").update(row).eq("id", existingId);
-    if (baseUpdatedAt) q = q.eq("updated_at", baseUpdatedAt); // compare-and-set guard
-    const { data, error } = await q.select("id").maybeSingle();
-    if (error) return { error: error.message };
-    if (data) {
-      await writeRevision(existingId, row, userId); // history, best-effort
-      await logEvent(existingId, row.name, "saved"); // audit, best-effort
-      return { id: (data as { id: string }).id, updatedAt: now };
+    if (base) {
+      const { data, error } = await supabase.from("projects").update(row)
+        .eq("id", existingId).eq("updated_at", base.updatedAt) // compare-and-set guard
+        .select("id").maybeSingle();
+      if (error) return { error: error.message };
+      if (data) {
+        await writeRevision(existingId, row, userId); // history, best-effort
+        await logEvent(existingId, row.name, "saved"); // audit, best-effort
+        return { id: (data as { id: string }).id, updatedAt: now };
+      }
     }
-    // 0 rows matched: the row either changed under us (conflict) or was deleted.
-    const { data: cur } = await supabase.from("projects")
-      .select("updated_at,updater:profiles!projects_updated_by_fkey(display_name)")
-      .eq("id", existingId).maybeSingle();
-    if (cur) {
-      const c = cur as { updated_at: string; updater: Embed };
-      return { conflict: { updatedAt: c.updated_at, updatedByName: embedName(c.updater) } };
-    }
+    // nothing stored: the row changed under us, our version is unknown, or the row was deleted.
+    // An answer that failed is none of these; taking it for "deleted" would make a second copy.
+    const cur = await readVersion(existingId);
+    if ("error" in cur) return cur;
+    if (cur.version) return { conflict: cur.version };
     // row was deleted → fall through to insert a fresh one
   }
   const { data, error } = await supabase.from("projects").insert({ ...row, owner: userId }).select("id").single();
@@ -321,15 +320,21 @@ export async function loadRevision(revId: string): Promise<{ model: LayoutModel;
   return { model: row.layout, library: row.library ?? {} };
 }
 
-/** The live row's current version (base for the stale-save guard after a restore). */
-export async function getProjectVersion(id: string): Promise<RowVersion | null> {
-  if (!supabase) return null;
-  const { data } = await supabase.from("projects")
+/** The row's version on the server now; `version: null` = there is no such row (deleted). */
+async function readVersion(id: string): Promise<{ version: RowVersion | null } | { error: string }> {
+  if (!supabase) return { error: "offline" };
+  const { data, error } = await supabase.from("projects")
     .select("updated_at,updater:profiles!projects_updated_by_fkey(display_name)")
     .eq("id", id).maybeSingle();
-  if (!data) return null;
-  const r = data as { updated_at: string; updater: Embed };
-  return { updatedAt: r.updated_at, updatedByName: embedName(r.updater) };
+  if (error) return { error: error.message };
+  const r = data as { updated_at: string; updater: Embed } | null;
+  return { version: r && { updatedAt: r.updated_at, updatedByName: embedName(r.updater) } };
+}
+
+/** The base for the stale-save guard after a restore; null = unknown, Save will ask. */
+export async function getProjectVersion(id: string): Promise<RowVersion | null> {
+  const r = await readVersion(id);
+  return "version" in r ? r.version : null;
 }
 
 // ── Phase 3: read-only share links ──────────────────────────────────────────

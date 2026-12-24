@@ -12,9 +12,8 @@ import {
   listProjects, loadProject, saveProject, deleteProject, snapshotOf,
   listRevisions, loadRevision, getProjectVersion, listProjectEvents,
   listFolders, createFolder, renameFolder, deleteFolder, moveProject,
-  type OpenRow, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
+  type OpenRow, type RowVersion, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
 } from "./projectStore";
-import { clearDraft } from "./draft";
 import type { Selection } from "../editor/FabricStage";
 import type { useAuth } from "../auth/AuthContext";
 
@@ -89,10 +88,7 @@ export function useCloudProjects({
     const errors = validate(m, { ...sharedLib, ...parts }).filter((i) => i.level === "error");
     if (errors.length) { setStatus({ kind: "error", message: `Layout rejected: ${errors[0].message}` }); return false; }
     openDoc({ model: m, parts }, from);
-    if (!opts.keepDirty) {
-      setCleanSnap(snapshotOf({ model: m, parts }, sharedKeys));
-      clearDraft();
-    }
+    if (!opts.keepDirty) setCleanSnap(snapshotOf({ model: m, parts }, sharedKeys));
     return true;
   }
 
@@ -100,7 +96,6 @@ export function useCloudProjects({
   function openNew(d: LayoutDoc) {
     openDoc(d, null);
     setCleanSnap(snapshotOf(d, sharedKeys));
-    clearDraft();
   }
 
   /** After waiting for a layout: did the open one change meanwhile? Then ask before it is replaced. */
@@ -127,12 +122,12 @@ export function useCloudProjects({
     }
   }
 
-  const doSaveCloud = () => saveCloud(row?.base?.updatedAt ?? null);
+  const doSaveCloud = () => saveCloud(row?.base ?? null);
 
   /** Save to the cloud, guarding against a stale overwrite. `base` = the version we
    *  believe is on the server; on a conflict the user can overwrite (re-save with the
    *  server's version as the new base) or abort (keep editing, nothing lost). */
-  async function saveCloud(base: string | null) {
+  async function saveCloud(base: RowVersion | null) {
     const me = auth.profile;
     if (!ready || !me) return;
     const mine = opened.current;
@@ -143,18 +138,19 @@ export function useCloudProjects({
       const who = r.conflict.updatedByName || "someone";
       const when = new Date(r.conflict.updatedAt).toLocaleString();
       const overwrite = window.confirm(
-        `⚠ "${who}" saved this project at ${when}, after you opened it.\n\n` +
+        (base
+          ? `⚠ "${who}" saved this project at ${when}, after you opened it.\n\n`
+          : `⚠ "${who}" saved this project at ${when}. The app can't tell if that is newer than your work.\n\n`) +
         `OK  = overwrite their version with yours (their changes are lost).\n` +
         `Cancel = keep your work in the editor without saving — you can ⬇ download it, or Open theirs.`,
       );
-      if (overwrite) await saveCloud(r.conflict.updatedAt); // base now matches → succeeds
-      else setStatus({ kind: "error", message: `Not saved — ${who} has a newer version.` });
+      if (overwrite) await saveCloud(r.conflict); // base now matches → succeeds
+      else setStatus({ kind: "error", message: base ? `Not saved — ${who} has a newer version.` : "Not saved." });
       return;
     }
     setRow({ id: r.id, folderId: row?.folderId ?? null, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
     setStatus({ kind: "done", label: "Saved" });
     setCleanSnap(snapshot); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
-    clearDraft();
   }
 
   /** Fork the CURRENT editor state (incl. unsaved edits) into a new cloud project and
@@ -181,7 +177,6 @@ export function useCloudProjects({
     setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
     setStatus({ kind: "done", label: "Duplicated" });
     setCleanSnap(snapshotOf(copy, sharedKeys)); // the saved copy is clean
-    clearDraft();
   }
 
   /** Copy a saved project (from the Open list) into a new row WITHOUT opening it. */

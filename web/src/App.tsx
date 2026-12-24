@@ -14,7 +14,7 @@ import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
-import { saveDraft, loadDraft, clearDraft } from "./store/draft";
+import { useDraft } from "./store/useDraft";
 import { listLibraryItems, addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
@@ -110,35 +110,15 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // crash-safe draft: while dirty, write a debounced working copy to localStorage. `openRow` is new
-  // after each save, so edits made while it was saving get their draft back.
+  // safety copy of unsaved work on this computer; offered at the next start after a crash or a refresh
+  const userId = auth.profile?.id ?? null;
   const openRow = cloud.row;
-  useEffect(() => {
-    if (!dirty) return;
-    const t = setTimeout(() => saveDraft(model, projectLocal(parts, sharedKeys), openRow?.id ?? null), 2000);
-    return () => clearTimeout(t);
-  }, [dirty, model, parts, sharedKeys, openRow]);
-
-  /** Offer to restore a crash/close draft once per session — after the shared
-   *  catalog is in (when signed in), so validation can resolve shared parts.
-   *  No dep array: it re-checks each render but the ref guards actual work. */
-  const restoredRef = useRef(false);
-  useEffect(() => {
-    if (restoredRef.current) return;
-    if (ready && !sharedLoaded) return; // wait for the catalog first
-    restoredRef.current = true;
-    const d = loadDraft();
-    if (!d) return;
-    // deferred so the app paints before the blocking confirm (and no setState
-    // inside the synchronous effect body). No cleanup: the ref makes it once-only.
-    window.setTimeout(() => {
-      const when = new Date(d.savedAt).toLocaleString();
-      if (window.confirm(`Restore your unsaved draft "${d.model?.project?.name || "Untitled"}" from ${when}?\n\n(Cancel discards the draft.)`)) {
-        cloud.applyLoaded(d.model, d.library, d.projectId ? { id: d.projectId, folderId: null, base: null } : null, { keepDirty: true });
-      } else {
-        clearDraft();
-      }
-    }, 0);
+  const unsaved = useMemo(
+    () => (dirty ? { model, library: projectLocal(parts, sharedKeys), row: openRow, userId } : null),
+    [dirty, model, parts, sharedKeys, openRow, userId]);
+  useDraft({
+    draft: unsaved, userId, mayAsk: !ready || sharedLoaded,
+    open: (d) => cloud.applyLoaded(d.model, d.library, d.row, { keepDirty: true }),
   });
 
   function doNewProject() {
@@ -158,7 +138,6 @@ export default function App() {
   function doDownload() {
     downloadLayout(model, library);
     setCleanSnap(snapshot);
-    clearDraft();
   }
 
   const renameProject = (name: string) => set({ ...model, project: { ...model.project, name } });

@@ -40,6 +40,16 @@ re-tagged here at the same commits so the whole story lives in one place._
 - If you change the open layout while another one is loading, the app asks before it replaces yours.
 - A new layout no longer says "saved by …" from the layout before it.
 
+### Fixed — the safety copy (draft) of unsaved work
+- **After a refresh or a crash, Save notices again that a colleague saved in the meantime.** The restored
+  draft had forgotten which version it started from, so Save overwrote the colleague's work without asking.
+- **Every tab keeps its own copy.** Opening a layout in a second tab used to delete the copy of the first
+  one. After a crash each tab's work is offered, and a tab that is still open is not.
+- A change made just before a refresh, a closed tab or a sign-out is in the copy too.
+- The copy is offered only to the person who made it.
+- If the server doesn't answer while the app checks the saved version, Save says so. It used to store the
+  layout a second time under the same name.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

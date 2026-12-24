@@ -68,6 +68,7 @@ New/Open, and a **debounced localStorage draft** (`web/src/store/draft.ts`) that
 next launch offers a restore (deferred until the shared catalog loads so validation can resolve
 shared parts), and a restored draft **stays dirty** until actually saved. The JSON ⬇ download
 also marks clean (it *is* the local-mode save). Draft is best-effort (quota errors swallowed).
+_One slot for all tabs and no saved version turned out to lose work: see R6-5._
 
 ### R3 — Concurrent edits silently clobber (last-write-wins)  ✅ FIXED
 
@@ -80,8 +81,8 @@ If 0 rows match and the row still exists, it's a conflict: the store returns
 `{ conflict: { updatedAt, updatedByName } }` and the UI warns "⚠ <name> saved this at <time>, after
 you opened it" with **overwrite** (re-save using the server's version as the new base) or **abort**
 (keep editing, nothing saved/lost). **"saved by <name> <when>"** shows in the top bar and every Open
-row (embeds `profiles!projects_updated_by_fkey`). Restored drafts save unconditionally (base is null)
-— an accepted edge case. Not yet done (optional): realtime presence ("<name> has this open now").
+row (embeds `profiles!projects_updated_by_fkey`). Restored drafts used to save unconditionally (base
+null), accepted here as an edge case; a refresh made it an everyday one, fixed in R6-5. Not yet done (optional): realtime presence ("<name> has this open now").
 
 ### R4 — The DXF service accepts unbounded uploads  ✅ FIXED
 
@@ -416,3 +417,19 @@ The engineer chose the order: lost work first. The theme: every function was rig
   earlier one is ignored.
 - Edits made while another layout was loading were lost without a question: `mayReplace` asks.
 - **Rule:** code that continues after `await` compares with `opened`/`now` before it touches the open layout.
+
+## R6-5. The safety copy lost work instead of keeping it — ✅ FIXED (2026-12-25)
+- **Overwrote a colleague (R3's "accepted edge case"):** the draft didn't store the version it started
+  from, and a save without a base was unconditional. Every refresh with unsaved work led there.
+- **One slot for all tabs:** a second tab that opened a layout cleared the first tab's copy.
+- **Fix, `store/draft.ts` + `useDraft.ts`:** one slot per editor, with the `OpenRow` (id, folder, base) and
+  the user id. The editor holds a **Web Lock** with the slot's name, taken before the first write. A slot
+  without a holder belongs to a tab that is gone, and only such a draft is offered, newest first, to one
+  tab at a time. Written 2 s after a change, and at once on `pagehide` and when the editor closes
+  (sign-out). It exists only while something is unsaved; the hook alone writes and clears it.
+- **Fix, `saveProject`:** no update without a known base; an unknown one (old draft, version not
+  readable) is a conflict and asks. A failed check of the version is an error; it used to count as
+  "deleted" and stored a second copy.
+- **Without Web Locks** (old browser, plain http) every slot counts as left behind: a second tab may offer
+  the copy of an open one, as before.
+- **Guard:** `draft.test.ts` (tabs share a storage and locks), `projectStore.test.ts` (five outcomes).
