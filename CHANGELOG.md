@@ -25,6 +25,14 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **History (⟲) opens in front of the Open window.** It opened behind it, so the button seemed to do nothing.
 - A long window scrolls on a small screen, so its title and its buttons stay reachable.
 
+### Fixed — typing a row height
+- **The new height counts when you press Enter or leave the field**, not on every letter. Typing 250 used
+  to pass through 2 and 25; for a moment the row was 2 mm high and its parts were pushed into the row
+  below, and stayed there. Arrow keys still count at once, Esc puts the old number back.
+- **Correcting a height is safe:** 20 by mistake and then 200 gives the same drawing as 200 at once.
+- **Clicking the dimension on the drawing works again.** The box used to close in the moment it opened.
+- When "Borrow from next" can't give that much, the app says how high the row can be.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

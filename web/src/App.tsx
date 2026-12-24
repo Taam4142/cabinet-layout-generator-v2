@@ -17,7 +17,7 @@ import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { saveDraft, loadDraft, clearDraft } from "./store/draft";
 import { listLibraryItems, addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
-import { setRowHeight, type RowResizeMode } from "./model/rows";
+import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
   addElement, moveEntity, deleteEntity,
   updateElement, updateDuct, updateGroup, addSet, addDuct, updateLabel, ductDimsFromBox,
@@ -28,6 +28,7 @@ import FabricStage, { type Selection } from "./editor/FabricStage";
 import Toolbar from "./editor/Toolbar";
 import LibrarySidebar, { type Upload, type SetSpec } from "./editor/LibrarySidebar";
 import PropertiesPanel, { type InsertTarget } from "./editor/PropertiesPanel";
+import NumberInput from "./editor/NumberInput";
 import OpenDialog from "./editor/OpenDialog";
 import UploadModal, { type BomMeta } from "./editor/UploadModal";
 import BomModal from "./editor/BomModal";
@@ -63,7 +64,7 @@ export default function App() {
   const [paper, setPaper] = useState<Paper>("A3");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [upload, setUpload] = useState<Upload>({ status: "idle" });
-  const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number; value: number } | null>(null);
+  const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
 
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
@@ -165,10 +166,15 @@ export default function App() {
 
   const renameProject = (name: string) => set({ ...model, project: { ...model.project, name } });
 
-  function commitRowEdit(v: number) {
-    if (rowEdit && v > 0) set(setRowHeight(model, rowEdit.index, v, rowMode));
-    setRowEdit(null);
+  /** New row height, from the panel or from the box on the drawing. */
+  const lastRowEdit = useRef<RowHeightEdit | null>(null);
+  function doRowHeight(index: number, v: number) {
+    const problem = rowHeightProblem(model, index, v, rowMode);
+    if (problem) { setStatus({ kind: "error", message: problem }); return; }
+    lastRowEdit.current = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
+    set(lastRowEdit.current.after);
   }
+  const rowEditHeight = rowEdit && detectRows(model)[rowEdit.index]?.height;
 
   // live ezdxf-service availability (DXF upload/export need it; PDF/PNG/SVG don't)
   const [svc, setSvc] = useState<"checking" | "online" | "offline">("checking");
@@ -456,7 +462,7 @@ export default function App() {
             onZoomChange={setZoom}
             onResizeDuct={resizeDuct}
             onDropPart={dropPart}
-            onEditRow={(index, x, y, value) => setRowEdit({ index, x, y, value })}
+            onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
           />
         </div>
       </main>
@@ -464,7 +470,7 @@ export default function App() {
       <PropertiesPanel
         model={model} library={library} set={set} editPart={editPart} setWithPart={setWithPart}
         selections={selections} setSelections={setSelections}
-        rowMode={rowMode} setRowMode={setRowMode}
+        rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight}
         deleteSelected={deleteSelected} setLibBomField={savePartFields}
         onInsertFor={setInsertFor}
       />
@@ -496,14 +502,10 @@ export default function App() {
           onClose={() => setShowShare(false)} />
       )}
 
-      {rowEdit && (
-        <input className="rowedit" type="number" autoFocus defaultValue={rowEdit.value}
-          style={{ left: rowEdit.x, top: rowEdit.y }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commitRowEdit(parseFloat((e.target as HTMLInputElement).value));
-            else if (e.key === "Escape") setRowEdit(null);
-          }}
-          onBlur={(e) => commitRowEdit(parseFloat(e.target.value))} />
+      {rowEdit && rowEditHeight != null && (
+        <NumberInput className="rowedit" autoFocus step={5} value={rowEditHeight} aria-label={`Row ${rowEdit.index + 1} height (mm)`}
+          style={{ left: rowEdit.x, top: rowEdit.y }} onFocus={(e) => e.target.select()}
+          onCommit={(v) => doRowHeight(rowEdit.index, v)} onDone={() => setRowEdit(null)} />
       )}
 
       {cloud.projectsOpen && (

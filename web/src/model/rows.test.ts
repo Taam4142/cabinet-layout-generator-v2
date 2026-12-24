@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { detectRows, setRowHeight, centerRowDevices, packRow, rowOverflowMm } from "./rows";
+import { detectRows, setRowHeight, changeRowHeight, rowHeightProblem, centerRowDevices, packRow, rowOverflowMm } from "./rows";
 import { addElement } from "./edit";
 import { SEED_LIBRARY } from "./library";
 import type { LayoutModel, Element, Library } from "./types";
@@ -59,6 +59,36 @@ describe("setRowHeight", () => {
   });
 });
 
+describe("changeRowHeight: correcting a height", () => {
+  const relay: Library = { r: { lib_key: "r", name: "R", source: "rect", width_mm: 15.5, height_mm: 80 } };
+  // one part in the row (y 200), one below it (y 500)
+  const start = addElement(addElement(modelWithTwoDucts(), "r", relay, 80, 200).model, "r", relay, 80, 500).model;
+  const ys = (m: LayoutModel) => m.elements.map((e) => e.y_mm);
+
+  it("20 by mistake, then 300: the same drawing as 300 at once", () => {
+    const wrong = changeRowHeight(start, 0, 20, "push", null);
+    const right = changeRowHeight(wrong.after, 0, 300, "push", wrong);
+    expect(right.after).toEqual(setRowHeight(start, 0, 300));
+    expect(ys(right.after)).toEqual([200, 540]);
+    expect(ys(setRowHeight(wrong.after, 0, 300))).not.toEqual([200, 540]); // why it needs the drawing before
+  });
+
+  it("down and up again with the arrow keys gives the same drawing back", () => {
+    let e = changeRowHeight(start, 0, 255, "push", null);
+    for (let h = 250; h >= 5; h -= 5) e = changeRowHeight(e.after, 0, h, "push", e);
+    for (let h = 10; h <= 260; h += 5) e = changeRowHeight(e.after, 0, h, "push", e);
+    expect(e.after).toEqual(start);
+  });
+
+  it("after another edit it starts from the drawing as it is now", () => {
+    const first = changeRowHeight(start, 0, 300, "push", null);
+    const moved = { ...first.after, elements: first.after.elements.map((e) => ({ ...e, x_mm: 300 })) };
+    const next = changeRowHeight(moved, 0, 320, "push", first);
+    expect(next.before).toBe(moved);
+    expect(next.after.elements.every((e) => e.x_mm === 300)).toBe(true);
+  });
+});
+
 describe("setRowHeight borrow mode", () => {
   // three horizontal ducts (40 thick) -> two rows
   function threeDucts(): LayoutModel {
@@ -80,9 +110,19 @@ describe("setRowHeight borrow mode", () => {
     expect(m2.ducts.find((d) => d.id === "H2")!.y_mm).toBe(500); // only the middle duct moved
   });
 
-  it("refuses to borrow more than the next row has", () => {
+  it("refuses to borrow more than the next row has, and says how much is possible", () => {
     const m = threeDucts();
-    expect(setRowHeight(m, 0, 600, "borrow")).toBe(m); // needs 340 from a 260 row -> ignored
+    expect(setRowHeight(m, 0, 600, "borrow")).toBe(m); // needs 340 from a 260 row
+    expect(rowHeightProblem(m, 0, 600, "borrow")).toMatch(/Row 1 can be 520 mm at most/);
+    expect(rowHeightProblem(m, 0, 520, "borrow")).toBeNull();
+    expect(rowHeightProblem(m, 0, 600, "push")).toBeNull();
+  });
+
+  it("refuses a height that is not above 0", () => {
+    for (const v of [0, -5, NaN]) {
+      expect(rowHeightProblem(threeDucts(), 0, v, "push")).toBeTruthy();
+      expect(detectRows(setRowHeight(threeDucts(), 0, v))[0].height).toBe(260);
+    }
   });
 
   it("borrow on the last row falls back to push", () => {

@@ -90,6 +90,21 @@ export function detectRows(model: LayoutModel): Row[] {
  */
 export type RowResizeMode = "push" | "borrow";
 
+/** Why row `rowIndex` can't get this height, in words for the user; null = it can. */
+export function rowHeightProblem(
+  model: LayoutModel, rowIndex: number, newHeight: number, mode: RowResizeMode,
+): string | null {
+  if (!(newHeight > 0)) return "A row must be higher than 0 mm.";
+  const rows = detectRows(model);
+  const row = rows[rowIndex];
+  const next = rows[rowIndex + 1];
+  if (mode !== "borrow" || !row || !next) return null;
+  const max = +(row.height + next.height).toFixed(1);
+  return newHeight > max
+    ? `Row ${rowIndex + 1} can be ${max} mm at most: "Borrow from next" takes the space from row ${rowIndex + 2}.`
+    : null;
+}
+
 /**
  * Set row `rowIndex`'s height. The PLATE is always left unchanged (side ducts and
  * plate size untouched). See {@link RowResizeMode} for how rows below react.
@@ -102,15 +117,13 @@ export function setRowHeight(
 ): LayoutModel {
   const rows = detectRows(model);
   const row = rows[rowIndex];
-  if (!row || newHeight <= 0) return model;
+  if (!row || rowHeightProblem(model, rowIndex, newHeight, mode)) return model;
   const delta = +(newHeight - row.height).toFixed(2);
   if (delta === 0) return model;
 
   if (mode === "borrow") {
     const next = rows[rowIndex + 1];
     if (next) {
-      // can't borrow more than the next row has (would make it negative)
-      if (next.height - delta < 0) return model;
       // move only the duct between the two rows; everything else stays put
       return {
         ...model,
@@ -136,6 +149,28 @@ export function setRowHeight(
     groups: model.groups.map((g) => ({ ...g, y_mm: shift(g.y_mm) })),
     // labels are stored as offsets from their anchor, so they follow automatically
   };
+}
+
+/** The last height change: the drawing before and after it. */
+export interface RowHeightEdit {
+  rowIndex: number;
+  mode: RowResizeMode;
+  before: LayoutModel;
+  after: LayoutModel;
+}
+
+/**
+ * Change a row's height, or correct the change just made: 20 by mistake and then 200 gives the
+ * same drawing as 200 at once. A row of 20 mm is lower than its parts, so from there "everything
+ * below the row" would include them and throw them into the next row. A correction therefore
+ * starts from the drawing before the first try; after any other edit it starts from `model`.
+ */
+export function changeRowHeight(
+  model: LayoutModel, rowIndex: number, newHeight: number, mode: RowResizeMode, last: RowHeightEdit | null,
+): RowHeightEdit {
+  const correction = last !== null && last.after === model && last.rowIndex === rowIndex && last.mode === mode;
+  const before = correction ? last.before : model;
+  return { rowIndex, mode, before, after: setRowHeight(before, rowIndex, newHeight, mode) };
 }
 
 /* ----------------------------- auto-pack a row ----------------------------- */

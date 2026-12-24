@@ -9,13 +9,14 @@ import type { Library, LibItem, RectLibItem, LayoutModel } from "../model/types"
 import { STOPPER_BANDS, byName } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
 import { validate } from "../model/validate";
-import { detectRows, setRowHeight, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
+import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import {
   updateElement, updateDuct, updateGroup, updateLabel,
   setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
+import NumberInput from "./NumberInput";
 
 export interface InsertTarget { kind: "element" | "group"; id: string; name: string }
 
@@ -31,6 +32,7 @@ interface Props {
   setSelections: (s: Selection[]) => void;
   rowMode: RowResizeMode;
   setRowMode: (m: RowResizeMode) => void;
+  onRowHeight: (index: number, height: number) => void;
   deleteSelected: () => void;
   setLibBomField: (libKey: string, patch: { manufacturer?: string; model?: string; description?: string }) => void;
   onInsertFor: (t: InsertTarget) => void;
@@ -38,7 +40,7 @@ interface Props {
 
 export default function PropertiesPanel({
   model, library, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, deleteSelected, setLibBomField, onInsertFor,
+  rowMode, setRowMode, onRowHeight, deleteSelected, setLibBomField, onInsertFor,
 }: Props) {
   const issues = useMemo(() => validate(model, library), [model, library]);
   const rows = useMemo(() => detectRows(model), [model]);
@@ -233,7 +235,7 @@ export default function PropertiesPanel({
                 </select>
               </Row>
               <p className="muted small">
-                {rowMode === "push"
+                Type a height and press Enter. {rowMode === "push"
                   ? "Push below: the duct below moves and everything beneath shifts (plate unchanged; bottom content may go off-plate)."
                   : "Borrow from next: the next row shrinks/grows by the same amount, keeping the total height fixed."}
               </p>
@@ -241,8 +243,8 @@ export default function PropertiesPanel({
                 <div key={i} className="prow">
                   <span className="plabel">Row {i + 1} (mm)</span>
                   <span className="pval">
-                    <input type="number" step={5} value={r.height}
-                      onChange={(e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v) && v > 0) set(setRowHeight(model, i, v, rowMode)); }} />
+                    <NumberInput step={5} value={r.height} aria-label={`Row ${i + 1} (mm)`} title="Press Enter to use the new height"
+                      onCommit={(v) => onRowHeight(i, v)} />
                     <button type="button" title="Auto-pack this row from the left duct" onClick={() => set(packRow(model, library, i).model)}>Pack</button>
                     <button type="button" title="Centre this row's devices vertically" onClick={() => set(centerRowDevices(model, library, i))}>↕</button>
                   </span>

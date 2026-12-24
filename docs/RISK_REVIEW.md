@@ -391,3 +391,16 @@ The engineer chose the order: lost work first. The theme: every function was rig
   seven separate states. **Rule:** a new window uses `.modal-overlay` and is covered by that.
 - History is opened from the Open window and had the same z-index, but came earlier in the page. The later
   one is on top, so it now comes after it.
+
+## R6-3. Typing a row height threw the row's parts into the next row — ✅ FIXED (2026-12-25)
+- **Why:** `setRowHeight` shifts everything at or below the row's lower duct, which is right for one step.
+  The field called it on every letter: 200 → 2 → 25 → 250. At 2 mm the duct sits above the parts, so the
+  next step counts them as "below".
+- **Fix:** `editor/NumberInput.tsx` reports a number after Enter or on leaving the field (also when the
+  panel is swapped under it). `changeRowHeight` makes a correction start from the drawing before the
+  first try: 20 + Enter, then 200 + Enter has the same problem in slow motion.
+- **The box on the drawing** opened on mouse *down*, whose default action then takes the focus away: it
+  closed in the same moment. It opens on release now. It never worked with a real mouse; only a real
+  browser shows that.
+- **Rule:** a field whose half-typed numbers can do damage uses `NumberInput`.
+- **Guard:** `rows.test.ts` ("correcting a height", also 50 × arrow down and up again).

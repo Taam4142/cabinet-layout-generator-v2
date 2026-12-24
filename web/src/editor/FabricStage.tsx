@@ -61,10 +61,11 @@ interface Props {
   /** A library part dropped onto the canvas at (x_mm, y_mm). */
   onDropPart: (libKey: string, x_mm: number, y_mm: number) => void;
   /** Clicked a row dimension — open an inline editor at the cursor. */
-  onEditRow: (index: number, clientX: number, clientY: number, value: number) => void;
+  onEditRow: (index: number, clientX: number, clientY: number) => void;
 }
 
-type RowDimMeta = { index: number; value: number };
+type RowDimMeta = { index: number };
+const rowDimOf = (o: unknown) => (o as { rowdim?: RowDimMeta } | undefined)?.rowdim;
 
 /** offX/offY: model-origin minus rect-origin, for entities whose interactive rect
  *  is a bbox that doesn't start at the model position (a set with a rail-offset cap). */
@@ -264,6 +265,7 @@ export default function FabricStage(props: Props) {
 
     // drag empty space = pan; SHIFT+drag empty space = marquee (rubber-band select)
     let panning = false;
+    let rowPress: { index: number; x: number; y: number } | null = null; // pressed on a row dimension
     let lastX = 0;
     let lastY = 0;
     // marquee state: start point in scene (mm) coords + the overlay rect
@@ -274,10 +276,11 @@ export default function FabricStage(props: Props) {
       return { x: p.x, y: p.y };
     };
     canvas.on("mouse:down", (opt) => {
-      const rd = (opt.target as unknown as { rowdim?: RowDimMeta })?.rowdim;
+      const rd = rowDimOf(opt.target);
       if (rd) {
+        // the box opens on release: the press itself takes the focus away again, which closed it at once
         const ev = opt.e as MouseEvent;
-        ref.current.onEditRow(rd.index, ev.clientX, ev.clientY, rd.value);
+        rowPress = { index: rd.index, x: ev.clientX, y: ev.clientY };
         return; // don't pan or change selection
       }
       const meta = (opt.target as unknown as { data?: Meta })?.data;
@@ -342,6 +345,13 @@ export default function FabricStage(props: Props) {
         }
         marqueeFrom = null;
         canvas.requestRenderAll();
+        return;
+      }
+      if (rowPress) {
+        const { index, x, y } = rowPress;
+        const ev = opt.e as MouseEvent;
+        rowPress = null;
+        if (Math.hypot(ev.clientX - x, ev.clientY - y) < 6) ref.current.onEditRow(index, x, y); // a click, not a drag
         return;
       }
       panning = false;
@@ -556,7 +566,7 @@ export default function FabricStage(props: Props) {
         originX: "left", originY: "top", fill: "rgba(47,111,237,0.001)",
         selectable: false, evented: true, hoverCursor: "pointer",
       });
-      (hit as unknown as { rowdim: RowDimMeta }).rowdim = { index: d.index, value: d.value };
+      (hit as unknown as { rowdim: RowDimMeta }).rowdim = { index: d.index };
       canvas.add(hit);
     }
 
