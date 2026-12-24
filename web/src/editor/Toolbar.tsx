@@ -11,6 +11,7 @@ import { clampZoom } from "./zoom";
 import type { DxfScale } from "../service/dxfClient";
 import type { Paper } from "../render/page";
 import type { Status } from "../store/useCloudProjects";
+import type { RowVersion } from "../store/projectStore";
 import { BACKUP_ACTIONS_URL, type BackupHealth } from "../lib/backupHealth";
 
 interface Props {
@@ -20,7 +21,8 @@ interface Props {
   dirty: boolean;
   status: Status;
   busy: boolean;
-  lastSaved: { name: string | null; at: string } | null;
+  lastSaved: RowVersion | null;
+  /** a cloud request is running: New, Open and Save wait, so its answer finds the same layout */
   cloudBusy: boolean;
   svc: "checking" | "online" | "offline";
   /** admin-only backup-age chip; null = don't show (members, no cloud) */
@@ -75,8 +77,8 @@ export default function Toolbar({
         </span>
         <span className="dim">· {model.plate.width_mm}×{model.plate.height_mm} mm</span>
         {lastSaved && (
-          <span className="savedby" title={`Last saved ${new Date(lastSaved.at).toLocaleString()}`}>
-            · saved by {lastSaved.name || "—"} {timeAgo(lastSaved.at)}
+          <span className="savedby" title={`Last saved ${new Date(lastSaved.updatedAt).toLocaleString()}`}>
+            · saved by {lastSaved.updatedByName || "—"} {timeAgo(lastSaved.updatedAt)}
           </span>
         )}
       </span>
@@ -84,8 +86,8 @@ export default function Toolbar({
       <div className="toolbar">
         {/* File */}
         <span className="group">
-          <button type="button" title="New layout" onClick={onNew}>New</button>
-          {ready && <button type="button" title="Open a saved layout" onClick={onOpenProjects}>Open…</button>}
+          <button type="button" title="New layout" disabled={cloudBusy} onClick={onNew}>New</button>
+          {ready && <button type="button" title="Open a saved layout" disabled={cloudBusy} onClick={onOpenProjects}>Open…</button>}
           {ready && <button type="button" title="Save to the cloud" disabled={cloudBusy} onClick={onSave}>Save</button>}
           {ready && <button type="button" className="ghost" title="Save the current layout as a new project (a copy) and switch to it" disabled={cloudBusy} onClick={onDuplicate}>Duplicate</button>}
           {ready && (
@@ -96,7 +98,7 @@ export default function Toolbar({
               onClick={onShare}>Share</button>
           )}
           <button type="button" className="ghost icon" title="Download layout as JSON" onClick={onDownload}>⬇</button>
-          <button type="button" className="ghost icon" title="Open a layout JSON file" onClick={onOpenFile}>⬆</button>
+          <button type="button" className="ghost icon" title="Open a layout JSON file" disabled={cloudBusy} onClick={onOpenFile}>⬆</button>
           <button type="button" className="ghost" disabled={busy}
             title="Portable bundle: one ZIP with the layout JSON + every placed equipment DXF (nothing trapped in the cloud). Needs the DXF service for uploaded parts."
             onClick={onBundle}>Bundle</button>

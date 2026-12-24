@@ -33,6 +33,13 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **Clicking the dimension on the drawing works again.** The box used to close in the moment it opened.
 - When "Borrow from next" can't give that much, the app says how high the row can be.
 
+### Fixed — doing something else while a layout is being saved
+- **The screen says "Saving", and New, Open… and ⬆ wait until it is finished.** New during a slow save used
+  to connect the new, empty layout to the layout that was being saved, and the next Save overwrote it.
+- Changes you make during a save stay "● unsaved" and keep their safety copy.
+- If you change the open layout while another one is loading, the app asks before it replaces yours.
+- A new layout no longer says "saved by …" from the layout before it.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

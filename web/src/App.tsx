@@ -110,12 +110,14 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // crash-safe draft: while dirty, write a debounced working copy to localStorage
+  // crash-safe draft: while dirty, write a debounced working copy to localStorage. `openRow` is new
+  // after each save, so edits made while it was saving get their draft back.
+  const openRow = cloud.row;
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => saveDraft(model, projectLocal(parts, sharedKeys), cloud.projectId), 2000);
+    const t = setTimeout(() => saveDraft(model, projectLocal(parts, sharedKeys), openRow?.id ?? null), 2000);
     return () => clearTimeout(t);
-  }, [dirty, model, parts, sharedKeys, cloud.projectId]);
+  }, [dirty, model, parts, sharedKeys, openRow]);
 
   /** Offer to restore a crash/close draft once per session — after the shared
    *  catalog is in (when signed in), so validation can resolve shared parts.
@@ -132,7 +134,7 @@ export default function App() {
     window.setTimeout(() => {
       const when = new Date(d.savedAt).toLocaleString();
       if (window.confirm(`Restore your unsaved draft "${d.model?.project?.name || "Untitled"}" from ${when}?\n\n(Cancel discards the draft.)`)) {
-        cloud.applyLoaded(d.model, d.library, d.projectId, { keepDirty: true });
+        cloud.applyLoaded(d.model, d.library, d.projectId ? { id: d.projectId, folderId: null, base: null } : null, { keepDirty: true });
       } else {
         clearDraft();
       }
@@ -142,12 +144,7 @@ export default function App() {
   function doNewProject() {
     // only nag when there actually is unsaved work
     if (dirty && !window.confirm("Start a new layout? Unsaved changes will be lost.")) return;
-    const fresh: LayoutDoc = { model: newModel("Untitled", "tall_floor"), parts: {} };
-    reset(fresh);
-    setSelections([]);
-    cloud.detachProject();
-    setCleanSnap(snapshotOf(fresh, sharedKeys)); // blank = clean
-    clearDraft();
+    cloud.openNew({ model: newModel("Untitled", "tall_floor"), parts: {} });
   }
 
   async function doOpenFile() {
@@ -419,14 +416,14 @@ export default function App() {
     <div className="app">
       <Toolbar
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} busy={busy}
-        lastSaved={cloud.lastSaved} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
+        lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
         onRename={renameProject} onNew={doNewProject} onOpenProjects={cloud.openProjectsModal}
         onSave={cloud.doSaveCloud} onDuplicate={cloud.doDuplicateCurrent}
         onDownload={doDownload} onOpenFile={doOpenFile}
         onBundle={() => run("Bundle", () => downloadBundle(model, library))}
-        shareableId={cloud.projectId} onShare={() => setShowShare(true)}
+        shareableId={cloud.row?.id ?? null} onShare={() => setShowShare(true)}
         onUndo={undo} onRedo={redo} onZoom={setZoom} onFit={() => setFitNonce((n) => n + 1)}
         onAlign={setAlignEnabled} onCheckSvc={checkSvc}
         onDxfScale={setDxfScale} onPaper={setPaper}
@@ -497,8 +494,8 @@ export default function App() {
           onInsert={doInsertBeside} onCancel={() => setInsertFor(null)} />
       )}
 
-      {showShare && cloud.projectId && (
-        <ShareModal projectId={cloud.projectId} projectName={model.project.name}
+      {showShare && cloud.row && (
+        <ShareModal projectId={cloud.row.id} projectName={model.project.name}
           onClose={() => setShowShare(false)} />
       )}
 

@@ -69,6 +69,20 @@ export interface Folder {
   updated_at: string;
 }
 
+/** A saved version of a layout: who stored it and when. The time stamp is its identity (stale-save guard). */
+export interface RowVersion {
+  updatedAt: string;
+  updatedByName: string | null;
+}
+
+/** The saved layout (cloud row) that is open in the editor. */
+export interface OpenRow {
+  id: string;
+  folderId: string | null;
+  /** The saved version this work started from. */
+  base: RowVersion | null;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A PostgREST embed can come back as an object or a 1-element array; flatten it. */
@@ -139,10 +153,7 @@ export interface LoadedProject {
   model: LayoutModel;
   /** the project's non-seed library items, to merge over SEED_LIBRARY on open */
   library: Library;
-  /** server version at load — the base for the stale-save guard */
-  updatedAt: string;
-  updatedByName: string | null;
-  folderId: string | null;
+  row: OpenRow;
 }
 
 /** Load a layout + its carried library; stamps project.id with the row id. */
@@ -153,15 +164,18 @@ export async function loadProject(id: string): Promise<LoadedProject | null> {
     .eq("id", id).maybeSingle();
   if (error || !data) return null;
   const row = data as { layout: LayoutModel; library: Library | null; updated_at: string; folder_id: string | null; updater: Embed };
-  row.layout.project.id = id;
-  return { model: row.layout, library: row.library ?? {}, updatedAt: row.updated_at, updatedByName: embedName(row.updater), folderId: row.folder_id ?? null };
+  if (row.layout?.project) row.layout.project.id = id;
+  return {
+    model: row.layout, library: row.library ?? {},
+    row: { id, folderId: row.folder_id ?? null, base: { updatedAt: row.updated_at, updatedByName: embedName(row.updater) } },
+  };
 }
 
 export type SaveResult =
   | { id: string; updatedAt: string }
   | { error: string }
   /** someone else saved after we loaded — caller must warn (reload / overwrite). */
-  | { conflict: { updatedAt: string; updatedByName: string | null } };
+  | { conflict: RowVersion };
 
 /**
  * Save a layout. `existingId` = the cloud row id of the open project (null = fresh).
@@ -308,7 +322,7 @@ export async function loadRevision(revId: string): Promise<{ model: LayoutModel;
 }
 
 /** The live row's current version (base for the stale-save guard after a restore). */
-export async function getProjectVersion(id: string): Promise<{ updatedAt: string; updatedByName: string | null } | null> {
+export async function getProjectVersion(id: string): Promise<RowVersion | null> {
   if (!supabase) return null;
   const { data } = await supabase.from("projects")
     .select("updated_at,updater:profiles!projects_updated_by_fkey(display_name)")

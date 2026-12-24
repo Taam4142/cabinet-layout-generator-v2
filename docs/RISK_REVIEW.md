@@ -404,3 +404,15 @@ The engineer chose the order: lost work first. The theme: every function was rig
   browser shows that.
 - **Rule:** a field whose half-typed numbers can do damage uses `NumberInput`.
 - **Guard:** `rows.test.ts` ("correcting a height", also 50 × arrow down and up again).
+
+## R6-4. The answer of a slow save landed on another layout — ✅ FIXED (2026-12-25)
+- **Why:** "which saved layout is open" was four separate states (id, version, last saver, folder). A save
+  set them when its answer came, whatever was open by then. After New during a slow save the empty layout
+  got the id *and* the current version of the saved one, so the next Save passed the stale-save guard.
+- **Fix:** one state, `row: OpenRow | null` (id, folder, `base` version), changed only together with the
+  layout itself (`openDoc`). While a cloud request runs, New, Open and ⬆ are off and the status says what
+  the app is waiting for (`busyWhile`, which also can't leave the app "busy" after an exception).
+- **Second net:** `opened` counts the layouts that came into the editor; an answer that belongs to an
+  earlier one is ignored.
+- Edits made while another layout was loading were lost without a question: `mayReplace` asks.
+- **Rule:** code that continues after `await` compares with `opened`/`now` before it touches the open layout.
