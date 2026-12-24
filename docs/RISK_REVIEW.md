@@ -362,3 +362,24 @@ Found by exporting one layout three ways and measuring every text. Three separat
   viewport and the insert scale, so the same part could look solid at 1:1 and dotted at 1:100.
 - **Accepted:** custom parts saved before this carry no history. Exactly 60 × 60 is treated as "never
   typed"; any other old size stays solid because we can't know.
+
+---
+
+# Round 6 — does it survive real use? · 2026-12-25 · `main` @ `5355c4f`
+
+Trigger: a real-use test of the whole app, on a copy with stand-ins for Supabase (the access rules of
+`schema.sql`) and the DXF service: refresh, Undo, two tabs, slow and failing internet, two people on one
+layout, wrong input. It found 45 problems; 196 green unit tests and five reviews had shown none of them.
+The engineer chose the order: lost work first. The theme: every function was right on its own, and the
+**order** in which people use them was never tried.
+
+## R6-1. Undo reached the layout that was open before; Save then overwrote the wrong one — ✅ FIXED (2026-12-25)
+- **Why:** one undo list for the whole session. Opening a layout was one more step in it, while the cloud
+  row and version moved on. The stale-save guard can't see this: row and version were right, only the
+  drawing was another one.
+- **Also:** the Library was outside the list, so Undo after a custom-part change took back something else.
+- **Fix:** `model/history.ts` (pure). Open, New, file, draft and History restore start a new list
+  (`reset`). A step is a `LayoutDoc` = drawing + the layout's own parts, the pair that Save stores.
+  `rewriteSteps` is for facts that aren't edits: the copy's name after Duplicate, an upload.
+- **Rule:** what Save stores belongs in `LayoutDoc`; what changes which layout is open goes through `reset`.
+- **Guard:** `history.test.ts`, `persist.test.ts` ("unsaved = what a save would store has changed").

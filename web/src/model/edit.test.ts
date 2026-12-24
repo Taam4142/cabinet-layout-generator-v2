@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addElement, moveEntity, setRotation, deleteEntity, updateElement,
+import { addElement, addLabelPlate, moveEntity, setRotation, deleteEntity, updateElement,
   stepTag, addSet, explodeGroup, addLabel, snapDuctThickness, ductDimsFromBox } from "./edit";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
@@ -132,5 +132,26 @@ describe("locked pairs (pair_id)", () => {
     const b = addElement(a.model, "mcp_2p", SEED_LIBRARY, 100, 200);
     const m2 = moveEntity(b.model, "element", a.id, 150, 200);
     expect(m2.elements.find((e) => e.id === b.id)).toMatchObject({ x_mm: 100, y_mm: 200 });
+  });
+});
+
+describe("addLabelPlate", () => {
+  const stopper = { lib_key: "up_stop", source: "rect" as const, name: "End bracket", band: 6, width_mm: 9.5, height_mm: 43 };
+
+  it("puts a plate of the same size on the stopper, turned like it, as a locked pair", () => {
+    const a = addElement(newModel("T"), "up_stop", { up_stop: stopper }, 100, 200);
+    const turned = setRotation(a.model, "element", a.id, 90);
+    const r = addLabelPlate(turned, a.id, { up_stop: stopper })!;
+    const plate = r.model.elements.find((e) => e.id === r.id)!;
+    const host = r.model.elements.find((e) => e.id === a.id)!;
+    expect(r.part).toMatchObject({ label_plate: true, width_mm: 9.5, height_mm: 43 });
+    expect(plate).toMatchObject({ lib_key: r.part.lib_key, x_mm: 100, y_mm: 200, rot_deg: 90 });
+    expect(plate.pair_id).toBeTruthy();
+    expect(host.pair_id).toBe(plate.pair_id);
+  });
+
+  it("does nothing for a part that isn't in the library", () => {
+    const a = addElement(newModel("T"), "gone", {}, 100, 200);
+    expect(addLabelPlate(a.model, a.id, {})).toBeNull();
   });
 });

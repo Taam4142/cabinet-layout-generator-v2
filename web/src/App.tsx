@@ -4,12 +4,12 @@
  * OpenDialog (ROADMAP #8) — plus the modals and the FabricStage canvas. Cloud
  * project state + handlers live in store/useCloudProjects.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
-import type { Library, DxfLibItem } from "./model/types";
+import type { Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
-import { projectLocal } from "./store/projectStore";
+import { projectLocal, snapshotOf } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
@@ -41,9 +41,20 @@ import { downloadBundle } from "./export/bundle";
 import type { Paper } from "./render/page";
 import "./App.css";
 
+const withoutKey = (lib: Library, key: string): Library => { const c = { ...lib }; delete c[key]; return c; };
+
 export default function App() {
-  const { model, set, undo, redo, canUndo, canRedo } = useHistory(newModel("Untitled", "tall_floor"));
-  const [library, setLibrary] = useState<Library>(() => ({})); // empty; populated by uploads
+  // the open layout: the drawing + the parts only this layout has. Undo covers both.
+  const { present: doc, commit, reset, rewrite, undo, redo, canUndo, canRedo } =
+    useHistory<LayoutDoc>(() => ({ model: newModel("Untitled", "tall_floor"), parts: {} }));
+  const { model, parts } = doc;
+  const [sharedLib, setSharedLib] = useState<Library>({}); // the shared equipment catalog (library_items)
+  const library = useMemo<Library>(() => ({ ...sharedLib, ...parts }), [sharedLib, parts]);
+  /** Edit the drawing: one Undo step. */
+  const set = useCallback((next: LayoutModel | ((m: LayoutModel) => LayoutModel)) => commit((d) => {
+    const m = typeof next === "function" ? next(d.model) : next;
+    return m === d.model ? d : { ...d, model: m };
+  }), [commit]);
   const [selections, setSelections] = useState<Selection[]>([]);
   const [alignEnabled, setAlignEnabled] = useState(true); // rail-snap on drag
   const [zoom, setZoom] = useState(0.45); // px per mm (fit-to-view overrides on load)
@@ -61,7 +72,6 @@ export default function App() {
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
   const backup = useBackupHealth(ready && auth.profile?.is_admin === true);
   const [nameDraft, setNameDraft] = useState("");
-  const [sharedLib, setSharedLib] = useState<Library>({}); // the shared equipment catalog (library_items)
   const [sharedLoaded, setSharedLoaded] = useState(false); // catalog fetch finished (gates draft restore)
 
   /** Load the shared library into state once signed in (everyone sees uploaded shared parts). */
@@ -71,28 +81,24 @@ export default function App() {
     listLibraryItems().then((items) => {
       if (!alive) return;
       setSharedLib(items);
-      setLibrary((l) => ({ ...l, ...items }));
       setSharedLoaded(true);
     });
     return () => { alive = false; };
   }, [auth.status]);
 
   // ── unsaved-changes guard (RISK_REVIEW R2) ──────────────────────────────────
-  // "Dirty" = what a save would persist (model + project-local lib) differs from
+  // "Dirty" = what a save would persist (model + the layout's own parts) differs from
   // the snapshot taken at the last save/open/new. Snapshot comparison means undo
   // back to the saved state reads as clean again.
   const sharedKeys = useMemo(() => new Set(Object.keys(sharedLib)), [sharedLib]);
-  const snapshot = useMemo(
-    () => JSON.stringify({ m: model, l: projectLocal(library, sharedKeys) }),
-    [model, library, sharedKeys],
-  );
+  const snapshot = useMemo(() => snapshotOf(doc, sharedKeys), [doc, sharedKeys]);
   const [cleanSnap, setCleanSnap] = useState(snapshot); // baseline = the fresh blank
   const dirty = snapshot !== cleanSnap;
 
   // cloud project state + handlers (open/save/duplicate/folders/history)
   const cloud = useCloudProjects({
-    auth, ready, model, library, sharedLib, sharedKeys, dirty, snapshot,
-    set, setLibrary, setSelections, setStatus, setCleanSnap,
+    auth, ready, doc, sharedLib, sharedKeys, dirty, snapshot,
+    reset, rewrite, setSelections, setStatus, setCleanSnap,
   });
 
   // browser leave-warning while dirty (close tab / back / reload)
@@ -106,9 +112,9 @@ export default function App() {
   // crash-safe draft: while dirty, write a debounced working copy to localStorage
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => saveDraft(model, projectLocal(library, sharedKeys), cloud.projectId), 2000);
+    const t = setTimeout(() => saveDraft(model, projectLocal(parts, sharedKeys), cloud.projectId), 2000);
     return () => clearTimeout(t);
-  }, [dirty, model, library, sharedKeys, cloud.projectId]);
+  }, [dirty, model, parts, sharedKeys, cloud.projectId]);
 
   /** Offer to restore a crash/close draft once per session — after the shared
    *  catalog is in (when signed in), so validation can resolve shared parts.
@@ -135,12 +141,11 @@ export default function App() {
   function doNewProject() {
     // only nag when there actually is unsaved work
     if (dirty && !window.confirm("Start a new layout? Unsaved changes will be lost.")) return;
-    const fresh = newModel("Untitled", "tall_floor");
-    setLibrary({ ...sharedLib }); // keep the shared catalog available
-    set(fresh);
+    const fresh: LayoutDoc = { model: newModel("Untitled", "tall_floor"), parts: {} };
+    reset(fresh);
     setSelections([]);
     cloud.detachProject();
-    setCleanSnap(JSON.stringify({ m: fresh, l: {} })); // blank = clean
+    setCleanSnap(snapshotOf(fresh, sharedKeys)); // blank = clean
     clearDraft();
   }
 
@@ -307,28 +312,34 @@ export default function App() {
    *  captured at upload). Updates the shared catalog too when the part is shared. */
   async function saveLibraryPart(libKey: string, patch: PartEdit) {
     setEditKey(null);
-    const fields = {
+    await savePartFields(libKey, {
       name: patch.name, band: patch.band,
       manufacturer: patch.manufacturer, model: patch.model, description: patch.description,
       rail_offset_mm: patch.railOffsetMm,
-    };
-    setLibrary((l) => ({ ...l, [libKey]: { ...l[libKey], ...fields } }));
-    if (sharedLib[libKey]) {
-      setSharedLib((s) => ({ ...s, [libKey]: { ...s[libKey], ...fields } }));
-      if (!(await updateLibraryItem(libKey, fields)))
-        setStatus({ kind: "error", message: "Saved locally, but the shared-library update was rejected (admin only)." });
-    }
+    });
   }
 
-  /** Edit a part's BOM fields (manufacturer/model/description). Updates the local
-   *  library immediately; if the part is shared, persists to the catalog (admin RLS). */
-  async function setLibBomField(libKey: string, patch: { manufacturer?: string; model?: string; description?: string }) {
-    setLibrary((l) => ({ ...l, [libKey]: { ...l[libKey], ...patch } }));
-    if (sharedLib[libKey]) {
-      setSharedLib((s) => ({ ...s, [libKey]: { ...s[libKey], ...patch } }));
-      if (!(await updateLibraryItem(libKey, patch)))
-        setStatus({ kind: "error", message: "Saved locally, but the shared-library update was rejected (admin only)." });
-    }
+  /** Change fields of a library part. A part only this layout has: one Undo step. A shared
+   *  part: also in the catalog (admin RLS), for everyone, so Undo can't take it back. */
+  async function savePartFields(libKey: string, fields: Parameters<typeof updateLibraryItem>[1]) {
+    if (!sharedLib[libKey]) { editPart(libKey, (i) => ({ ...i, ...fields })); return; }
+    setSharedLib((s) => ({ ...s, [libKey]: { ...s[libKey], ...fields } }));
+    // a copy in this layout (e.g. from an opened file) must not hide the change
+    rewrite((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: { ...d.parts[libKey], ...fields } } } : d));
+    if (!(await updateLibraryItem(libKey, fields)))
+      setStatus({ kind: "error", message: "Saved locally, but the shared-library update was rejected (admin only)." });
+  }
+
+  /** Edit a part in this layout only: one Undo step. */
+  function editPart(libKey: string, f: (i: LibItem) => LibItem) {
+    commit((d) => {
+      const item = d.parts[libKey] ?? sharedLib[libKey];
+      return item ? { ...d, parts: { ...d.parts, [libKey]: f(item) } } : d;
+    });
+  }
+  /** Place a part made for this layout (custom part, label plate): drawing + part in one Undo step. */
+  function setWithPart(m: LayoutModel, item: LibItem) {
+    commit((d) => ({ model: m, parts: { ...d.parts, [item.lib_key]: item } }));
   }
 
   /** Remove a part from the library (and the shared catalog if shared — admin RLS). */
@@ -341,9 +352,9 @@ export default function App() {
       ? "It's a SHARED part and may also be used in other saved projects, whose placements would then break. Delete from the shared library for everyone?"
       : (inUse ? "Delete from the library anyway?" : "Delete this part from the library?");
     if (!window.confirm(msg)) return;
-    setLibrary((l) => { const c = { ...l }; delete c[libKey]; return c; });
+    commit((d) => (d.parts[libKey] ? { ...d, parts: withoutKey(d.parts, libKey) } : d));
     if (sharedLib[libKey]) {
-      setSharedLib((s) => { const c = { ...s }; delete c[libKey]; return c; });
+      setSharedLib((s) => withoutKey(s, libKey));
       if (!(await deleteLibraryItem(libKey)))
         setStatus({ kind: "error", message: "Removed locally, but the shared-library delete was rejected (admin only)." });
     }
@@ -356,10 +367,9 @@ export default function App() {
    */
   function addCustomPart() {
     const key = `custom_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const lib2 = { ...library, [key]: newCustomPart(key) };
-    setLibrary(lib2);
-    const { model: m2, id } = addElement(model, key, lib2);
-    set(m2);
+    const item = newCustomPart(key);
+    const { model: m2, id } = addElement(model, key, { [key]: item });
+    setWithPart(m2, item);
     setSelections([{ id, kind: "element" }]);
   }
 
@@ -384,12 +394,15 @@ export default function App() {
       width_mm: upload.result.width_mm, height_mm: upload.result.height_mm,
       block_ref: upload.result.block_ref, svg_ref: upload.result.svg,
     };
-    setLibrary((l) => ({ ...l, [key]: item })); // available in this project immediately
+    // available in this project immediately, and not an edit: Undo must not lose the upload
+    rewrite((d) => ({ ...d, parts: { ...d.parts, [key]: item } }));
     setUpload({ status: "idle" });
     if (shared && ready && auth.profile) {
       const ok = await addLibraryItem(item, auth.profile.id);
-      if (ok) setSharedLib((s) => ({ ...s, [key]: item }));
-      else setStatus({ kind: "error", message: "Added here, but couldn't add to the shared library." });
+      if (ok) {
+        setSharedLib((s) => ({ ...s, [key]: item }));
+        rewrite((d) => (d.parts[key] ? { ...d, parts: withoutKey(d.parts, key) } : d)); // the catalog has it now
+      } else setStatus({ kind: "error", message: "Added here, but couldn't add to the shared library." });
     }
   }
 
@@ -446,10 +459,10 @@ export default function App() {
       </main>
 
       <PropertiesPanel
-        model={model} library={library} set={set} setLibrary={setLibrary}
+        model={model} library={library} set={set} editPart={editPart} setWithPart={setWithPart}
         selections={selections} setSelections={setSelections}
         rowMode={rowMode} setRowMode={setRowMode}
-        deleteSelected={deleteSelected} setLibBomField={setLibBomField}
+        deleteSelected={deleteSelected} setLibBomField={savePartFields}
         onInsertFor={setInsertFor}
       />
 

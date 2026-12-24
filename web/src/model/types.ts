@@ -228,3 +228,12 @@ export type LibItem = DxfLibItem | SymbolLibItem | RectLibItem;
 
 /** Keyed by lib_key. */
 export type Library = Record<string, LibItem>;
+
+/**
+ * The open layout as the editor holds it: the drawing + the parts only this layout has
+ * (custom parts, label plates, uploads that aren't shared). Undo covers both, Save stores both.
+ */
+export interface LayoutDoc {
+  model: LayoutModel;
+  parts: Library;
+}

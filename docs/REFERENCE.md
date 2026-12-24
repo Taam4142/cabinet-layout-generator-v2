@@ -95,11 +95,11 @@ cabinet-layout-generator-v2/
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
-│     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap · reflow (+ *.test.ts)
+│     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap · reflow · history (undo) (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
-│     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (undo/redo) · zoom ·
+│     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · OpenDialog ·
 │     │                            modals: Upload / EditPart / Insert / Bom / Revisions(+Activity) / Share
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport

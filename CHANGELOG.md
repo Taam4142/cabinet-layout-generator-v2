@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — Undo belongs to the layout you have open
+- **Undo no longer goes back past "Open" or "New".** It used to bring back the layout that was open before,
+  and Save then wrote that one over the layout you had just opened, without a question.
+- **Undo now covers the layout's own parts too:** the size and name of a custom part, stopper labels, a
+  part deleted from the Library. Before, changing a custom part and pressing Undo took back the step
+  before it, which could be the whole drawing.
+- An uploaded DXF part stays in the Library when you press Undo.
+- "● unsaved" goes away again when you undo a new custom part.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

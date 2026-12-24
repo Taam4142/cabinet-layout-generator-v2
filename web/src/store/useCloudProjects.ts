@@ -6,10 +6,10 @@
  * library state stay in App and are passed in.
  */
 import { useState } from "react";
-import type { LayoutModel, Library } from "../model/types";
+import type { LayoutDoc, LayoutModel, Library } from "../model/types";
 import { validate } from "../model/validate";
 import {
-  listProjects, loadProject, saveProject, deleteProject, projectLocal,
+  listProjects, loadProject, saveProject, deleteProject, snapshotOf,
   listRevisions, loadRevision, getProjectVersion, listProjectEvents,
   listFolders, createFolder, renameFolder, deleteFolder, moveProject,
   type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
@@ -29,22 +29,25 @@ export interface HistoryTarget { id: string; name: string; revs: RevisionSummary
 interface Args {
   auth: ReturnType<typeof useAuth>;
   ready: boolean;
-  model: LayoutModel;
-  library: Library;
+  /** The open layout. */
+  doc: LayoutDoc;
   sharedLib: Library;
   sharedKeys: Set<string>;
   dirty: boolean;
+  /** snapshotOf(doc) */
   snapshot: string;
-  set: (m: LayoutModel) => void;
-  setLibrary: (l: Library) => void;
+  /** Put another layout in the editor (Undo starts again). */
+  reset: (d: LayoutDoc) => void;
+  /** Change every Undo step: a fact about the open layout, not an edit. */
+  rewrite: (f: (d: LayoutDoc) => LayoutDoc) => void;
   setSelections: (s: Selection[]) => void;
   setStatus: (s: Status) => void;
   setCleanSnap: (s: string) => void;
 }
 
 export function useCloudProjects({
-  auth, ready, model, library, sharedLib, sharedKeys, dirty, snapshot,
-  set, setLibrary, setSelections, setStatus, setCleanSnap,
+  auth, ready, doc, sharedLib, sharedKeys, dirty, snapshot,
+  reset, rewrite, setSelections, setStatus, setCleanSnap,
 }: Args) {
   const [projectId, setProjectId] = useState<string | null>(null); // cloud row id of the open project
   const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null); // loaded server version (stale-save guard)
@@ -60,25 +63,22 @@ export function useCloudProjects({
   /** Validate a loaded model (against seed + shared + its project-local parts), then adopt it.
    *  `keepDirty` is for restoring a DRAFT: the restored state is still unsaved work,
    *  so it must stay dirty (leave-warning + draft keep refreshing) until a real save. */
-  function applyLoaded(m: LayoutModel | undefined, projectLocalLib: Library, cloudId: string | null,
+  function applyLoaded(m: LayoutModel | undefined, parts: Library, cloudId: string | null,
     opts: { keepDirty?: boolean; meta?: { updatedAt: string; updatedByName: string | null } } = {}): boolean {
     if (!m || !m.project || !m.plate || !Array.isArray(m.elements)) {
       setStatus({ kind: "error", message: "That file isn't a valid layout." });
       return false;
     }
-    const lib: Library = { ...sharedLib, ...projectLocalLib };
-    const errors = validate(m, lib).filter((i) => i.level === "error");
+    const errors = validate(m, { ...sharedLib, ...parts }).filter((i) => i.level === "error");
     if (errors.length) { setStatus({ kind: "error", message: `Layout rejected: ${errors[0].message}` }); return false; }
-    setLibrary(lib);
-    set(m);
+    reset({ model: m, parts });
     setSelections([]);
     setProjectId(cloudId);
     // remember the loaded server version (null for a local file / draft → no guard)
     setBaseUpdatedAt(opts.meta?.updatedAt ?? null);
     setLastSaved(opts.meta ? { name: opts.meta.updatedByName, at: opts.meta.updatedAt } : null);
     if (!opts.keepDirty) {
-      // same serialization as the `snapshot` memo, built from the adopted values
-      setCleanSnap(JSON.stringify({ m, l: projectLocal(lib, sharedKeys) }));
+      setCleanSnap(snapshotOf({ model: m, parts }, sharedKeys));
       clearDraft();
     }
     return true;
@@ -113,7 +113,7 @@ export function useCloudProjects({
   async function saveCloud(base: string | null) {
     if (!ready || !auth.profile) return;
     setCloudBusy(true);
-    const r = await saveProject(model, library, sharedKeys, auth.profile.id, projectId, base);
+    const r = await saveProject(doc.model, doc.parts, sharedKeys, auth.profile.id, projectId, base);
     setCloudBusy(false);
     if ("error" in r) { setStatus({ kind: "error", message: `Save failed: ${r.error}` }); return; }
     if ("conflict" in r) {
@@ -140,22 +140,24 @@ export function useCloudProjects({
    *  switch onto the copy — the original row is left untouched. */
   async function doDuplicateCurrent() {
     if (!ready || !auth.profile) return;
-    const input = window.prompt("Name for the copy", `Copy of ${model.project.name || "Untitled"}`);
+    const input = window.prompt("Name for the copy", `Copy of ${doc.model.project.name || "Untitled"}`);
     if (input == null) return; // cancelled
-    const name = input.trim() || `Copy of ${model.project.name || "Untitled"}`;
-    const copy = { ...model, project: { ...model.project, name } };
+    const name = input.trim() || `Copy of ${doc.model.project.name || "Untitled"}`;
+    const renamed = (d: LayoutDoc): LayoutDoc => ({ ...d, model: { ...d.model, project: { ...d.model.project, name } } });
+    const copy = renamed(doc);
     setCloudBusy(true);
-    const r = await saveProject(copy, library, sharedKeys, auth.profile.id, null, null); // null id → insert
+    const r = await saveProject(copy.model, copy.parts, sharedKeys, auth.profile.id, null, null); // null id → insert
     setCloudBusy(false);
     if ("error" in r) { setStatus({ kind: "error", message: `Copy failed: ${r.error}` }); return; }
     if ("conflict" in r) return; // impossible on insert, but keeps the union exhaustive
     if (currentFolderId) await moveProject(r.id, currentFolderId); // copy lands in the same folder
-    set(copy); // adopt the renamed model; editor is now on the copy
+    // the editor is now on the copy: its name in every Undo step, edits made meanwhile stay
+    rewrite(renamed);
     setProjectId(r.id);
     setBaseUpdatedAt(r.updatedAt);
     setLastSaved({ name: auth.profile.display_name || auth.email, at: r.updatedAt });
     setStatus({ kind: "done", label: "Duplicated" });
-    setCleanSnap(JSON.stringify({ m: copy, l: projectLocal(library, sharedKeys) })); // the saved copy is clean
+    setCleanSnap(snapshotOf(copy, sharedKeys)); // the saved copy is clean
     clearDraft();
   }
 

@@ -5,14 +5,14 @@
  * here; the model, library and selection state live in App.
  */
 import { useMemo } from "react";
-import type { Library, RectLibItem, LayoutModel } from "../model/types";
+import type { Library, LibItem, RectLibItem, LayoutModel } from "../model/types";
 import { STOPPER_BANDS, byName } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
 import { validate } from "../model/validate";
 import { detectRows, setRowHeight, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import {
   updateElement, updateDuct, updateGroup, updateLabel,
-  setRotation, fitDuctWidth, explodeGroup, addLabel, addElement,
+  setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
@@ -23,7 +23,10 @@ interface Props {
   model: LayoutModel;
   library: Library;
   set: (m: LayoutModel) => void;
-  setLibrary: React.Dispatch<React.SetStateAction<Library>>;
+  /** Edit a library part in this layout. */
+  editPart: (libKey: string, f: (i: LibItem) => LibItem) => void;
+  /** `set`, together with a new part made for this layout: one Undo step. */
+  setWithPart: (m: LayoutModel, item: LibItem) => void;
   selections: Selection[];
   setSelections: (s: Selection[]) => void;
   rowMode: RowResizeMode;
@@ -34,7 +37,7 @@ interface Props {
 }
 
 export default function PropertiesPanel({
-  model, library, set, setLibrary, selections, setSelections,
+  model, library, set, editPart, setWithPart, selections, setSelections,
   rowMode, setRowMode, deleteSelected, setLibBomField, onInsertFor,
 }: Props) {
   const issues = useMemo(() => validate(model, library), [model, library]);
@@ -62,28 +65,11 @@ export default function PropertiesPanel({
     setSelections([{ id, kind: "label" }]);
   }
 
-  /**
-   * Add a same-size label plate onto the selected stopper (a part in a Stopper /
-   * Slim-Stopper category) as a LOCKED PAIR: they move / rotate / delete together
-   * but stay two parts (1 stopper + 1 label). The label is selected so you can type
-   * its marker straight away.
-   */
-  function addLabelPlate() {
-    if (!selEl) return;
-    const stopper = library[selEl.lib_key];
-    if (!stopper) return;
-    const lkey = `lbl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-    const labelItem: RectLibItem = {
-      lib_key: lkey, source: "rect", name: "", label_plate: true,
-      width_mm: stopper.width_mm, height_mm: stopper.height_mm,
-    };
-    const lib2 = { ...library, [lkey]: labelItem };
-    const pid = `pair_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-    const r = addElement(model, lkey, lib2, selEl.x_mm, selEl.y_mm);
-    let m = updateElement(r.model, selEl.id, { pair_id: pid });
-    m = updateElement(m, r.id, { pair_id: pid, rot_deg: selEl.rot_deg });
-    setLibrary(lib2);
-    set(m);
+  /** The plate is selected afterwards, so you can type its marker straight away. */
+  function addPlateToStopper() {
+    const r = selEl && addLabelPlate(model, selEl.id, library);
+    if (!r) return;
+    setWithPart(r.model, r.part);
     setSelections([{ id: r.id, kind: "element" }]);
   }
 
@@ -104,8 +90,7 @@ export default function PropertiesPanel({
           {(() => {
             const it = library[selEl.lib_key];
             if (it && it.source === "rect" && it.custom) {
-              const edit = (f: (i: RectLibItem) => RectLibItem) =>
-                setLibrary((l) => ({ ...l, [selEl.lib_key]: f(l[selEl.lib_key] as RectLibItem) }));
+              const edit = (f: (i: RectLibItem) => RectLibItem) => editPart(selEl.lib_key, (i) => f(i as RectLibItem));
               const open = sizeUnconfirmed(it);
               return (
                 <>
@@ -128,7 +113,7 @@ export default function PropertiesPanel({
           <Num label="Duct clearance (mm)" value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v) => set(updateElement(model, selEl.id, { clearance_to_duct_mm: v }))} />
           <Num label="Rail offset (mm)" step={0.5}
             value={library[selEl.lib_key]?.rail_offset_mm ?? ((library[selEl.lib_key]?.height_mm ?? 0) / 2)}
-            onChange={(v) => setLibrary((l) => ({ ...l, [selEl.lib_key]: { ...l[selEl.lib_key], rail_offset_mm: v } }))} />
+            onChange={(v) => editPart(selEl.lib_key, (i) => ({ ...i, rail_offset_mm: v }))} />
           <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {selItem && !selIsLabel && (
             <>
@@ -144,7 +129,7 @@ export default function PropertiesPanel({
             <button type="button" title="Select every device on this rail line (then arrow-nudge or delete the pack)"
               onClick={() => setSelections(selectRow(model, library, { id: selEl.id, kind: "element" }))}>⬌ Select row</button>
             {STOPPER_BANDS.has(library[selEl.lib_key]?.band ?? -1) && (
-              <button type="button" title="Drop a same-size label plate on this stopper (locked pair)" onClick={addLabelPlate}>Add label plate</button>
+              <button type="button" title="Drop a same-size label plate on this stopper (locked pair)" onClick={addPlateToStopper}>Add label plate</button>
             )}
             <button type="button" onClick={() => addPartLabel("element", selEl.id)}>+ Label</button>
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>

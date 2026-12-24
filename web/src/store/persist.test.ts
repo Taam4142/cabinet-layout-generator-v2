@@ -4,8 +4,10 @@ import { newModel } from "../model/factory";
 import { validate } from "../model/validate";
 import { SEED_LIBRARY } from "../model/library";
 import { addElement } from "../model/edit";
-import { projectLocal, cleanProjectLocal } from "./projectStore";
-import type { LayoutModel, Library, RectLibItem, DxfLibItem, Element } from "../model/types";
+import { newCustomPart } from "../model/confirm";
+import { commitStep, startHistory, undoStep } from "../model/history";
+import { projectLocal, cleanProjectLocal, snapshotOf } from "./projectStore";
+import type { LayoutDoc, LayoutModel, Library, RectLibItem, DxfLibItem, Element } from "../model/types";
 
 // The cloud + local stores both persist the layout as plain JSON, then re-validate
 // it on load. These pure tests guard that contract (the stores themselves need a
@@ -76,5 +78,28 @@ describe("cleanProjectLocal (orphan cleanup on save)", () => {
       internal_gap_mm: 0.1, tag_start: null, tag_step: 1, x_mm: 0, y_mm: 0, rot_deg: 0, exploded: false, label_id: null,
       cap_end_key: "cover_orphan" }] };
     expect(Object.keys(cleanProjectLocal(model, lib, new Set()))).toEqual(["cover_orphan"]);
+  });
+});
+
+describe("unsaved = what a save would store has changed", () => {
+  const opened: LayoutDoc = { model: buildDemo(), parts: {} };
+  const part = newCustomPart("custom_1");
+  const placed: LayoutDoc = { model: addElement(opened.model, "custom_1", { custom_1: part }).model, parts: { custom_1: part } };
+
+  it("a new custom part is unsaved work, and Undo takes back the part and the drawing together", () => {
+    const h = commitStep(startHistory(opened), placed);
+    expect(snapshotOf(h.present, new Set())).not.toBe(snapshotOf(opened, new Set()));
+    expect(snapshotOf(undoStep(h).present, new Set())).toBe(snapshotOf(opened, new Set()));
+  });
+
+  it("changing the size of a custom part is one step: Undo keeps the drawing", () => {
+    const wider: LayoutDoc = { ...placed, parts: { custom_1: { ...part, width_mm: 85 } } };
+    const h = undoStep(commitStep(commitStep(startHistory(opened), placed), wider));
+    expect(h.present).toEqual(placed);
+  });
+
+  it("a shared part is stored in the catalog, not in the layout", () => {
+    const withShared: LayoutDoc = { ...opened, parts: { up_1: { ...part, lib_key: "up_1" } } };
+    expect(snapshotOf(withShared, new Set(["up_1"]))).toBe(snapshotOf(opened, new Set(["up_1"])));
   });
 });

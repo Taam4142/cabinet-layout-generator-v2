@@ -6,7 +6,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { rowToItem, type LibraryRow } from "./libraryStore";
 import { SEED_LIBRARY } from "../model/library";
-import type { LayoutModel, Library } from "../model/types";
+import type { LayoutDoc, LayoutModel, Library } from "../model/types";
 
 /**
  * The library items a project must carry itself: everything that's neither in the
@@ -18,6 +18,10 @@ export function projectLocal(library: Library, sharedKeys: ReadonlySet<string>):
     Object.entries(library).filter(([k]) => !(k in SEED_LIBRARY) && !sharedKeys.has(k)),
   );
 }
+
+/** What a save would store, as text. "Unsaved" = this differs from the text at the last save / open / new. */
+export const snapshotOf = (d: LayoutDoc, sharedKeys: ReadonlySet<string>): string =>
+  JSON.stringify({ m: d.model, l: projectLocal(d.parts, sharedKeys) });
 
 /** Every lib_key the model actually places (elements, sets, and set caps). */
 function referencedKeys(model: LayoutModel): Set<string> {

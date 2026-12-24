@@ -1,52 +1,18 @@
-/**
- * Undo/redo over whole-model snapshots. Cheap because the edit helpers return
- * new immutable models (model/edit.ts) — we just keep past/present/future stacks.
- */
+/** React state around model/history.ts. */
 import { useCallback, useState } from "react";
+import { commitStep, redoStep, rewriteSteps, startHistory, undoStep, type History } from "../model/history";
 
-interface HistoryState<T> {
-  past: T[];
-  present: T;
-  future: T[];
-}
+export function useHistory<T>(init: () => T) {
+  const [h, setH] = useState<History<T>>(() => startHistory(init()));
 
-const CAP = 100; // snapshot cap to bound memory
+  /** An edit: one Undo step. */
+  const commit = useCallback((edit: (cur: T) => T) => setH((s) => commitStep(s, edit(s.present))), []);
+  /** Another layout: Undo starts again from here. */
+  const reset = useCallback((next: T) => setH(startHistory(next)), []);
+  /** Not an edit: changes every step (see rewriteSteps). */
+  const rewrite = useCallback((f: (v: T) => T) => setH((s) => rewriteSteps(s, f)), []);
+  const undo = useCallback(() => setH(undoStep), []);
+  const redo = useCallback(() => setH(redoStep), []);
 
-export function useHistory<T>(initial: T) {
-  const [state, setState] = useState<HistoryState<T>>({ past: [], present: initial, future: [] });
-
-  /** Commit a new present, pushing the old one onto the undo stack. */
-  const set = useCallback((next: T | ((cur: T) => T)) => {
-    setState((s) => {
-      const value = typeof next === "function" ? (next as (cur: T) => T)(s.present) : next;
-      if (value === s.present) return s;
-      const past = [...s.past, s.present].slice(-CAP);
-      return { past, present: value, future: [] };
-    });
-  }, []);
-
-  const undo = useCallback(() => {
-    setState((s) => {
-      if (s.past.length === 0) return s;
-      const previous = s.past[s.past.length - 1];
-      return { past: s.past.slice(0, -1), present: previous, future: [s.present, ...s.future] };
-    });
-  }, []);
-
-  const redo = useCallback(() => {
-    setState((s) => {
-      if (s.future.length === 0) return s;
-      const next = s.future[0];
-      return { past: [...s.past, s.present], present: next, future: s.future.slice(1) };
-    });
-  }, []);
-
-  return {
-    model: state.present,
-    set,
-    undo,
-    redo,
-    canUndo: state.past.length > 0,
-    canRedo: state.future.length > 0,
-  };
+  return { present: h.present, commit, reset, rewrite, undo, redo, canUndo: h.past.length > 0, canRedo: h.future.length > 0 };
 }

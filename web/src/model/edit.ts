@@ -5,7 +5,7 @@
  * these so the JSON model stays the single source of truth (CLAUDE.md §5). Each
  * returns a NEW model (structural sharing where cheap) so undo/redo can snapshot.
  */
-import type { LayoutModel, Element, Duct, Group, Label, Library } from "./types";
+import type { LayoutModel, Element, Duct, Group, Label, Library, RectLibItem } from "./types";
 import { libItemSize } from "./resolve";
 import { rotatedFootprint } from "./geometry";
 import { groupLayout } from "./sets";
@@ -48,6 +48,27 @@ export function addElement(
   // keep size resolvable even if caller passes an unknown key (validation flags it)
   void (item && libItemSize(item));
   return { model: { ...model, elements: [...model.elements, el] }, id };
+}
+
+/**
+ * A same-size label plate on a stopper, as a LOCKED PAIR: they move / rotate / delete together
+ * but stay two parts (1 stopper + 1 label). The plate is a part made for this layout only, so
+ * the caller stores `part` with the new model.
+ */
+export function addLabelPlate(
+  model: LayoutModel, stopperId: string, library: Library,
+): { model: LayoutModel; part: RectLibItem; id: string } | null {
+  const el = model.elements.find((e) => e.id === stopperId);
+  const stopper = el && library[el.lib_key];
+  if (!el || !stopper) return null;
+  const part: RectLibItem = {
+    lib_key: uid("lbl"), source: "rect", name: "", label_plate: true,
+    width_mm: stopper.width_mm, height_mm: stopper.height_mm,
+  };
+  const pair_id = uid("pair");
+  const r = addElement(model, part.lib_key, { [part.lib_key]: part }, el.x_mm, el.y_mm);
+  const m = updateElement(r.model, el.id, { pair_id });
+  return { model: updateElement(m, r.id, { pair_id, rot_deg: el.rot_deg }), part, id: r.id };
 }
 
 export function moveEntity(
