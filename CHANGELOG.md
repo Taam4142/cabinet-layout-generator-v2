@@ -19,6 +19,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 - An uploaded DXF part stays in the Library when you press Undo.
 - "● unsaved" goes away again when you undo a new custom part.
 
+### Fixed — open windows
+- **Keys no longer change the drawing behind an open window.** Ctrl+A and Delete with the Open window on
+  the screen deleted every part on the plate; in the BOM window Delete removed the selected part.
+- **History (⟲) opens in front of the Open window.** It opened behind it, so the button seemed to do nothing.
+- A long window scrolls on a small screen, so its title and its buttons stay reachable.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

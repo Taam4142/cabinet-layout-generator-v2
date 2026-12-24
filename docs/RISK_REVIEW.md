@@ -383,3 +383,11 @@ The engineer chose the order: lost work first. The theme: every function was rig
   `rewriteSteps` is for facts that aren't edits: the copy's name after Duplicate, an upload.
 - **Rule:** what Save stores belongs in `LayoutDoc`; what changes which layout is open goes through `reset`.
 - **Guard:** `history.test.ts`, `persist.test.ts` ("unsaved = what a save would store has changed").
+
+## R6-2. Keys reached the drawing behind an open window; History opened behind Open — ✅ FIXED (2026-12-25)
+- **Why:** the key handler skipped only text fields. After a click on "Open…" the focus is on a button, so
+  Ctrl+A, Delete selected and deleted the whole plate, out of sight.
+- **Fix:** the handler asks the page whether a window is open (`.modal-overlay`, `.namep-overlay`), not
+  seven separate states. **Rule:** a new window uses `.modal-overlay` and is covered by that.
+- History is opened from the Open window and had the same z-index, but came earlier in the page. The later
+  one is on top, so it now comes after it.

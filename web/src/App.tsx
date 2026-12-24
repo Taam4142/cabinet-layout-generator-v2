@@ -269,6 +269,9 @@ export default function App() {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
+      // a window is open: keys belong to it, never to the drawing behind it. Asking the page
+      // instead of each window's state also covers windows that are added later.
+      if (document.querySelector(".modal-overlay, .namep-overlay")) return;
       const arrows: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
@@ -493,12 +496,6 @@ export default function App() {
           onClose={() => setShowShare(false)} />
       )}
 
-      {cloud.historyFor && (
-        <RevisionsModal projectName={cloud.historyFor.name} revisions={cloud.historyFor.revs}
-          events={cloud.historyFor.events} busy={cloud.cloudBusy}
-          onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
-      )}
-
       {rowEdit && (
         <input className="rowedit" type="number" autoFocus defaultValue={rowEdit.value}
           style={{ left: rowEdit.x, top: rowEdit.y }}
@@ -520,6 +517,13 @@ export default function App() {
           onHistory={cloud.openHistory} onDuplicate={cloud.doDuplicateFromList}
           onDelete={cloud.doDeleteCloud}
         />
+      )}
+
+      {/* opened from the Open window, so it comes after it: the later window is on top */}
+      {cloud.historyFor && (
+        <RevisionsModal projectName={cloud.historyFor.name} revisions={cloud.historyFor.revs}
+          events={cloud.historyFor.events} busy={cloud.cloudBusy}
+          onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
 
       {ready && auth.profile && !auth.profile.display_name && (
