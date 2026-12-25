@@ -208,8 +208,8 @@
 .issues li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
 .issues li.warning code { color: #9a6700; }
 .issues li.error code { color: #c00; }
-.issues button {
-  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none;
+.issues button { /* the whole line, also for a finger */
+  display: block; width: 100%; margin: -4px 0; padding: 6px 0; border: 0; background: none;
   font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
 .issues button:hover { text-decoration: underline; }
