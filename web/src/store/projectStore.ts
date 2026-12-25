@@ -4,6 +4,7 @@
  * isn't configured — callers fall back to the local-file path (localFile.ts).
  */
 import { supabase } from "../lib/supabaseClient";
+import { allRows } from "./allRows";
 import { changed } from "./changed";
 import { why } from "../lib/why";
 import { rowToItem, type LibraryRow } from "./libraryStore";
@@ -102,12 +103,11 @@ interface RawSummary {
 /** The team's saved layouts (shared), newest first. null = no answer. */
 export async function listProjects(): Promise<ProjectSummary[] | null> {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id,name,panel_tag,rev,updated_at,folder_id,owner:profiles!projects_owner_fkey(id,display_name),updater:profiles!projects_updated_by_fkey(display_name)")
-    .order("updated_at", { ascending: false });
-  if (error || !data) return null;
-  return (data as unknown as RawSummary[]).map((r) => ({
+  const table = supabase.from("projects");
+  const rows = await allRows<RawSummary>((from, to) => table
+    .select("id,name,panel_tag,rev,updated_at,folder_id,owner:profiles!projects_owner_fkey(id,display_name),updater:profiles!projects_updated_by_fkey(display_name)", { count: "exact" })
+    .order("updated_at", { ascending: false }).order("id").range(from, to));
+  return rows && rows.map((r) => ({
     id: r.id, name: r.name, panel_tag: r.panel_tag, rev: r.rev, updated_at: r.updated_at,
     folder_id: r.folder_id ?? null, owner_id: person(r.owner)?.id ?? null, owner_name: embedName(r.owner), updated_by_name: embedName(r.updater),
   }));
@@ -116,9 +116,9 @@ export async function listProjects(): Promise<ProjectSummary[] | null> {
 /** The team's folders (shared). null = no answer. */
 export async function listFolders(): Promise<Folder[] | null> {
   if (!supabase) return [];
-  const { data, error } = await supabase.from("folders").select("id,name,owner,created_at,updated_at");
-  if (error || !data) return null;
-  return data as Folder[];
+  const table = supabase.from("folders");
+  return allRows<Folder>((from, to) => table
+    .select("id,name,owner,created_at,updated_at", { count: "exact" }).order("id").range(from, to));
 }
 
 /** Create a folder; returns its id (or null on failure). */

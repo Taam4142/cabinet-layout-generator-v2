@@ -765,3 +765,19 @@ The engineer chose the order: lost work first. The theme: every function was rig
   profile). Asking the list every time would be a small change, but everybody who is in the project and not on the list
   would be locked out by it, so look at that first.
 - **Accepted (team trust, see SECURITY.md):** a member may change every column of a layout, also `owner`.
+
+## R6-28. A list longer than 1,000 rows was cut off without a word — ✅ FIXED (2026-12-25)
+- **What was wrong (55):** PostgREST gives at most 1,000 rows in one answer (`db-max-rows`, Supabase's default) with a plain 200. The
+  backup, the shared parts, the layouts and the folders took the first answer for all of it. In the backup that is the worst
+  case, a green run without a part of the data. `project_events` gets a row with every save, so it would have been first.
+  On 2026-12-25 the live project had 6 layouts and 15 events: nothing was lost.
+- **Fix, backup:** `fetch` asks in pages of 200, each behind the last key of the one before, until nothing is left. That needs no
+  count, and rows that are added or deleted meanwhile don't move the others.
+- **Fix, app:** `store/allRows.ts` asks for the count too and goes on until it has them all. One page without an answer = no answer.
+  **A new list that can grow has to use it**, with an order that has no ties.
+- **Also:** the backup tries again for two minutes (`--retry`), and says "HTTP 000" when there is no connection. It ended with
+  "exit code 6" on 2026-12-23, after one failed lookup of the address.
+- **Guard:** `supabase/test_backup.sh` in the CI job `database`: the script out of `backup.yml` itself, a real PostgREST with the same limit,
+  more than 1,000 rows in five tables, emails with `+`, `&` and quotes, a server that isn't up yet, and an empty project (refused, R4-3).
+  The old script fails it. `allRows.test.ts` for the app.
+- **Not tested:** the upload to Storage (as before, the first scheduled run shows it). A restore has never been tried.

@@ -72,3 +72,5 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: psql -h localhost -U postgres -f supabase/test_schema.sql ${{ matrix.rights }}
+      - name: the nightly backup has every row
+        run: bash supabase/test_backup.sh

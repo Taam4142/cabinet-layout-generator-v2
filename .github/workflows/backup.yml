@@ -39,18 +39,29 @@ jobs:
             echo "::error::Backup secrets SUPABASE_URL / SUPABASE_SERVICE_KEY are not set — NO backup was taken. Add them under Settings → Secrets and variables → Actions."
             exit 1
           fi
-          auth=(-H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
+          # tries again for two minutes: on 2026-12-23 one "could not resolve host" cost the backup of that night
+          api=(--retry 7 --retry-all-errors -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
 
-          fetch() { # table -> file, fail loudly on non-200
-            code=$(curl -s -o "$2" -w "%{http_code}" "${auth[@]}" "$SUPABASE_URL/rest/v1/$1?select=*")
-            if [ "$code" != "200" ]; then echo "FETCH $1 failed: HTTP $code"; cat "$2"; exit 1; fi
+          # table, its key -> file; fail loudly on non-200. One answer has at most 1,000 rows and doesn't
+          # say that there are more, so go on behind the last key until nothing is left (RISK_REVIEW R6-28).
+          fetch() {
+            : > pages.json; last=""
+            while :; do
+              code=$(curl -s -o page.json -w "%{http_code}" "${api[@]}" -G "$SUPABASE_URL/rest/v1/$1" \
+                -d "select=*" -d "order=$2" -d "limit=200" ${last:+--data-urlencode "$2=gt.$last"} || true) # 000 = no connection
+              if [ "$code" != "200" ]; then echo "FETCH $1 failed: HTTP $code"; cat page.json; exit 1; fi
+              if [ "$(jq 'length' page.json)" = "0" ]; then break; fi
+              cat page.json >> pages.json
+              last=$(jq -r ".[-1].$2" page.json)
+            done
+            jq -s 'add // []' pages.json > "$3"
           }
-          fetch projects projects.json
-          fetch library_items library.json
-          fetch allowed_emails emails.json
-          fetch folders folders.json
-          fetch profiles profiles.json            # display names + admin flags
-          fetch project_events events.json        # append-only audit log
+          fetch projects id projects.json
+          fetch library_items lib_key library.json
+          fetch allowed_emails email emails.json
+          fetch folders id folders.json
+          fetch profiles id profiles.json         # display names + admin flags
+          fetch project_events id events.json     # append-only audit log
 
           # never rotate an empty dump over the good ones (accidental wipe / bad key scope)
           if [ "$(jq 'length' projects.json)" = "0" ]; then
@@ -68,9 +79,9 @@ jobs:
 
           day=$(date -u +%d)
           code=$(curl -s -o upload.out -w "%{http_code}" -X POST \
-            "${auth[@]}" -H "Content-Type: application/json" -H "x-upsert: true" \
+            "${api[@]}" -H "Content-Type: application/json" -H "x-upsert: true" \
             --data-binary @dump.json \
-            "$SUPABASE_URL/storage/v1/object/backups/backup-$day.json")
+            "$SUPABASE_URL/storage/v1/object/backups/backup-$day.json" || true)
           if [ "$code" != "200" ]; then echo "UPLOAD failed: HTTP $code"; cat upload.out; exit 1; fi
           echo "Uploaded backups/backup-$day.json"
 
@@ -81,9 +92,9 @@ jobs:
           beat=$(jq -n --arg f "backup-$day.json" --arg t "$now" \
                        --argjson p "$(jq '.projects | length' dump.json)" --argjson b "$(wc -c < dump.json)" \
                    '{key: "backup", updated_at: $t, value: {file: $f, projects: $p, bytes: $b}}')
-          code=$(curl -s -o beat.out -w "%{http_code}" -X POST "${auth[@]}" \
+          code=$(curl -s -o beat.out -w "%{http_code}" -X POST "${api[@]}" \
             -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
-            --data "$beat" "$SUPABASE_URL/rest/v1/system_status")
+            --data "$beat" "$SUPABASE_URL/rest/v1/system_status" || true)
           case "$code" in
             200|201|204) echo "Heartbeat recorded: $beat" ;;
             *) echo "::warning::Backup OK, but the heartbeat wasn't recorded (HTTP $code). Re-run supabase/schema.sql once to add public.system_status."; cat beat.out ;;

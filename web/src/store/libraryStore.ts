@@ -6,6 +6,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { byName } from "../model/library";
 import type { DxfLibItem, Library } from "../model/types";
+import { allRows } from "./allRows";
 import { changed } from "./changed";
 
 export interface LibraryRow {
@@ -40,13 +41,11 @@ export function rowToItem(r: LibraryRow): DxfLibItem {
 /** All shared parts, keyed by lib_key. null = no answer, which is not the same as "there are none". */
 export async function listLibraryItems(): Promise<Library | null> {
   if (!supabase) return {};
-  const { data, error } = await supabase
-    .from("library_items")
-    .select("lib_key,name,width_mm,height_mm,block_ref,svg_ref,rail_offset_mm,band,manufacturer,model,description");
-  if (error || !data) return null;
-  const out: Library = {};
-  for (const r of data as LibraryRow[]) out[r.lib_key] = rowToItem(r);
-  return out;
+  const table = supabase.from("library_items");
+  const rows = await allRows<LibraryRow>((from, to) => table
+    .select("lib_key,name,width_mm,height_mm,block_ref,svg_ref,rail_offset_mm,band,manufacturer,model,description", { count: "exact" })
+    .order("lib_key").range(from, to));
+  return rows && Object.fromEntries(rows.map((r) => [r.lib_key, rowToItem(r)]));
 }
 
 /** Add an uploaded part to the shared catalog. Returns false on failure (e.g. RLS). */

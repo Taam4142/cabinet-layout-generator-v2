@@ -31,8 +31,9 @@ const NO_ANSWER = { data: null, error: { message: "Failed to fetch" } };
 
 function query(table: string) {
   const tests: ((r: Row) => boolean)[] = [];
-  let op: Op = "select", body: Row = {}, returns = false, max = Infinity;
-  let sort: (rows: Row[]) => Row[] = (rows) => rows;
+  let op: Op = "select", body: Row = {}, returns = false, first = 0, max = 1000; // the server gives no more in one answer
+  let count: number | null = null, counts = false;
+  const sorts: ((a: Row, b: Row) => number)[] = [];
 
   const rows = (): Row[] | null => {
     db.log.push(`${op} ${table}`);
@@ -47,7 +48,9 @@ function query(table: string) {
     const hit = all.filter((r) => tests.every((t) => t(r)) && (op === "select" || db.may(table, op, r)));
     if (op === "update") for (const r of hit) Object.assign(r, body);
     if (op === "delete") db.tables[table] = all.filter((r) => !hit.includes(r));
-    return sort(hit).slice(0, max).map((r) => structuredClone(r));
+    if (counts) count = hit.length;
+    hit.sort((a, b) => sorts.reduce((d, s) => d || s(a, b), 0));
+    return hit.slice(first, first + max).map((r) => structuredClone(r));
   };
   const change = (o: Op, b: Row = {}) => { op = o; body = b; return q; };
   const one = async (needed: boolean) => {
@@ -56,23 +59,24 @@ function query(table: string) {
     return r.length > 1 || (needed && !r.length) ? { data: null, error: { message: `${r.length} rows` } } : { data: r[0] ?? null, error: null };
   };
   const q = {
-    select: () => { returns = true; return q; },
+    select: (_?: string, o?: { count: "exact" }) => { returns = true; counts = !!o; return q; },
     insert: (b: Row) => change("insert", b),
     update: (b: Row) => change("update", b),
     delete: () => change("delete"),
     eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q; },
     is: (k: string, v: null) => { tests.push((r) => (r[k] ?? null) === v); return q; },
     contains: (k: string, v: unknown) => { tests.push((r) => holds(r[k], v)); return q; },
-    order: (k: string, o: { ascending: boolean }) => {
-      sort = (rs) => [...rs].sort((a, b) => String(a[k]).localeCompare(String(b[k])) * (o.ascending ? 1 : -1));
+    order: (k: string, o = { ascending: true }) => {
+      sorts.push((a, b) => String(a[k]).localeCompare(String(b[k])) * (o.ascending ? 1 : -1));
       return q;
     },
     limit: (n: number) => { max = n; return q; },
+    range: (from: number, to: number) => { first = from; max = Math.min(1000, to - from + 1); return q; },
     single: () => one(true),
     maybeSingle: () => one(false),
     then: (...a: Parameters<Promise<unknown>["then"]>) => {
       const r = rows();
-      return Promise.resolve(r ? { data: returns ? r : null, error: null } : NO_ANSWER).then(...a);
+      return Promise.resolve(r ? { data: returns ? r : null, count, error: null } : NO_ANSWER).then(...a);
     },
   };
   return q;
@@ -83,7 +87,7 @@ export const supabaseClientMock = {
   supabase: {
     // like the real client: every request from one table object starts with no filters
     from: (table: string) => ({
-      select: () => query(table).select(), insert: (b: Row) => query(table).insert(b),
+      select: (c?: string, o?: { count: "exact" }) => query(table).select(c, o), insert: (b: Row) => query(table).insert(b),
       update: (b: Row) => query(table).update(b), delete: () => query(table).delete(),
     }),
     rpc: async (name: string, args: Row) => (db.down(name, "select") ? NO_ANSWER : { data: db.rpc[name](args), error: null }),

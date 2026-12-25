@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — lists with more than 1,000 rows, and the nightly backup
+- **The nightly backup has every row.** The server gives at most 1,000 rows in one answer and doesn't say that there are more, so
+  a longer table would have been cut off, with a green "success". Nothing is missing so far (6 layouts in December 2026).
+- **A short network problem no longer costs the backup of a night.** It tries again for two minutes. On 23 December one
+  "could not resolve host" was enough.
+- **The layouts and folders under Open… and the shared parts** are complete too when there are more than 1,000 of them.
+- With each push, the script of the backup runs on a test server with 1,200 layouts and 2,500 log entries, and what it would store
+  is compared with the tables.
+
 ### Fixed — the access list (needs one re-run of `supabase/schema.sql`)
 - **Somebody who signed in before their email was on the access list gets in now**, as soon as it is added. They stayed locked
   out for good: access was given only at the very first sign-in. The page has a button "Check again", so nobody has to sign in twice.

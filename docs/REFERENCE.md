@@ -97,7 +97,8 @@ cabinet-layout-generator-v2/
 │  └─ showcase-*.svg               README artwork
 ├─ supabase/schema.sql             idempotent DB schema + RLS (allowlist·projects·revisions·folders·
 │                                  library·share_token+RPC·project_events) — re-run the WHOLE file on change
-│  └─ test_schema.sql              tries every access rule on an empty Postgres (CI)
+│  ├─ test_schema.sql              tries every access rule on an empty Postgres (CI)
+│  └─ test_backup.sh               runs the script of the nightly backup on it, with more than 1,000 rows (CI)
 ├─ .github/workflows/              ci.yml (web checks + service harnesses + database rules) · keepalive.yml (Supabase
 │                                  anti-pause) · backup.yml (nightly dump → private `backups` bucket)
 ├─ web/                            React 19 + Vite + TS, Fabric.js v7, Vitest
@@ -131,7 +132,7 @@ cabinet-layout-generator-v2/
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
 │     │                            draft + useDraft (safety copy) · localFile (JSON) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
-│     │                            changed (did a write touch a row?) · testDb (small Supabase for the store tests)
+│     │                            changed (did a write touch a row?) · allRows (lists over 1,000 rows) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
 │     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · tabTitle · shareToken · finds (search) · why (errors in words for people) ·
 │     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·
