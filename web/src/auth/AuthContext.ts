@@ -19,7 +19,8 @@ export interface AuthValue extends AuthState {
   workOffline: () => void;
   signIn: (provider: OAuthProvider) => Promise<void>;
   signOut: () => Promise<void>;
-  setDisplayName: (name: string) => Promise<void>;
+  /** false = it wasn't stored. */
+  setDisplayName: (name: string) => Promise<boolean>;
 }
 
 export const AuthCtx = createContext<AuthValue | null>(null);

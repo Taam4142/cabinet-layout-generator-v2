@@ -109,8 +109,8 @@ export default function LibrarySidebar({
                   onClick={() => onAddPart(it.lib_key)}>
                   {it.name || "(unnamed)"}{sizeUnconfirmed(it) ? " *" : ""}
                 </button>
-                <button type="button" className="lib-mini" title="Edit part (name, category, BOM details)" onClick={() => onEditPart(it.lib_key)}>✎</button>
-                <button type="button" className="lib-mini" title="Delete from library" onClick={() => onDeletePart(it.lib_key)}>✕</button>
+                <button type="button" className="lib-mini" title="Edit part (name, category, BOM details)" aria-label={`Edit ${it.name || "(unnamed)"}`} onClick={() => onEditPart(it.lib_key)}>✎</button>
+                <button type="button" className="lib-mini" title="Delete from library" aria-label={`Delete ${it.name || "(unnamed)"} from the library`} onClick={() => onDeletePart(it.lib_key)}>✕</button>
               </div>
             ))}
             {items.length === 0 && sharedState === "ready" && <p className="band-empty">— empty —</p>}

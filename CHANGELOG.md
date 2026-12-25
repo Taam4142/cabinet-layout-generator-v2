@@ -10,6 +10,14 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — windows and the keyboard
+- **"Open…" has a search.** It finds names, folders and people, also without the dash: "rtu07" finds "RTU-07". The cursor is
+  in it already, and Enter opens the layout when only one is left. With 300 layouts the list was 22 screens long.
+- **Escape closes every window**, also "Open…". In a field with something typed it takes that back first.
+- **Tab stays in the open window.** It went to the buttons behind it. When a window closes, the cursor is back where it was.
+- Every field, list and button has a name that a screen reader can say.
+- **The welcome window says so when your name could not be saved**, and lets you go on without it. It just stayed open.
+
 ### Fixed — saving, keys, refresh
 - **Ctrl+S saves the layout.** It opened the browser's "Save page" window. It also takes what you are typing in a field
   at that moment. Without a change it stores nothing, so the history doesn't fill up. Without the cloud it makes the file.

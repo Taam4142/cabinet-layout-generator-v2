@@ -102,22 +102,22 @@ export default function Toolbar({
                 : "Save the project to the cloud first, then share a read-only link"}
               onClick={onShare}>Share</button>
           )}
-          <button type="button" className="ghost icon" title="Download layout as JSON" onClick={onDownload}>⬇</button>
-          <button type="button" className="ghost icon" title="Open a layout JSON file" disabled={cloudBusy} onClick={onOpenFile}>⬆</button>
+          <button type="button" className="ghost icon" title="Download layout as JSON" aria-label="Download as a file" onClick={onDownload}>⬇</button>
+          <button type="button" className="ghost icon" title="Open a layout JSON file" aria-label="Open a file" disabled={cloudBusy} onClick={onOpenFile}>⬆</button>
           <button type="button" className="ghost" disabled={busy}
             title="Portable bundle: one ZIP with the layout JSON + every placed equipment DXF (nothing trapped in the cloud). Needs the DXF service for uploaded parts."
             onClick={onBundle}>Bundle</button>
         </span>
         {/* History */}
         <span className="group">
-          <button type="button" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)">↶</button>
-          <button type="button" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">↷</button>
+          <button type="button" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+          <button type="button" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
         </span>
         {/* View */}
         <span className="group">
-          <button type="button" className="icon" title="Zoom out" onClick={() => onZoom(clampZoom(zoom / 1.25))}>−</button>
+          <button type="button" className="icon" title="Zoom out" aria-label="Zoom out" onClick={() => onZoom(clampZoom(zoom / 1.25))}>−</button>
           <span className="zoompct" title="Current zoom">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="icon" title="Zoom in" onClick={() => onZoom(clampZoom(zoom * 1.25))}>+</button>
+          <button type="button" className="icon" title="Zoom in" aria-label="Zoom in" onClick={() => onZoom(clampZoom(zoom * 1.25))}>+</button>
           <button type="button" className="ghost" title="Fit to view" onClick={onFit}>Fit</button>
           <label className="field" title="Snap a dragged part adjacent to its neighbour with the 0.1mm gap, aligned to the rail centerline">
             <input type="checkbox" checked={alignEnabled} onChange={(e) => onAlign(e.target.checked)} />

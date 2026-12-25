@@ -42,6 +42,7 @@ import BomModal from "./editor/BomModal";
 import EditPartModal, { type PartEdit } from "./editor/EditPartModal";
 import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
+import WelcomeModal from "./editor/WelcomeModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
 import { toFreeSpot } from "./model/spot";
@@ -91,7 +92,7 @@ export default function App() {
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
   const backup = useBackupHealth(ready && isAdmin);
-  const [nameDraft, setNameDraft] = useState("");
+  const [nameLater, setNameLater] = useState(false); // the welcome window was closed without a name
 
   // ── unsaved-changes guard (RISK_REVIEW R2) ──────────────────────────────────
   // "Dirty" = what a save would persist (model + the layout's own parts) differs from the
@@ -293,7 +294,7 @@ export default function App() {
     function onKey(e: KeyboardEvent) {
       // a window is open: keys belong to it, never to the drawing behind it. Asking the page
       // instead of each window's state also covers windows that are added later.
-      const inWindow = !!document.querySelector(".modal-overlay, .namep-overlay");
+      const inWindow = !!document.querySelector("dialog[open]");
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         e.preventDefault(); // never the browser's "save this page", wherever the cursor is
         if (inWindow || e.repeat) return;
@@ -584,16 +585,8 @@ export default function App() {
           onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
 
-      {ready && auth.profile && !auth.profile.display_name && (
-        <div className="namep-overlay">
-          <div className="namep">
-            <h3>Welcome 👋</h3>
-            <p>Pick a display name your teammates will see on shared layouts.</p>
-            <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="e.g. Natchanon K."
-              onKeyDown={(e) => { if (e.key === "Enter" && nameDraft.trim()) auth.setDisplayName(nameDraft.trim()); }} />
-            <div className="row"><button type="button" disabled={!nameDraft.trim()} onClick={() => auth.setDisplayName(nameDraft.trim())}>Save</button></div>
-          </div>
-        </div>
+      {ready && auth.profile && !auth.profile.display_name && !nameLater && (
+        <WelcomeModal onSave={auth.setDisplayName} onLater={() => setNameLater(true)} />
       )}
     </div>
   );

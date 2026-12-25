@@ -15,9 +15,15 @@ export function useTyped(shown: string, onFinish: (text: string) => void) {
     put(null);
     if (t !== null) onFinish(t);
   };
+  /** Escape. false = nothing was typed, so the key may mean something else (close the window). */
+  const cancel = () => {
+    const had = typed.current !== null;
+    put(null);
+    return had;
+  };
   const latest = useRef(finish);
   useEffect(() => { latest.current = finish; });
   useEffect(() => () => latest.current(), []);
 
-  return { value: text ?? shown, put, finish };
+  return { value: text ?? shown, put, finish, cancel };
 }

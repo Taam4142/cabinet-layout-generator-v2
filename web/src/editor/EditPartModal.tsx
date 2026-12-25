@@ -5,9 +5,10 @@
  * / the part's definition, not free-edited — CLAUDE.md §2). Closes deliberately
  * (Save / Cancel / Esc), never on an outside click, so edits aren't lost.
  */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { BANDS } from "../model/library";
 import type { LibItem } from "../model/types";
+import Modal from "./Modal";
 import NumberInput from "./NumberInput";
 
 export interface PartEdit {
@@ -37,12 +38,6 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
   const [description, setDescription] = useState(item.description ?? "");
   const [railOffset, setRailOffset] = useState<number>(item.rail_offset_mm ?? item.height_mm / 2);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
   const save = () => {
     if (name.trim()) onSave({
       name: name.trim(), band, manufacturer: manufacturer.trim(), model: model.trim(),
@@ -51,72 +46,69 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal">
-        <h3>{locked ? "Shared part" : "Edit part"}</h3>
-        {locked && <p className="modal-note">Everyone uses this part, so only an admin can change it.</p>}
+    <Modal title={locked ? "Shared part" : "Edit part"} onClose={onCancel}>
+      {locked && <p className="modal-note">Everyone uses this part, so only an admin can change it.</p>}
 
-        <p className="measured">
-          Size <strong>{item.width_mm} × {item.height_mm} mm</strong>
-          {item.source === "dxf" ? " (from the uploaded DXF)" : ""}
+      <p className="measured">
+        Size <strong>{item.width_mm} × {item.height_mm} mm</strong>
+        {item.source === "dxf" ? " (from the uploaded DXF)" : ""}
+      </p>
+
+      <fieldset className="part-fields" disabled={locked}>
+        <label className="prow">
+          <span className="plabel">Name</span>
+          <input type="text" value={name} data-focus={locked ? undefined : true}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        </label>
+
+        <label className="prow">
+          <span className="plabel">Category</span>
+          <select value={band} onChange={(e) => setBand(Number(e.target.value))}>
+            {BANDS.map((b) => <option key={b.band} value={b.band}>{b.band}. {b.name}</option>)}
+          </select>
+        </label>
+
+        <label className="prow">
+          <span className="plabel">Rail line (mm from top)</span>
+          <NumberInput step={0.5} value={railOffset} onCommit={setRailOffset} />
+        </label>
+        <p className="rail-note">
+          Distance from the top edge down to the DIN-rail line — devices in a row align on this so their
+          hooks match. Set it to the part's centre ({(item.height_mm / 2).toFixed(1)} mm) for centre alignment.
         </p>
 
-        <fieldset className="part-fields" disabled={locked}>
-          <label className="prow">
-            <span className="plabel">Name</span>
-            <input type="text" value={name} autoFocus
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
-          </label>
+        <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
+        <label className="prow">
+          <span className="plabel">Manufacturer</span>
+          <input type="text" value={manufacturer} placeholder="e.g. MEANWELL" onChange={(e) => setManufacturer(e.target.value)} />
+        </label>
+        <label className="prow">
+          <span className="plabel">Model</span>
+          <input type="text" value={model} placeholder="e.g. NDR-120-24" onChange={(e) => setModel(e.target.value)} />
+        </label>
+        <label className="prow prow-col">
+          <span className="plabel">Description</span>
+          <textarea className="bom-desc" value={description} rows={2}
+            placeholder="Full spec line — defaults to the name."
+            onChange={(e) => {
+              setDescription(e.target.value);
+              e.currentTarget.style.height = "auto";
+              e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 240)}px`;
+            }} />
+        </label>
+      </fieldset>
 
-          <label className="prow">
-            <span className="plabel">Category</span>
-            <select value={band} onChange={(e) => setBand(Number(e.target.value))}>
-              {BANDS.map((b) => <option key={b.band} value={b.band}>{b.band}. {b.name}</option>)}
-            </select>
-          </label>
+      {shared && isAdmin && <p className="bom-note">In the shared library — saving updates it for everyone.</p>}
 
-          <label className="prow">
-            <span className="plabel">Rail line (mm from top)</span>
-            <NumberInput step={0.5} value={railOffset} onCommit={setRailOffset} />
-          </label>
-          <p className="rail-note">
-            Distance from the top edge down to the DIN-rail line — devices in a row align on this so their
-            hooks match. Set it to the part's centre ({(item.height_mm / 2).toFixed(1)} mm) for centre alignment.
-          </p>
-
-          <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
-          <label className="prow">
-            <span className="plabel">Manufacturer</span>
-            <input type="text" value={manufacturer} placeholder="e.g. MEANWELL" onChange={(e) => setManufacturer(e.target.value)} />
-          </label>
-          <label className="prow">
-            <span className="plabel">Model</span>
-            <input type="text" value={model} placeholder="e.g. NDR-120-24" onChange={(e) => setModel(e.target.value)} />
-          </label>
-          <label className="prow prow-col">
-            <span className="plabel">Description</span>
-            <textarea className="bom-desc" value={description} rows={2}
-              placeholder="Full spec line — defaults to the name."
-              onChange={(e) => {
-                setDescription(e.target.value);
-                e.currentTarget.style.height = "auto";
-                e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 240)}px`;
-              }} />
-          </label>
-        </fieldset>
-
-        {shared && isAdmin && <p className="bom-note">In the shared library — saving updates it for everyone.</p>}
-
-        <div className="modal-actions">
-          {locked ? <button type="button" autoFocus onClick={onCancel}>Close</button> : (
-            <>
-              <button type="button" className="danger" onClick={onCancel}>Cancel</button>
-              <button type="button" disabled={!name.trim()} onClick={save}>Save</button>
-            </>
-          )}
-        </div>
+      <div className="modal-actions">
+        {locked ? <button type="button" data-focus onClick={onCancel}>Close</button> : (
+          <>
+            <button type="button" className="danger" onClick={onCancel}>Cancel</button>
+            <button type="button" disabled={!name.trim()} onClick={save}>Save</button>
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

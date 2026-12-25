@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { isAuthRefreshDiscardedError, isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { supabase, cloudEnabled } from "../lib/supabaseClient";
 import { inOrder } from "../lib/inOrder";
+import { changed } from "../store/changed";
 import { AuthCtx, type AuthValue, type Profile } from "./AuthContext";
 import { nextAuth, type AuthCheck, type AuthState } from "./session";
 
@@ -72,9 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) window.alert("You are still signed in: the server didn't answer. Try again when the internet is back.");
     },
     setDisplayName: async (name) => {
-      if (!supabase || !profile) return;
-      const { error } = await supabase.from("profiles").update({ display_name: name }).eq("id", profile.id);
-      if (!error) setState((now) => (now.profile ? { ...now, profile: { ...now.profile, display_name: name } } : now));
+      if (!supabase || !profile) return false;
+      const ok = await changed(supabase.from("profiles").update({ display_name: name }).eq("id", profile.id).select("id"));
+      if (ok) setState((now) => (now.profile ? { ...now, profile: { ...now.profile, display_name: name } } : now));
+      return ok;
     },
   };
 

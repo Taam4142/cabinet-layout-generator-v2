@@ -19,7 +19,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Borders (grey ramp) | `#e3e3e3` `#ddd` `#eee` `#d6d6d6` `#cfd4dc` `#d0d5dd` `#cfd8e3` | pick the nearest existing one — don't add new greys |
 | Card / panel bg | `#fff`, `#fafafa` | page bg `#eef0f2`, stage bg `#e9ecef` |
 | Folder header | `#f0f3f8` (hover `#e7edf6`), count badge `#dbe3ee` | Open-dialog groups |
-| Modal overlay | `rgba(0,0,0,.4)` | shadows `rgba(0,0,0,.12/.2/.25)` |
+| Behind a window (`.modal::backdrop`) | `rgba(0,0,0,.4)` | shadows `rgba(0,0,0,.12/.2/.25)` |
 
 ### Status colors
 | State | Hex | Chip bg / border |
@@ -107,9 +107,10 @@ cabinet-layout-generator-v2/
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
-│     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect · OpenDialog ·
+│     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
-│     │                            modals: Upload / EditPart / Insert / Plate / Bom / Revisions(+Activity) / Share
+│     │                            Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
+│     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
@@ -119,7 +120,7 @@ cabinet-layout-generator-v2/
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
-│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken ·
+│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken · finds (search) ·
 │     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·
 │     │                            backupHealth (admin backup-age chip logic, tested)
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)

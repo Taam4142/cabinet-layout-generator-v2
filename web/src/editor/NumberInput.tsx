@@ -39,8 +39,9 @@ export default function NumberInput({ value, onCommit, onDone, lazy, ...rest }: 
         if (e.key === "Enter") {
           e.preventDefault(); // else the same key press also clicks a button of the window that this number may open
           typed.finish();
-        } else if (e.key === "Escape") typed.put(null);
-        else return;
+        } else if (e.key === "Escape") {
+          if (typed.cancel()) e.preventDefault();
+        } else return;
         onDone?.();
       }}
       onBlur={() => { typed.finish(); stepping.current = false; onDone?.(); }} />

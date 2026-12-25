@@ -164,7 +164,7 @@ export default function PropertiesPanel({
               onChange={(v, again) => set((m) => setGapBefore(m, library, selEl.id, v), again)} />
           )}
           <Num label="Duct clearance (mm)" min={0} value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v, again) => patchEl(selEl.id, { clearance_to_duct_mm: v }, again)} />
-          <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
+          <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" aria-label="Turn by 90°" onClick={rotateSelected}>+90°</button></Row>
           {selItem && (
             <PartFieldset key={selEl.lib_key} item={selItem} bom={!selIsLabel} shared={sharedKeys.has(selEl.lib_key)}
               isAdmin={isAdmin} onChange={(f) => savePart(selEl.lib_key, f)} />
@@ -211,7 +211,7 @@ export default function PropertiesPanel({
           <Num label="Y (mm)" value={selGroup.y_mm} onChange={(v, again) => patchGroup(selGroup.id, { y_mm: v }, again)} />
           <Num label="Count" min={1} whole value={selGroup.count} onChange={(v, again) => patchGroup(selGroup.id, { count: v }, again)} />
           <Num label="Internal gap (mm)" min={0} value={selGroup.internal_gap_mm} step={0.1} onChange={(v, again) => patchGroup(selGroup.id, { internal_gap_mm: v }, again)} />
-          <Row label="Rotation"><span className="ro">{selGroup.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
+          <Row label="Rotation"><span className="ro">{selGroup.rot_deg}°</span> <button type="button" aria-label="Turn by 90°" onClick={rotateSelected}>+90°</button></Row>
           {/* caps flanking the run (end covers etc.) — editable on an existing set */}
           <Row label="Start cap">
             <PartSelect library={library} value={selGroup.cap_start_key ?? ""} none="— none —" label="Start cap"
@@ -287,8 +287,8 @@ export default function PropertiesPanel({
                   <span className="pval">
                     <NumberInput step={5} value={r.height} aria-label={`Row ${i + 1} (mm)`} title="Press Enter to use the new height"
                       onCommit={(v, again) => onRowHeight(i, v, again)} />
-                    <button type="button" title="Auto-pack this row from the left duct" onClick={() => set(packRow(model, library, i).model)}>Pack</button>
-                    <button type="button" title="Centre this row's devices vertically" onClick={() => set(centerRowDevices(model, library, i))}>↕</button>
+                    <button type="button" title="Auto-pack this row from the left duct" aria-label={`Pack row ${i + 1}`} onClick={() => set(packRow(model, library, i).model)}>Pack</button>
+                    <button type="button" title="Centre this row's devices vertically" aria-label={`Centre row ${i + 1}`} onClick={() => set(centerRowDevices(model, library, i))}>↕</button>
                   </span>
                 </div>
               ))}

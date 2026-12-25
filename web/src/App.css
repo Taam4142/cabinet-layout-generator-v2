@@ -96,17 +96,17 @@
 .upload-err button { font-size: 11px; margin-left: 4px; }
 .upload-hint { font-size: 11px; color: #9a6700; margin: -6px 0 10px; line-height: 1.35; }
 
-/* upload confirm modal */
-.modal-overlay {
-  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
-  display: flex; align-items: center; justify-content: center; z-index: 100;
-}
+/* windows (editor/Modal.tsx): a <dialog>, the browser puts it in the middle */
 .modal {
-  background: #fff; border-radius: 8px; padding: 18px 20px; width: 380px;
+  background: #fff; color: inherit; border: 0; border-radius: 8px; padding: 18px 20px; width: 380px;
   max-width: 92vw; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-  max-height: calc(100vh - 60px); overflow: auto; /* a long window scrolls; its title and buttons stay reachable */
+  max-height: calc(100dvh - 60px); overflow: auto; /* a long window scrolls; its title and buttons stay reachable */
 }
-.modal h3 { margin: 0 0 12px; font-size: 16px; }
+.modal::backdrop { background: rgba(0, 0, 0, 0.4); }
+.modal:focus { outline: none; } /* the window itself has the focus only at the start */
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.modal-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.modal-head button { flex: none; font-size: 12px; padding: 5px 10px; border: 1px solid #2f6fed; background: #fff; color: #2f6fed; border-radius: 6px; cursor: pointer; }
 .modal-problem { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: #c00; }
 /* the server didn't answer (lib/NoAnswer) */
 .no-answer {

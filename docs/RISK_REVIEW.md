@@ -388,8 +388,8 @@ The engineer chose the order: lost work first. The theme: every function was rig
 ## R6-2. Keys reached the drawing behind an open window; History opened behind Open — ✅ FIXED (2026-12-25)
 - **Why:** the key handler skipped only text fields. After a click on "Open…" the focus is on a button, so
   Ctrl+A, Delete selected and deleted the whole plate, out of sight.
-- **Fix:** the handler asks the page whether a window is open (`.modal-overlay`, `.namep-overlay`), not
-  seven separate states. **Rule:** a new window uses `.modal-overlay` and is covered by that.
+- **Fix:** the handler asks the page whether a window is open (`dialog[open]` since R6-19), not
+  seven separate states. **Rule:** a new window uses `editor/Modal.tsx` and is covered by that.
 - History is opened from the Open window and had the same z-index, but came earlier in the page. The later
   one is on top, so it now comes after it.
 
@@ -628,3 +628,17 @@ The engineer chose the order: lost work first. The theme: every function was rig
   layout that stops the app would come back after every refresh, and nobody could get out of that. So it comes back only
   when the page before was still running when it closed. A draft comes first, and somebody else starts empty.
 - **Guard:** `lastOpen.test.ts`, `projectStore.test.ts`; on the screen 26a-29a, 36a-36c, 48a of the real-use test.
+
+## R6-19. Eight windows, each made by hand, none of them closed to the keyboard — ✅ FIXED (2026-12-25)
+- **Why:** every window was a `div` with its own Escape listener. The Open window had none. Nothing kept Tab inside, so
+  with the keyboard you worked on the page behind it without seeing it.
+- **Fix:** `editor/Modal.tsx`, the only window there is now, on the browser's `<dialog>`: focus inside, Escape for the one on
+  top, focus back afterwards. No own code for any of that. `data-focus` marks where to start (not on a phone: the
+  keyboard would cover the window).
+- **Where it could go wrong:** the browser may close a dialog without asking (Escape twice in a row), and then the state in
+  React would still say "open". So its `close` event counts too, but only while the window is still in the page.
+- **A click beside** closes only windows where nothing is typed (Open, Share), and only when the press began beside it:
+  marking a text with the mouse may end outside.
+- **Search:** `lib/finds.ts` ignores dashes, spaces and capitals. While somebody searches, all folders are open.
+- **Rule:** a new window is a `Modal`; a button that shows only a symbol gets an `aria-label`.
+- **Guard:** `finds.test.ts`; on the screen 27a-27d, 31a, 31b, 38a, 38b of the real-use test.

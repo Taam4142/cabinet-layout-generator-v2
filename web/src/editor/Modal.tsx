@@ -1,0 +1,52 @@
+/**
+ * A window in front of the app, made with the browser's own <dialog>: Tab stays inside, the page behind can't be reached,
+ * Escape closes only the window on top, and afterwards the focus is back where it was. Every window uses this one.
+ *
+ * It starts at the element with `data-focus`, else at the window itself, so that a screen reader begins with the title.
+ */
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+
+interface Props {
+  title: string;
+  /** beside the title */
+  action?: ReactNode;
+  className?: string;
+  onClose: () => void;
+  /** A click beside the window closes it too. Not where people type: a wrong click would lose that. */
+  closeOutside?: boolean;
+  children: ReactNode;
+}
+
+export default function Modal({ title, action, className = "", onClose, closeOutside, children }: Props) {
+  const id = useId();
+  const box = useRef<HTMLDialogElement>(null);
+
+  // a layout effect: its end runs while the window is still in the page, and only then the focus can go back
+  useLayoutEffect(() => {
+    const d = box.current!;
+    d.showModal();
+    const first = d.querySelector<HTMLElement>("[data-focus]");
+    // on a phone a focused field brings up the keyboard, in front of the window
+    const typing = first?.matches("input, textarea") && window.matchMedia("(pointer: coarse)").matches;
+    (first && !typing ? first : d).focus({ preventScroll: true });
+    d.scrollTop = 0;
+    return () => d.close();
+  }, []);
+
+  const pressedOutside = useRef(false); // marking a text may end beside the window: only a press that began there counts
+  const isOutside = (e: MouseEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    return e.target === box.current && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+
+  return (
+    <dialog ref={box} tabIndex={-1} className={`modal ${className}`} aria-labelledby={id}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClose={() => { if (box.current && !box.current.open) onClose(); }} // the browser may close it without asking (Escape twice)
+      onMouseDown={(e) => { pressedOutside.current = isOutside(e); }}
+      onClick={(e) => { if (closeOutside && pressedOutside.current && isOutside(e)) onClose(); }}>
+      <div className="modal-head"><h3 id={id}>{title}</h3>{action}</div>
+      {children}
+    </dialog>
+  );
+}
