@@ -51,6 +51,33 @@ describe("validate", () => {
     expect(mistakes(issues)).toBe(0);
   });
 
+  it("warns about sets and ducts beyond the plate", () => {
+    const m = baseModel();
+    m.groups.push({
+      id: "g1", kind: "set", lib_key: "term_degson_2c_2_5", count: 12, internal_gap_mm: 0.1, tag_start: "B101", tag_step: 1,
+      x_mm: 900, y_mm: 300, rot_deg: 0, exploded: false, label_id: null,
+    });
+    const off = () => validate(m, SEED_LIBRARY).filter((i) => i.code === "OFF_PLATE").map((i) => [i.level, i.ref, i.message]);
+    expect(off()).toEqual([["warning", "g1", 'Set "B101-B112" extends beyond the plate']]);
+    m.groups = [];
+    expect(off()).toEqual([]);
+    m.plate.width_mm = 600; // the ducts stay where they are
+    expect(off()).toEqual([["warning", "WW_R", "Wire duct at X 740, Y 0 extends beyond the plate"]]);
+  });
+
+  it("warns about a tag that is used twice, and says where", () => {
+    const m = baseModel();
+    const set = (id: string, y_mm: number, tag_start: string) => ({
+      id, kind: "set" as const, lib_key: "term_degson_2c_2_5", count: 12, internal_gap_mm: 0.1, tag_start, tag_step: 1,
+      x_mm: 70, y_mm, rot_deg: 0, exploded: false, label_id: null,
+    });
+    m.groups.push(set("g1", 300, "B101"), set("g2", 500, "B101"));
+    const twice = () => validate(m, SEED_LIBRARY).filter((i) => i.code === "TAG_TWICE").map((i) => [i.level, i.ref, i.message]);
+    expect(twice()).toEqual([["warning", "g2", '"B101-B112" is used twice: set at X 70, Y 300, set at X 70, Y 500']]);
+    m.groups[1] = set("g2", 500, "B113");
+    expect(twice()).toEqual([]);
+  });
+
   it("flags duplicate ids and bad label anchors", () => {
     const m = baseModel();
     m.elements.push({

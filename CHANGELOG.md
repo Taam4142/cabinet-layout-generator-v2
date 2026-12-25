@@ -112,6 +112,16 @@ re-tagged here at the same commits so the whole story lives in one place._
   the folder.
 - A layout file with an old copy of a shared part shows the shared part as it is now. Save never stored that copy.
 
+### Fixed — "No issues" although something was wrong
+The Validation list now also warns when
+- a **set or a wire duct** sticks out of the plate, for example after the plate was made smaller. Only single
+  parts were checked.
+- a part or a set **touches a duct**, or a **set** is too close to one. Both are orange on the plate.
+- a **tag is used twice**, for example two strips B101-B112. The line says where they are. Names (PE, SPD) and
+  terminal numbers alone (1-16) may repeat.
+
+A set has the field **First tag** on the right, so you can change its tags without adding it again.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

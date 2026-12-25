@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { addElement, addLabelPlate, moveEntity, setRotation, deleteEntity, updateElement,
-  stepTag, setTags, addSet, explodeGroup, addLabel, snapDuctThickness, ductDimsFromBox, fitDuctWidth } from "./edit";
+  addSet, explodeGroup, addLabel, snapDuctThickness, ductDimsFromBox, fitDuctWidth } from "./edit";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
 
@@ -46,25 +46,6 @@ describe("move / rotate / update / delete", () => {
     const m2 = deleteEntity(model, "element", id);
     expect(m2.elements).toHaveLength(0);
     expect(m2.labels).toHaveLength(0);
-  });
-});
-
-describe("stepTag", () => {
-  it("steps the numeric suffix keeping prefix + zero-pad", () => {
-    expect(stepTag("B101", 0)).toBe("B101");
-    expect(stepTag("B101", 1)).toBe("B102");
-    expect(stepTag("B099", 2)).toBe("B101");
-    expect(stepTag("R001", 9)).toBe("R010");
-    expect(stepTag("X", 3)).toBe("X3");
-  });
-  it("a set's tags as one text", () => {
-    const tags = (count: number, tag_start: string | null, tag_step = 1) =>
-      setTags({ ...addSet(newModel("T"), "term_degson_2c_2_5", count, { tag_start: tag_start ?? undefined }).model.groups[0], tag_start, tag_step });
-    expect(tags(12, "B101")).toBe("B101-B112");
-    expect(tags(3, "B101", 2)).toBe("B101-B105");
-    expect(tags(1, "B101")).toBe("B101");
-    expect(tags(0, "B101")).toBe("B101");
-    expect(tags(5, null)).toBe("");
   });
 });
 

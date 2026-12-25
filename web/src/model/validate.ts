@@ -10,10 +10,11 @@
 import type { LayoutModel, Library } from "./types";
 import { placedBox, boxWithinPlate } from "./geometry";
 import { countDrawable, drawable, ductDrawable, libItemSize, usedKeys } from "./resolve";
-import { findOverlaps, tightClearances } from "./overlap";
+import { findOverlaps, placedBoxes, tightClearances } from "./overlap";
 import { detectRows, rowOverflowMm } from "./rows";
 import { unconfirmedKeys } from "./confirm";
-import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName } from "./places";
+import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName, type Place } from "./places";
+import { collapseTags, repeatedTags } from "./tags";
 
 export type IssueLevel = "error" | "warning";
 
@@ -119,6 +120,11 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     }
   }
 
+  // --- ducts, sets: on the plate ---
+  for (const b of placedBoxes(model, library)) {
+    if (b.kind !== "element" && !boxWithinPlate(b.box, plateSize)) add("warning", "OFF_PLATE", `${b.label} extends beyond the plate`, b.id);
+  }
+
   // --- sizes nobody confirmed: drawn dashed, and named here (once per part) ---
   for (const key of unconfirmedKeys(model, library)) {
     const item = library[key];
@@ -132,10 +138,20 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     add("warning", "OVERLAP", `${p.a.label} overlaps ${p.b.label}`, p.a.id);
   }
 
-  // --- clearance: element too close to a duct to wire (warn-but-allow) ---
-  for (const id of tightClearances(model, library)) {
-    const el = model.elements.find((e) => e.id === id)!;
-    add("warning", "CLEARANCE_TIGHT", `${elementName(el, library[el.lib_key])} is closer than ${el.clearance_to_duct_mm} mm to a duct`, id);
+  // --- clearance: too close to a duct to wire (warn-but-allow) ---
+  for (const b of tightClearances(model, library)) {
+    add("warning", "CLEARANCE_TIGHT", `${b.label} is closer than ${b.clearance} mm to a duct`, b.id);
+  }
+
+  // --- tags: one with a number stands for one part ---
+  const untagged = (id: string): Place[] => [
+    ...model.elements.filter((e) => e.id === id).map((e): Place => ({ id, kind: "element", name: elementName({ ...e, tag: "" }, library[e.lib_key]) })),
+    ...model.groups.filter((g) => g.id === id).map((g): Place => ({ id, kind: "group", name: setName({ ...g, tag_start: null }) })),
+  ];
+  for (const { tags, ids } of repeatedTags(model, library)) {
+    const places = [...new Set(ids)].flatMap(untagged);
+    add("warning", "TAG_TWICE",
+      `"${collapseTags(tags).slice(0, 3).join(", ")}" is used ${ids.length === 2 ? "twice" : `${ids.length} times`}: ${listed(places)}`, ids[ids.length - 1]);
   }
 
   // --- row overflow: more devices than fit between the side ducts (warn-but-allow) ---

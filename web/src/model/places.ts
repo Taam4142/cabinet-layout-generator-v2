@@ -3,7 +3,8 @@
  * Internal ids and library keys mean nothing to the reader.
  */
 import type { Duct, Element, Group, Label, LayoutModel, LibItem } from "./types";
-import { setTags, type EntityKind } from "./edit";
+import type { EntityKind } from "./edit";
+import { setTags } from "./tags";
 
 const at = (o: { x_mm: number; y_mm: number }) => `at X ${o.x_mm}, Y ${o.y_mm}`;
 

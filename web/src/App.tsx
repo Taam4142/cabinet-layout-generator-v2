@@ -167,7 +167,7 @@ export default function App() {
   }, []);
 
   const overlapIds = useMemo(() => findOverlaps(model, library).ids, [model, library]);
-  const tightIds = useMemo(() => tightClearances(model, library), [model, library]);
+  const tightIds = useMemo(() => new Set(tightClearances(model, library).map((b) => b.id)), [model, library]);
   const issues = useMemo(() => validate(model, library), [model, library]);
   const selectedIds = useMemo(() => selections.map((s) => s.id), [selections]);
 

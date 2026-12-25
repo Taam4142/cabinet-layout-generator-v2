@@ -8,7 +8,7 @@
  * default 0.1mm gaps and edge-to-edge ducts are fine.
  */
 import type { LayoutModel, Library } from "./types";
-import { rotatedFootprint, boxesOverlap, type Box } from "./geometry";
+import { rotatedFootprint, boxesOverlap, ROUNDING_MM, type Box } from "./geometry";
 import { drawable, ductDrawable, libItemSize } from "./resolve";
 import { ductName, elementName, setName } from "./places";
 import { groupLayout } from "./sets";
@@ -19,6 +19,8 @@ export interface PlacedBox {
   id: string;
   label: string;
   box: Box;
+  /** The distance to a duct that it needs. Undefined for ducts. */
+  clearance?: number;
 }
 
 export interface OverlapPair {
@@ -47,6 +49,7 @@ export function placedBoxes(model: LayoutModel, library: Library): PlacedBox[] {
       kind: "element", id: el.id,
       label: elementName(el, item),
       box: { x: el.x_mm, y: el.y_mm, w: f.w, h: f.h },
+      clearance: el.clearance_to_duct_mm,
     });
   }
 
@@ -67,6 +70,7 @@ export function placedBoxes(model: LayoutModel, library: Library): PlacedBox[] {
     out.push({
       kind: "group", id: g.id, label: setName(g),
       box: layout.bbox, // includes caps (which may be taller/offset from members)
+      clearance: model.defaults.clearance_equipment_to_duct_mm, // a set has none of its own
     });
   }
 
@@ -81,26 +85,14 @@ function aabbGap(a: Box, b: Box): number {
 }
 
 /**
- * Elements whose nearest duct is closer than their required clearance (but not
- * overlapping — that's findOverlaps). "Too tight" = no room to wire. (brief §7 Req6)
+ * Elements and sets that are closer to a duct than the clearance they need, down to
+ * touching it. Overlapping one is findOverlaps. "Too tight" = no room to wire. (brief §7 Req6)
  */
-export function tightClearances(model: LayoutModel, library: Library): Set<string> {
+export function tightClearances(model: LayoutModel, library: Library): PlacedBox[] {
   const boxes = placedBoxes(model, library);
   const ducts = boxes.filter((b) => b.kind === "duct").map((b) => b.box);
-  const out = new Set<string>();
-  if (ducts.length === 0) return out;
-
-  for (const el of model.elements) {
-    const eb = boxes.find((b) => b.kind === "element" && b.id === el.id);
-    if (!eb) continue;
-    let minGap = Infinity;
-    for (const d of ducts) {
-      const g = aabbGap(eb.box, d);
-      if (g > 0) minGap = Math.min(minGap, g);
-    }
-    if (minGap !== Infinity && minGap < el.clearance_to_duct_mm) out.add(el.id);
-  }
-  return out;
+  return boxes.filter(({ box, clearance }) => clearance !== undefined
+    && ducts.some((d) => !boxesOverlap(box, d) && aabbGap(box, d) < clearance - ROUNDING_MM));
 }
 
 export function findOverlaps(model: LayoutModel, library: Library): OverlapResult {

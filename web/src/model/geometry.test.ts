@@ -53,10 +53,14 @@ describe("placedBox + overlap + within-plate", () => {
     const b = { x: 10, y: 0, w: 10, h: 10 };
     expect(boxesOverlap(a, b)).toBe(false);
     expect(boxesOverlap(a, { x: 9.9, y: 0, w: 10, h: 10 })).toBe(true);
+    expect(0.7 + 60.1).toBeGreaterThan(60.8); // so touching must allow for rounding
+    expect(boxesOverlap({ x: 0.7, y: 0, w: 60.1, h: 10 }, { x: 60.8, y: 0, w: 10, h: 10 })).toBe(false);
   });
   it("detects off-plate (warn-but-allow uses negation)", () => {
     const plate = { w: 800, h: 1500 };
     expect(boxWithinPlate({ x: 0, y: 0, w: 800, h: 1500 }, plate)).toBe(true);
     expect(boxWithinPlate({ x: 790, y: 0, w: 20, h: 10 }, plate)).toBe(false);
+    expect(boxWithinPlate({ x: 0, y: 0, w: 800.1, h: 10 }, plate)).toBe(false);
+    expect(boxWithinPlate({ x: 0.7, y: 0, w: 60.1, h: 10 }, { w: 60.8, h: 10 })).toBe(true);
   });
 });

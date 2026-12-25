@@ -184,6 +184,7 @@ export default function PropertiesPanel({
           <h3>Set ×{selGroup.count}</h3>
           <BadPart model={model} library={library} libKey={selGroup.lib_key} set={set} />
           {library[selGroup.lib_key] && <Row label="Library"><span className="ro">{library[selGroup.lib_key].name}</span></Row>}
+          <Field label="First tag" value={selGroup.tag_start ?? ""} onChange={(v) => set(updateGroup(model, selGroup.id, { tag_start: v || null }))} />
           <Num label="X (mm)" value={selGroup.x_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, x_mm: v } : g) })} />
           <Num label="Y (mm)" value={selGroup.y_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, y_mm: v } : g) })} />
           <Num label="Count" value={selGroup.count} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, count: Math.max(1, Math.floor(v)) } : g) })} />
@@ -283,7 +284,7 @@ export default function PropertiesPanel({
       )}
 
       <h3 className="mt" id="validation">Validation</h3>
-      {issues.length === 0 ? <p className="ok">No issues — model is clean.</p> : (
+      {issues.length === 0 ? <p className="ok">No issues found.</p> : (
         <ul className="issues">
           {issues.map((i, n) => {
             const place = i.ref === "plate" ? null : places.get(i.ref ?? "");

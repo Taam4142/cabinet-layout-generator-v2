@@ -94,6 +94,7 @@ cabinet-layout-generator-v2/
 │     ├─ model/                    PURE core, no DOM/Fabric — every risky rule lives here, tested:
 │     │   types · edit · geometry · rows · align · sets · insert · marquee · bom · validate ·
 │     │   marks (the red boxes of what can't be drawn) · places (names people understand) ·
+│     │   tags (the next one, ranges, used twice) ·
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·

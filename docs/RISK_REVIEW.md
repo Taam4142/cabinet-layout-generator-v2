@@ -525,3 +525,18 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Still possible:** a part from a file that you change while working without the server (R6-9) shows the shared
   data again when the server answers, if it is a shared part.
 - **Guard:** `libraryStore.test.ts`, `projectStore.test.ts` ("a change counts only when the server really made it").
+
+## R6-11. "No issues — model is clean" was said about things nobody checked — ✅ FIXED (2026-12-25)
+- **Why:** `validate` looked at single elements only when it checked the plate edge and the distance to ducts, and a
+  distance of exactly 0 mm fell between "overlaps" and "too tight". A tag was never compared with the others, so
+  the parts list could say "B101-B112, 24 pieces" without a warning.
+- **Now:** plate edge = elements, sets, ducts. Distance to ducts = elements (own value) and sets (the layout's
+  default), from touching up to the needed distance. Tags = `repeatedTags` in `model/tags.ts`.
+- **Which tags may repeat (my reading of the shop's tag list, not confirmed yet):** a tag with letters and a number at
+  the end (RL1, B101, PLC01) stands for one part. A name (PE, SPD, MCP 2P) and a terminal number alone (1-16, counted
+  per strip) may repeat, and so may the text of a label plate. A warning that is always there would teach people
+  to ignore the list.
+- **`ROUNDING_MM` (0.005) in `geometry.ts`:** for the computer 6.6 - 3.6 is less than 3. Without it parts that
+  touch or keep exactly the distance would get a warning.
+- **Still not checked:** a tag with a letter at the end (K1A) that is used twice.
+- **Guard:** `tags.test.ts`, `overlap.test.ts`, `validate.test.ts`.

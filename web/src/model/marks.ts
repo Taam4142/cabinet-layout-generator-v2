@@ -8,7 +8,8 @@
  */
 import type { LayoutModel, Library } from "./types";
 import type { Box } from "./geometry";
-import { setTags, type EntityKind } from "./edit";
+import type { EntityKind } from "./edit";
+import { setTags } from "./tags";
 import { countDrawable, drawable, ductDrawable } from "./resolve";
 import { groupLayout } from "./sets";
 

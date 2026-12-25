@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { findOverlaps } from "./overlap";
+import { findOverlaps, tightClearances } from "./overlap";
 import { newModel } from "./factory";
-import { addElement, moveEntity } from "./edit";
+import { addElement, addSet, moveEntity, updateElement } from "./edit";
 import { SEED_LIBRARY } from "./library";
 
 describe("findOverlaps", () => {
@@ -39,5 +39,35 @@ describe("findOverlaps", () => {
     const a = addElement(newModel("T"), "term_stopper", SEED_LIBRARY, 200, 300);
     const b = addElement(a.model, "term_stopper_label", SEED_LIBRARY, 200, 300); // same spot
     expect(findOverlaps(b.model, SEED_LIBRARY).pairs).toHaveLength(0);
+  });
+});
+
+describe("tightClearances", () => {
+  const tight = (m: ReturnType<typeof newModel>) => tightClearances(m, SEED_LIBRARY).map((b) => [b.id, b.clearance]);
+  const relay = (x: number) => addElement(newModel("T", "tall_floor"), "relay_24vdc_2c", SEED_LIBRARY, x, 300); // the side duct ends at 60
+  const strip = (x: number) => addSet(newModel("T", "tall_floor"), "term_degson_2c_2_5", 5, { x_mm: x, y_mm: 300 });
+
+  it("less room than the part needs, down to touching the duct", () => {
+    for (const x of [60, 60.1, 62.9]) { const { model, id } = relay(x); expect(tight(model), `x ${x}`).toEqual([[id, 3]]); }
+    for (const x of [63, 80]) expect(tight(relay(x).model), `x ${x}`).toEqual([]);
+  });
+  it("a set too, with the distance of the layout", () => {
+    for (const x of [60, 62.9]) { const { model, id } = strip(x); expect(tight(model), `x ${x}`).toEqual([[id, 3]]); }
+    expect(tight(strip(63).model)).toEqual([]);
+  });
+  it("on the duct is an overlap, not a tight place", () => {
+    const { model } = relay(59);
+    expect(tight(model)).toEqual([]);
+    expect(findOverlaps(model, SEED_LIBRARY).pairs).toHaveLength(1);
+  });
+  it("0 mm typed for a part: it may touch", () => {
+    const { model, id } = relay(60);
+    expect(tight(updateElement(model, id, { clearance_to_duct_mm: 0 }))).toEqual([]);
+  });
+  it("exactly the distance is enough, whatever the rounding says", () => {
+    const { model } = relay(6.6);
+    model.ducts = [{ ...model.ducts[0], width_mm: 3.6 }];
+    expect(6.6 - 3.6).toBeLessThan(3);
+    expect(tight(model)).toEqual([]);
   });
 });

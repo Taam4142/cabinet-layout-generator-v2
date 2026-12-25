@@ -15,7 +15,7 @@ import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { marks } from "../model/marks";
 import { rotatedFootprint } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
-import { stepTag } from "../model/edit";
+import { stepTag } from "../model/tags";
 import { groupLayout } from "../model/sets";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { ARIAL_CAP_PER_EM } from "../model/sheet";

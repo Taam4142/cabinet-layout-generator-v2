@@ -203,7 +203,7 @@
     <section id="sets">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="3" height="10"/><rect x="8" y="7" width="3" height="10"/><rect x="13" y="7" width="3" height="10"/><rect x="18" y="7" width="3" height="10"/></svg>Sets &amp; inserting into a row</h2>
       <ul>
-        <li><b>Add a set:</b> pick the part, a count, a starting tag (e.g. <code>B101</code>) and optional <b>start/end caps</b> (like a <code>D-DS2.5</code> end cover) — the run is placed rail-aligned and <b>auto-numbered without exploding</b>. Tags print on every export and count in the BOM.</li>
+        <li><b>Add a set:</b> pick the part, a count, a starting tag (e.g. <code>B101</code>) and optional <b>start/end caps</b> (like a <code>D-DS2.5</code> end cover) — the run is placed rail-aligned and <b>auto-numbered without exploding</b>. To change the tags later, click the set and type another <b>First tag</b> on the right. Tags print on every export and count in the BOM.</li>
         <li><b>Edit a set later:</b> select it to change count, gap, caps, or press <kbd>Explode</kbd> to turn members into individual parts.</li>
         <li><b>⇤⇥ Insert beside:</b> select any part or set and press <kbd>Insert beside…</kbd> — pick what to insert, which side, how many, and <b>the row shifts open automatically</b>. No more nudging half a row by hand.</li>
       </ul>
@@ -320,7 +320,9 @@
       <p>The others are warnings:</p>
       <ul>
         <li><b style="color:var(--err)">Overlap</b> — two parts physically clash (highlighted red on the canvas).</li>
-        <li><b style="color:var(--warn)">Too tight</b> — a part is closer to a duct than its wiring clearance allows.</li>
+        <li><b style="color:var(--warn)">Too tight</b> — a part or a set touches a duct, or is closer to it than its wiring clearance allows (orange on the canvas).</li>
+        <li><b style="color:var(--warn)">Beyond the plate</b> — a part, a set or a duct sticks out of the plate, for example after you made the plate smaller.</li>
+        <li><b style="color:var(--warn)">Tag used twice</b> — a tag with letters and a number (<code>RL1</code>, <code>B101</code>) stands for one part. Click the line and change the <b>Tag</b>, or the <b>First tag</b> of a set. Names (<code>PE</code>) and terminal numbers alone (<code>1-16</code>) may repeat.</li>
         <li><b style="color:var(--warn)">Size not confirmed</b> — nobody has typed or confirmed this custom part's size yet; it is drawn dashed.</li>
         <li><b style="color:var(--warn)">Overflow</b> — a row or the plate is too small for what's in it, itemised by how much.</li>
       </ul>

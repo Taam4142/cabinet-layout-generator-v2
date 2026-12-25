@@ -26,6 +26,9 @@ export interface Box {
 
 const TWO_PI_DEG = 360;
 
+/** Positions are kept to 0.01 mm. Less than this is rounding (for the computer 6.6 - 3.6 is less than 3), not a distance. */
+export const ROUNDING_MM = 0.005;
+
 /** Normalize any angle to [0, 360). */
 export function normDeg(deg: number): number {
   return ((deg % TWO_PI_DEG) + TWO_PI_DEG) % TWO_PI_DEG;
@@ -81,19 +84,19 @@ export function placedBox(pos: Point, size: Size, rotDeg: number): Box {
 /** True if two editor boxes overlap (touching edges do NOT count as overlap). */
 export function boxesOverlap(a: Box, b: Box): boolean {
   return (
-    a.x < b.x + b.w &&
-    a.x + a.w > b.x &&
-    a.y < b.y + b.h &&
-    a.y + a.h > b.y
+    a.x < b.x + b.w - ROUNDING_MM &&
+    a.x + a.w > b.x + ROUNDING_MM &&
+    a.y < b.y + b.h - ROUNDING_MM &&
+    a.y + a.h > b.y + ROUNDING_MM
   );
 }
 
 /** True if a box lies fully within the plate (warn-but-allow uses the negation). */
 export function boxWithinPlate(box: Box, plate: Size): boolean {
   return (
-    box.x >= 0 &&
-    box.y >= 0 &&
-    box.x + box.w <= plate.w &&
-    box.y + box.h <= plate.h
+    box.x >= -ROUNDING_MM &&
+    box.y >= -ROUNDING_MM &&
+    box.x + box.w <= plate.w + ROUNDING_MM &&
+    box.y + box.h <= plate.h + ROUNDING_MM
   );
 }

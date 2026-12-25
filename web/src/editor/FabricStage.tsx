@@ -16,7 +16,8 @@ import { Canvas, Rect, Textbox, FabricText, Line, loadSVGFromString, util, type 
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
-import { anchorHost, stepTag, type EntityKind } from "../model/edit";
+import { anchorHost, type EntityKind } from "../model/edit";
+import { stepTag } from "../model/tags";
 import { groupLayout } from "../model/sets";
 import { marks } from "../model/marks";
 import { marqueeSelect } from "../model/marquee";

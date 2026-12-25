@@ -6,9 +6,10 @@
  * returns a NEW model (structural sharing where cheap) so undo/redo can snapshot.
  */
 import type { LayoutModel, Element, Duct, Group, Label, Library, RectLibItem } from "./types";
-import { countDrawable, libItemSize } from "./resolve";
+import { libItemSize } from "./resolve";
 import { rotatedFootprint } from "./geometry";
 import { groupLayout } from "./sets";
+import { stepTag } from "./tags";
 
 export type EntityKind = "element" | "duct" | "group" | "label";
 
@@ -206,21 +207,6 @@ export function ductDimsFromBox(rotDeg: number, boxW: number, boxH: number): { l
 
 export function updateGroup(model: LayoutModel, id: string, patch: Partial<Group>): LayoutModel {
   return { ...model, groups: model.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) };
-}
-
-/** Step an auto-tag like "B101" by n (keeps the prefix and zero-pad width). */
-export function stepTag(start: string, n: number): string {
-  const m = start.match(/^(.*?)(\d+)$/);
-  if (!m) return n === 0 ? start : `${start}${n}`;
-  const [, prefix, digits] = m;
-  const next = parseInt(digits, 10) + n;
-  return `${prefix}${String(next).padStart(digits.length, "0")}`;
-}
-
-/** The tags of a set as one text: "B101-B112". Empty without tags. */
-export function setTags(g: Group): string {
-  if (!g.tag_start) return "";
-  return countDrawable(g) && g.count > 1 ? `${g.tag_start}-${stepTag(g.tag_start, (g.count - 1) * g.tag_step)}` : g.tag_start;
 }
 
 /** Use another part everywhere `from` is used (it is gone from the library). */
