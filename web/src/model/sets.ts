@@ -9,7 +9,7 @@
  * editor uses for drag-snap alignment).
  */
 import type { Group, Library } from "./types";
-import { libItemSize } from "./resolve";
+import { countDrawable, drawable, libItemSize } from "./resolve";
 import { rotatedFootprint } from "./geometry";
 import { railOffsetWithinFootprint } from "./align";
 
@@ -34,10 +34,11 @@ export interface GroupLayout {
   railY: number;
 }
 
-/** Layout for a set; null when the member part is unresolved (validation flags it). */
+/** Layout for a set; null when it can't be drawn: its part is missing or has no size, or the count isn't
+ *  1, 2, 3… A cap that can't be drawn is left out. Red marks stand in for both (marks.ts). */
 export function groupLayout(g: Group, library: Library): GroupLayout | null {
   const item = library[g.lib_key];
-  if (!item) return null;
+  if (!drawable(item) || !countDrawable(g)) return null;
   const f = rotatedFootprint(libItemSize(item), g.rot_deg);
   const memberRail = railOffsetWithinFootprint(item, g.rot_deg);
   const railY = g.y_mm + memberRail;
@@ -48,7 +49,7 @@ export function groupLayout(g: Group, library: Library): GroupLayout | null {
 
   const pushCap = (key: string | null | undefined, kind: "cap_start" | "cap_end") => {
     const capItem = key ? library[key] : undefined;
-    if (!key || !capItem) return; // unresolved cap keys are flagged by validate()
+    if (!key || !capItem || !drawable(capItem)) return;
     const cf = rotatedFootprint(libItemSize(capItem), g.rot_deg);
     const capRail = railOffsetWithinFootprint(capItem, g.rot_deg);
     pieces.push({ kind, lib_key: key, x_mm: +x.toFixed(2), y_mm: +(railY - capRail).toFixed(2), w: cf.w, h: cf.h });

@@ -79,7 +79,7 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
             </thead>
             <tbody>
               {bom.rows.map((r) => (
-                <tr key={r.key}>
+                <tr key={r.key} className={r.missing ? "missing" : undefined}>
                   <td className="bom-itemno">{itemNo(r)}</td>
                   <td>
                     {dash(r.description)}
@@ -124,6 +124,11 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
         </table>
         <button type="button" className="ghost bom-add" onClick={addExtra}>+ Add BOM-only item</button>
 
+        {bom.rows.some((r) => r.missing) && (
+          <p className="bom-missing">
+            A part in red is missing from the library, so nobody can order it. Its red box on the drawing shows where it is.
+          </p>
+        )}
         <p className="bom-note">
           Device rows are counted from the plate. "-" = not entered (fill it in on the part). * = unconfirmed
           size estimate — verify against the datasheet before ordering.

@@ -38,13 +38,14 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Uploaded-part linework (exports) | `svg_ref` embedded monochrome (strokes/fills → `#111`, white fills kept as masks, bg stripped) via `render/embedSvg.ts`; canvas keeps its own Fabric overlay |
 | Wire duct | fill `#eef3ff`, stroke `#3559b3` @ 0.4 |
 | Text | `#111` canvas / black SVG; row dims `#333`; stopper labels (canvas) `#1a7f37` |
-| Unresolved part | fill `#fdd`/`#fdecec`, stroke `#c00` dashed — never silent |
+| Can't be drawn (`model/marks.ts`) | 40 × 40 mm box, fill `#fdecec`, stroke and text `#c00000` @ 1.5 (`MARK_STYLE`) — never silent |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
 | Marquee | L→R window: solid `#2f6fed`, fill `rgba(47,111,237,.08)` · R→L crossing: dashed `#1a7f37`, fill `rgba(26,127,55,.08)` |
 
 ### DXF export (dxf_build.py)
 **Monochrome by design** — every layer ACI color **7** (white on CAD dark bg, black on paper).
+Only `MISTAKE` (what can't be drawn) is red (ACI 1), and it exists only in a drawing that needs it.
 Layers `PLATE / DUCT / EQUIP / TEXT / GROUND`; text style `ARIAL` (arial.ttf); blocks `EQ_<lib_key>`.
 
 ### Typography (drawing text, mm — shared constants, keep the three renderers in sync)
@@ -92,6 +93,7 @@ cabinet-layout-generator-v2/
 │  └─ src/
 │     ├─ model/                    PURE core, no DOM/Fabric — every risky rule lives here, tested:
 │     │   types · edit · geometry · rows · align · sets · insert · marquee · bom · validate ·
+│     │   marks (the red boxes of what can't be drawn) · places (names people understand) ·
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
@@ -100,7 +102,7 @@ cabinet-layout-generator-v2/
 │     │                            BOM pages · embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
-│     │                            Toolbar · LibrarySidebar · PropertiesPanel · OpenDialog ·
+│     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect · OpenDialog ·
 │     │                            modals: Upload / EditPart / Insert / Bom / Revisions(+Activity) / Share
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
@@ -152,6 +154,7 @@ renamed `Taamrock04` → `Taam4142`; Cloudflare/Render still deploy via the redi
   pure function in `web/src/model/` with unit tests — no DOM.
 - **Never invent data** (CLAUDE.md §0): unknown BOM fields render "-"; a size nobody confirmed
   (`model/confirm.ts`) is drawn **dashed** with a line under the plate in all three renderers, `*` in the
-  BOM, and a Validation warning; unresolved lib_keys draw the red dashed placeholder + validation error.
+  BOM, and a Validation warning; a part that is missing or has no size gets a **red box** (`model/marks.ts`),
+  a Validation error and its own line in the BOM. Such a layout still opens and saves.
 - **Every part is a named block** `EQ_<lib_key>` in DXF (CAD "Count Block" / BOM-able).
 - **Free + portable:** layouts are JSON, parts are raw DXF; local-only mode must keep working.

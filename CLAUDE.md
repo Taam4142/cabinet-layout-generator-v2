@@ -37,6 +37,8 @@ it is **flagged for human confirmation**, never silently filled.
 ## 2. Validation rules (the data model is the contract)
 
 Validate on every load, edit-commit, and before every export. Reject or flag — never silently coerce.
+Reject what is typed or uploaded; a saved layout always opens. Its errors are **mistakes in red**
+(`model/marks.ts`: a red box in all three renderers, a line in the list), so they can be repaired.
 
 **Structural**
 - Every `element.lib_key` / `group.lib_key` resolves to a library item; unresolved = error.
@@ -69,7 +71,8 @@ Validate on every load, edit-commit, and before every export. Reject or flag —
   grid, snap guides) appear in output.
 - DXF: **every part is a named block** `EQ_<lib_key>` (uploaded DXFs re-embedded; rect/symbol parts a
   unit rectangle) inserted with the correct transform so CAD *Count Block* / a BOM can tally each part.
-  Tags and label/custom centre text are separate TEXT entities. Layers `DUCT` / `EQUIP` / `TEXT` / `GROUND`.
+  Tags and label/custom centre text are separate TEXT entities. Layers `DUCT` / `EQUIP` / `TEXT` / `GROUND`
+  (+ `MISTAKE`, red, only when something can't be drawn).
 - At scale 1:100, geometry is written at 1/100 size but **dimension text strings carry the real value**.
 - Coordinate origin converted in **exactly one place** (§4).
 

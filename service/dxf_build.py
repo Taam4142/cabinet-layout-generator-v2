@@ -40,6 +40,8 @@ LAYERS = {
     "GROUND": MONO,
     "SHEET": MONO,  # paper-space frame + title block
 }
+# red boxes in place of what can't be drawn; the layer exists only in a drawing that has some
+MISTAKE_LAYER, RED = "MISTAKE", 1
 TEXT_STYLE = "ARIAL"
 
 # ── drawing-sheet template (paper mm) — MUST match web/src/model/sheet.ts ──
@@ -185,6 +187,12 @@ def _tag_font(tag: str, part_w: float, band: object) -> float:
 
 # --------------------------- geometry helpers ---------------------------
 
+def _drawable(item: dict[str, Any] | None) -> bool:
+    """In the library, with a size. Mirrors drawable() in web/src/model/resolve.ts; what isn't
+    drawable arrives as a red box in `marks` instead."""
+    return item is not None and float(item["width_mm"]) > 0 and float(item["height_mm"]) > 0
+
+
 def rotated_footprint(w: float, h: float, rot_deg: float) -> tuple[float, float]:
     a = rot_deg % 360
     if a in (0, 180):
@@ -238,13 +246,15 @@ def insert_point_for(part_w: float, part_h: float, rot_deg: float,
 
 class DxfAssembler:
     def __init__(self, model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
-                 bom: list[dict[str, Any]] | None = None):
+                 bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
         self.model = model
         self.library = library
         self.scale = scale
         # BOM rows are computed by the TS core (buildBom) and sent in the payload —
         # never re-aggregated here (single source of truth). None → no BOM tab.
         self.bom = bom or []
+        # the same goes for the red boxes of what can't be drawn (web/src/model/marks.ts)
+        self.marks = marks or []
         self.plate_h = float(model["plate"]["height_mm"])
         placed = [e.get("lib_key") for e in model.get("elements", [])]
         for g in model.get("groups", []):
@@ -400,18 +410,19 @@ class DxfAssembler:
                 return True
         return False
 
-    def _wipeout(self, x: float, y_top: float, w: float, h: float) -> None:
+    def _wipeout(self, x: float, y_top: float, w: float, h: float, layer: str = "0") -> None:
         """A WIPEOUT over the footprint — masks whatever is drawn behind it (prints
         blank), so a labelled stopper reads cleanly. Drawn after the part's block and
         before the label, so the label stays on top."""
         x0, y0 = self._to_dxf(x, y_top + h)  # lower-left
         x1, y1 = x0 + self._s(w), y0 + self._s(h)
-        self.msp.add_wipeout([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+        wipeout = self.msp.add_wipeout([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+        wipeout.dxf.layer = layer  # ezdxf puts a new one on layer 0, whatever it is told
 
     def _place_element(self, el: dict[str, Any]) -> None:
         item = self.library.get(el["lib_key"])
-        if item is None:
-            return  # validation already flags unresolved keys; never invent
+        if not _drawable(item):
+            return  # a red box takes its place; never invent
         w, h = float(item["width_mm"]), float(item["height_mm"])
         rot = float(el.get("rot_deg", 0))
         fw, fh = rotated_footprint(w, h, rot)
@@ -464,8 +475,9 @@ class DxfAssembler:
         """A set: optional start cap, N members, optional end cap — laid out and
         rail-aligned exactly like web/src/model/sets.ts groupLayout()."""
         item = self.library.get(g["lib_key"])
-        if item is None:
-            return
+        count = float(g["count"])
+        if not _drawable(item) or count < 1 or not count.is_integer():
+            return  # a red box takes its place
         w, h = float(item["width_mm"]), float(item["height_mm"])
         rot = float(g.get("rot_deg", 0))
         fw, _fh = rotated_footprint(w, h, rot)
@@ -478,7 +490,7 @@ class DxfAssembler:
         def place_cap(key: object) -> float:
             """Place a cap at the cursor (rail-aligned); returns its footprint width."""
             cap_item = self.library.get(key) if key else None
-            if not cap_item:
+            if not _drawable(cap_item):
                 return 0.0
             cw, ch = float(cap_item["width_mm"]), float(cap_item["height_mm"])
             cfw, _cfh = rotated_footprint(cw, ch, rot)
@@ -494,7 +506,7 @@ class DxfAssembler:
         tag_start = g.get("tag_start")
         tag_step = int(g.get("tag_step", 1))
         bc = ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER
-        for i in range(int(g["count"])):
+        for i in range(int(count)):
             self._place_block(block_name, w, h, x, y_top, rot)
             # auto-number each member in place (so a set is tagged without exploding)
             if tag_start:
@@ -505,6 +517,8 @@ class DxfAssembler:
         place_cap(g.get("cap_end_key"))
 
     def _place_duct(self, d: dict[str, Any]) -> None:
+        if float(d["length_mm"]) <= 0 or float(d["width_mm"]) <= 0:
+            return  # a red box takes its place
         horizontal = float(d.get("rot_deg", 0)) % 180 == 0
         w = float(d["length_mm"]) if horizontal else float(d["width_mm"])
         h = float(d["width_mm"]) if horizontal else float(d["length_mm"])
@@ -531,6 +545,14 @@ class DxfAssembler:
         r = math.radians(rot)
         self._text(l["text"], x - LABEL_BASELINE_MM * math.sin(r), y + LABEL_BASELINE_MM * math.cos(r),
                    LABEL_FONT_MM, rot_deg=rot, align=ezdxf.enums.TextEntityAlignment.LEFT)
+
+    def _place_mark(self, m: dict[str, Any]) -> None:
+        """A red box that says what can't be drawn here, over whatever is behind it — as on screen."""
+        x, y, w, h = (float(m["box"][k]) for k in ("x", "y", "w", "h"))
+        self._wipeout(x, y, w, h, MISTAKE_LAYER)
+        self._rect(x, y, w, h, MISTAKE_LAYER)
+        for t in m["texts"]:
+            self._text(str(t["text"]), float(t["cx"]), float(t["cy"]), float(t["em"]) * ARIAL_CAP_PER_EM, layer=MISTAKE_LAYER)
 
     # ----- paper-space sheets (frame + zone grid + AMR title band + content) -----
 
@@ -675,6 +697,7 @@ class DxfAssembler:
         content_w = plate_w + (90.0 if n_horiz >= 2 else 0.0)  # rows.ts ROW_DIM_MARGIN_MM
         note_h = NOTE_MARGIN_MM if self.has_unconfirmed else 0.0  # the line under the plate
         content_h = self.plate_h + note_h
+        content_w, content_h = max(1.0, content_w), max(1.0, content_h)  # a plate of 0 mm still opens
         need = max(content_w / draw_w, content_h / draw_h)
         n_std = next((n for n in STD_SCALES if n >= need), STD_SCALES[-1])
 
@@ -785,6 +808,10 @@ class DxfAssembler:
         for l in self.model.get("labels", []):
             self._place_label(l)
         self._row_dims()
+        if self.marks:
+            self.doc.layers.add(MISTAKE_LAYER, color=RED)
+            for m in self.marks:
+                self._place_mark(m)
         if self.has_unconfirmed:
             plate_w = float(p["width_mm"])
             self._text(UNCONFIRMED_NOTE, 0, self.plate_h + NOTE_MARGIN_MM / 2,
@@ -796,5 +823,5 @@ class DxfAssembler:
 
 
 def assemble(model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
-             bom: list[dict[str, Any]] | None = None):
-    return DxfAssembler(model, library, scale, bom).build()
+             bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
+    return DxfAssembler(model, library, scale, bom, marks).build()

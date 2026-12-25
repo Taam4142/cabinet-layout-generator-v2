@@ -14,17 +14,18 @@
 import { useEffect, useRef } from "react";
 import { Canvas, Rect, Textbox, FabricText, Line, loadSVGFromString, util, type FabricObject } from "fabric";
 import type { LayoutModel, Library } from "../model/types";
-import { libItemSize } from "../model/resolve";
+import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
 import { anchorHost, stepTag, type EntityKind } from "../model/edit";
 import { groupLayout } from "../model/sets";
+import { marks } from "../model/marks";
 import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
 import {
   contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm,
-  LABEL_FONT_MM, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
+  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { clampZoom } from "./zoom";
@@ -406,6 +407,7 @@ export default function FabricStage(props: Props) {
     const dashFor = (key: string) => (sizeUnconfirmed(library[key]) ? { strokeDashArray: [...UNCONFIRMED_DASH_MM] } : {});
 
     for (const d of model.ducts) {
+      if (!ductDrawable(d)) continue; // a red mark takes its place, see below
       const horizontal = d.rot_deg % 180 === 0;
       const w = horizontal ? d.length_mm : d.width_mm;
       const h = horizontal ? d.width_mm : d.length_mm;
@@ -432,7 +434,7 @@ export default function FabricStage(props: Props) {
     for (const g of model.groups) {
       const item = library[g.lib_key];
       const layout = groupLayout(g, library);
-      if (!item || !layout) continue;
+      if (!layout) continue; // a red mark takes its place
       // one interactive rect spanning the whole run (incl. caps) = the drag/select target
       canvas.add(tag({ id: g.id, kind: "group", offX: +(g.x_mm - layout.bbox.x).toFixed(2), offY: +(g.y_mm - layout.bbox.y).toFixed(2) }, new Rect({
         left: layout.bbox.x, top: layout.bbox.y, width: layout.bbox.w, height: layout.bbox.h,
@@ -463,10 +465,11 @@ export default function FabricStage(props: Props) {
 
     for (const el of model.elements) {
       const item = library[el.lib_key];
-      const f = item ? rotatedFootprint(libItemSize(item), el.rot_deg) : { w: 10, h: 10 };
+      if (!drawable(item)) continue; // a red mark takes its place
+      const f = rotatedFootprint(libItemSize(item), el.rot_deg);
       canvas.add(tag({ id: el.id, kind: "element" }, new Rect({
         left: el.x_mm, top: el.y_mm, width: f.w, height: f.h,
-        fill: item ? "#ffffff" : "#fdecec", stroke: item ? "#222" : "#c00", strokeWidth: 0.4, ...dashFor(el.lib_key), ...EQUIP_OPTS, ...styleFor(el.id),
+        fill: "#ffffff", stroke: "#222", strokeWidth: 0.4, ...dashFor(el.lib_key), ...EQUIP_OPTS, ...styleFor(el.id),
       })));
       // a stopper carrying a label plate renders plain WHITE (skip its DXF graphic) so the
       // label's marker text reads clearly on top
@@ -475,7 +478,7 @@ export default function FabricStage(props: Props) {
         return o.id !== el.id && o.pair_id === el.pair_id && oi?.source === "rect" && oi.label_plate === true;
       });
       // overlay the real uploaded geometry on top of the footprint rect (visual only)
-      if (item && item.source === "dxf" && item.svg_ref && !labelled && !overlapIds.has(el.id) && !tightIds.has(el.id)) {
+      if (item.source === "dxf" && item.svg_ref && !labelled && !overlapIds.has(el.id) && !tightIds.has(el.id)) {
         const cx = el.x_mm + f.w / 2;
         const cy = el.y_mm + f.h / 2;
         loadSVGFromString(item.svg_ref).then((res) => {
@@ -494,7 +497,7 @@ export default function FabricStage(props: Props) {
           canvas.requestRenderAll();
         }).catch(() => { /* fall back to the rect */ });
       }
-      if (el.tag && item && item.source === "rect" && item.label_plate) {
+      if (el.tag && item.source === "rect" && item.label_plate) {
         // marker plate: tag centered + vertical, fit to the plate so a long label stays inside
         const s = libItemSize(item);
         canvas.add(new FabricText(el.tag, {
@@ -506,7 +509,7 @@ export default function FabricStage(props: Props) {
         }));
       } else if (el.tag) {
         // small, centered, horizontal tag by category — shrink to fit if it'd overflow
-        const cap = tagFontMm(item?.band);
+        const cap = tagFontMm(item.band);
         const tagH = Math.max(1.5, Math.min(cap, (0.92 * f.w) / (Math.max(1, el.tag.length) * 0.62)));
         canvas.add(new FabricText(el.tag, {
           fontSize: tagH, fontFamily: "Arial", fill: "#111",
@@ -516,7 +519,7 @@ export default function FabricStage(props: Props) {
         }));
       }
       // custom/generic placeholder: model/part-no centered inside, auto-fit to the box
-      if (item && item.source === "rect" && item.custom && item.name) {
+      if (item.source === "rect" && item.custom && item.name) {
         canvas.add(new FabricText(item.name, {
           fontSize: fitFontSize(item.name, f.w, f.h), fontFamily: "Arial", fill: "#111",
           selectable: false, evented: false,
@@ -538,6 +541,18 @@ export default function FabricStage(props: Props) {
         borderColor: "#2f6fed",
       });
       canvas.add(tag({ id: l.id, kind: "label" }, t as unknown as Rect));
+    }
+
+    // mistakes, on top of everything. A whole mark is the thing itself: select, drag, delete.
+    for (const m of marks(model, library)) {
+      const box = new Rect({ left: m.box.x, top: m.box.y, width: m.box.w, height: m.box.h, ...MARK_STYLE, ...EQUIP_OPTS });
+      canvas.add(m.whole ? tag({ id: m.id, kind: m.kind }, box) : box.set({ selectable: false, evented: false }));
+      for (const t of m.texts) {
+        canvas.add(new FabricText(t.text, {
+          left: t.cx, top: t.cy, originX: "center", originY: "center", fontSize: t.em, fontFamily: "Arial",
+          fill: MARK_STYLE.stroke, selectable: false, evented: false,
+        }));
+      }
     }
 
     if (unconfirmedKeys(model, library).size > 0) {

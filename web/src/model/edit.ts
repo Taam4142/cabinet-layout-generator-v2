@@ -6,7 +6,7 @@
  * returns a NEW model (structural sharing where cheap) so undo/redo can snapshot.
  */
 import type { LayoutModel, Element, Duct, Group, Label, Library, RectLibItem } from "./types";
-import { libItemSize } from "./resolve";
+import { countDrawable, libItemSize } from "./resolve";
 import { rotatedFootprint } from "./geometry";
 import { groupLayout } from "./sets";
 
@@ -175,18 +175,23 @@ export function addDuct(model: LayoutModel, orientation: "horizontal" | "vertica
   return { model: { ...model, ducts: [...model.ducts, duct] }, id };
 }
 
-/** Re-span a horizontal duct exactly between the side ducts (the "Fit width" action). */
+/** Re-span a horizontal duct exactly between the side ducts (the "Fit width" action). The same model
+ *  comes back when there is no room between them. */
 export function fitDuctWidth(model: LayoutModel, ductId: string): LayoutModel {
   const d = model.ducts.find((x) => x.id === ductId);
   if (!d || d.rot_deg % 180 !== 0) return model; // horizontal only
   const { innerLeft, innerRight } = sideInnerEdges(model);
-  return updateDuct(model, ductId, { x_mm: innerLeft, length_mm: Math.max(0, +(innerRight - innerLeft).toFixed(2)) });
+  const length = +(innerRight - innerLeft).toFixed(2);
+  return length > 0 ? updateDuct(model, ductId, { x_mm: innerLeft, length_mm: length }) : model;
 }
 
 /** Snap a duct's drawn thickness to the standard faces {30,40,60}. (brief §7 Req5) */
 export function snapDuctThickness(v: number): number {
   return [30, 40, 60].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 }
+
+/** A duct can't be dragged shorter than this: at 0 nothing would be left to grab. */
+const MIN_DUCT_MM = 10;
 
 /**
  * Convert a resized duct's box (from an edge drag) to length + thickness.
@@ -196,7 +201,7 @@ export function ductDimsFromBox(rotDeg: number, boxW: number, boxH: number): { l
   const horizontal = rotDeg % 180 === 0;
   const length = horizontal ? boxW : boxH;
   const thickness = snapDuctThickness(horizontal ? boxH : boxW);
-  return { length_mm: +length.toFixed(1), width_mm: thickness };
+  return { length_mm: Math.max(MIN_DUCT_MM, +length.toFixed(1)), width_mm: thickness };
 }
 
 export function updateGroup(model: LayoutModel, id: string, patch: Partial<Group>): LayoutModel {
@@ -210,6 +215,24 @@ export function stepTag(start: string, n: number): string {
   const [, prefix, digits] = m;
   const next = parseInt(digits, 10) + n;
   return `${prefix}${String(next).padStart(digits.length, "0")}`;
+}
+
+/** The tags of a set as one text: "B101-B112". Empty without tags. */
+export function setTags(g: Group): string {
+  if (!g.tag_start) return "";
+  return countDrawable(g) && g.count > 1 ? `${g.tag_start}-${stepTag(g.tag_start, (g.count - 1) * g.tag_step)}` : g.tag_start;
+}
+
+/** Use another part everywhere `from` is used (it is gone from the library). */
+export function replacePart(model: LayoutModel, from: string, to: string): LayoutModel {
+  const swap = <T,>(key: T): T | string => (key === from ? to : key);
+  return {
+    ...model,
+    elements: model.elements.map((e) => ({ ...e, lib_key: swap(e.lib_key) })),
+    groups: model.groups.map((g) => ({
+      ...g, lib_key: swap(g.lib_key), cap_start_key: swap(g.cap_start_key), cap_end_key: swap(g.cap_end_key),
+    })),
+  };
 }
 
 /** Add a Set (group of `count` identical parts, optionally auto-tagged/capped). */

@@ -81,7 +81,7 @@ only structure messy input into the validated schema — it never emits a coordi
 
 **Export — all from the one model**
 - **PDF / PNG** — real drawing sheets: frame, zone grid, and the company **title block matched 1:1** from the shop template (blank fields stay blank; the computed scale prints in the SCALE cell).
-- **DXF** — layers `DUCT`/`EQUIP`/`TEXT`/`GROUND`, 1:1 or 1:100, monochrome; every part a named block `EQ_<key>`, plus the **"A3 SHEET"** and **"BOM"** paper-space tabs.
+- **DXF** — layers `DUCT`/`EQUIP`/`TEXT`/`GROUND`, 1:1 or 1:100, monochrome (only what can't be drawn is red, on `MISTAKE`); every part a named block `EQ_<key>`, plus the **"A3 SHEET"** and **"BOM"** paper-space tabs.
 - **BOM** in shop format (ITEM NO. with `B101-B112` ranges · DESCRIPTION · MANUFACTURER · MODEL · QTY, plus manual rows) — as **CSV**, a framed **PDF sheet**, and the DXF tab.
 
 **Team & sharing**

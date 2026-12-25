@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { addElement, addLabelPlate, moveEntity, setRotation, deleteEntity, updateElement,
-  stepTag, addSet, explodeGroup, addLabel, snapDuctThickness, ductDimsFromBox } from "./edit";
+  stepTag, setTags, addSet, explodeGroup, addLabel, snapDuctThickness, ductDimsFromBox, fitDuctWidth } from "./edit";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
 
@@ -57,6 +57,15 @@ describe("stepTag", () => {
     expect(stepTag("R001", 9)).toBe("R010");
     expect(stepTag("X", 3)).toBe("X3");
   });
+  it("a set's tags as one text", () => {
+    const tags = (count: number, tag_start: string | null, tag_step = 1) =>
+      setTags({ ...addSet(newModel("T"), "term_degson_2c_2_5", count, { tag_start: tag_start ?? undefined }).model.groups[0], tag_start, tag_step });
+    expect(tags(12, "B101")).toBe("B101-B112");
+    expect(tags(3, "B101", 2)).toBe("B101-B105");
+    expect(tags(1, "B101")).toBe("B101");
+    expect(tags(0, "B101")).toBe("B101");
+    expect(tags(5, null)).toBe("");
+  });
 });
 
 describe("addSet / explodeGroup", () => {
@@ -85,6 +94,17 @@ describe("duct resize", () => {
     expect(ductDimsFromBox(0, 712.3, 42)).toEqual({ length_mm: 712.3, width_mm: 40 });
     // vertical duct: boxW = thickness, boxH = length
     expect(ductDimsFromBox(90, 58, 1490.7)).toEqual({ length_mm: 1490.7, width_mm: 60 });
+  });
+  it("can't be dragged to nothing", () => {
+    expect(ductDimsFromBox(0, 0, 40)).toEqual({ length_mm: 10, width_mm: 40 });
+    expect(ductDimsFromBox(90, 40, 3)).toEqual({ length_mm: 10, width_mm: 40 });
+  });
+  it("fits between the side ducts, and stays as it is when there is no room", () => {
+    const m = newModel("T", "tall_floor"); // side ducts of 60 mm
+    m.ducts.push({ id: "row", x_mm: 5, y_mm: 300, length_mm: 100, width_mm: 40, label_h_mm: 60, rot_deg: 0 });
+    expect(fitDuctWidth(m, "row").ducts.at(-1)).toMatchObject({ x_mm: 60, length_mm: m.plate.width_mm - 120 });
+    m.ducts[1].x_mm = 50; // the right one was moved onto the left one
+    expect(fitDuctWidth(m, "row")).toBe(m);
   });
 });
 

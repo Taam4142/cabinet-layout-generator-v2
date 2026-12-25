@@ -11,7 +11,8 @@
  * that flips to bottom-left.
  */
 import type { LayoutModel, Library, Element, LibItem } from "../model/types";
-import { libItemSize } from "../model/resolve";
+import { drawable, ductDrawable, libItemSize } from "../model/resolve";
+import { marks } from "../model/marks";
 import { rotatedFootprint } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
 import { stepTag } from "../model/edit";
@@ -63,9 +64,10 @@ const esc = (s: string) =>
  */
 const centredBaseline = (cy: number, h: number): number => +(cy + (ARIAL_CAP_PER_EM / 2) * h).toFixed(3);
 
-function tagText(text: string, cx: number, cy: number, rot: number, h = 6): string {
+function tagText(text: string, cx: number, cy: number, rot: number, h = 6, fill = ""): string {
   const t = rot ? ` transform="rotate(${rot} ${cx} ${cy})"` : "";
-  return `<text x="${cx}" y="${centredBaseline(cy, h)}" font-size="${h}" text-anchor="middle"${t}>${esc(text)}</text>`;
+  const f = fill ? ` fill="${fill}"` : "";
+  return `<text x="${cx}" y="${centredBaseline(cy, h)}" font-size="${h}" text-anchor="middle"${f}${t}>${esc(text)}</text>`;
 }
 
 /**
@@ -118,6 +120,9 @@ const dash = (on: boolean) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.jo
 export const LABEL_FONT_MM = 10;
 const LABEL_BASELINE_MM = 8.79;
 
+/** Red boxes in place of what can't be drawn (model/marks.ts). The canvas uses the same look. */
+export const MARK_STYLE = { fill: "#fdecec", stroke: "#c00000", strokeWidth: 1.5 } as const;
+
 /** The tag height cap for a part, by its library category (band). */
 export function tagFontMm(band: number | undefined): number {
   return band === TERMINAL_BAND ? TAG_FONT_TERMINAL_MM : TAG_FONT_MM;
@@ -137,10 +142,7 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
 
 function renderElement(el: Element, library: Library, stampArt: StampArt): string {
   const item = library[el.lib_key];
-  if (!item) {
-    // unresolved — draw a dashed placeholder so the gap is visible, never silent
-    return `<rect x="${el.x_mm}" y="${el.y_mm}" width="10" height="10" fill="#fdd" stroke="#c00" stroke-dasharray="2 2"/>`;
-  }
+  if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
   const f = rotatedFootprint(size, el.rot_deg);
   const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="0.4"${dash(sizeUnconfirmed(item))}/>`;
@@ -198,6 +200,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
 
   // ducts (DUCT) + centered label (TEXT)
   for (const d of model.ducts) {
+    if (!ductDrawable(d)) continue; // a red mark takes its place
     const horizontal = d.rot_deg % 180 === 0;
     const w = horizontal ? d.length_mm : d.width_mm;
     const h = horizontal ? d.width_mm : d.length_mm;
@@ -214,7 +217,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
   for (const g of model.groups) {
     const item = library[g.lib_key];
     const layout = groupLayout(g, library);
-    if (!item || !layout) continue;
+    if (!layout) continue; // a red mark takes its place
     parts.push(`<g data-id="${g.id}" data-layer="EQUIP">`);
     for (const p of layout.pieces) {
       parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="0.3"${dash(sizeUnconfirmed(library[p.lib_key]))}/>`);
@@ -254,20 +257,30 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
     parts.push(`<text x="0" y="${centredBaseline(H + NOTE_MARGIN_MM / 2, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${UNCONFIRMED_NOTE}</text>`);
   }
 
+  // mistakes, on top of everything
+  for (const m of marks(model, library)) {
+    const { fill, stroke, strokeWidth } = MARK_STYLE;
+    parts.push(`<g data-id="${esc(m.id)}" data-layer="MISTAKE">`);
+    parts.push(`<rect x="${m.box.x}" y="${m.box.y}" width="${m.box.w}" height="${m.box.h}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`);
+    for (const t of m.texts) parts.push(tagText(t.text, t.cx, t.cy, 0, t.em, stroke));
+    parts.push(`</g>`);
+  }
+
   // part definitions FIRST so every <use> resolves forward-safe in any renderer
   parts.unshift(pd.defsMarkup());
 
   return parts.join("");
 }
 
-/** Total drawing width including the right-margin row-dimension stack (if any). */
+/** Total drawing width including the right-margin row-dimension stack (if any). At least 1 mm: a page
+ *  can't be fitted to a plate of 0 mm (a mistake, but it must open). */
 export function contentWidth(model: LayoutModel): number {
-  return model.plate.width_mm + (detectRows(model).length > 0 ? ROW_DIM_MARGIN_MM : 0);
+  return Math.max(1, model.plate.width_mm + (detectRows(model).length > 0 ? ROW_DIM_MARGIN_MM : 0));
 }
 
 /** Total drawing height including the "not confirmed" line under the plate (if any). */
 export function contentHeight(model: LayoutModel, library: Library): number {
-  return model.plate.height_mm + (unconfirmedKeys(model, library).size > 0 ? NOTE_MARGIN_MM : 0);
+  return Math.max(1, model.plate.height_mm + (unconfirmedKeys(model, library).size > 0 ? NOTE_MARGIN_MM : 0));
 }
 
 export function renderToSvg(model: LayoutModel, library: Library, opts: RenderOptions = {}): string {

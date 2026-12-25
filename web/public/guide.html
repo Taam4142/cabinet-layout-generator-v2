@@ -315,7 +315,9 @@
 
     <section id="validate">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z"/><path d="M12 8v5M12 16h.01"/></svg>Validation — warnings, not surprises</h2>
-      <p>When nothing is selected, the right panel lists problems so you can fix them before exporting:</p>
+      <p>The end of the right panel lists problems so you can fix them before exporting. Click a line to select what it is about.</p>
+      <p><b style="color:var(--err)">Mistakes</b> are things that can't be drawn: a part that is no longer in the Library, or a size of 0. Each has a <b style="color:var(--err)">red box</b> in its place, on screen and in every export, and the top bar shows <b style="color:var(--err)">⚠ 1 mistake</b>. You can still open and save the layout. To repair a missing part, click its red box and choose another part under <b>Use instead</b>: every place that used the missing one gets it.</p>
+      <p>The others are warnings:</p>
       <ul>
         <li><b style="color:var(--err)">Overlap</b> — two parts physically clash (highlighted red on the canvas).</li>
         <li><b style="color:var(--warn)">Too tight</b> — a part is closer to a duct than its wiring clearance allows.</li>
@@ -360,7 +362,7 @@
       <ul>
         <li><b>PDF/PNG are real drawing sheets</b>: frame, zone grid and the company title block (matched 1:1 to the shop template). Fill the <b>Title block</b> fields in the right panel (project/drawing no., rev, initials…) — blank fields stay blank. The computed scale prints in the SCALE cell. Thai titles are fully supported.</li>
         <li><b>Uploaded parts show their real linework</b> in every export — the actual vector geometry from the DXF you uploaded, drawn like a monochrome CAD plot, not a plain rectangle. (Custom parts stay a sized box with the part number.)</li>
-        <li>The DXF opens in <b>GstarCAD 2020</b> with proper layers (<code>DUCT/EQUIP/TEXT/GROUND</code>) and prints black. Every part is a named block, so CAD's <em>Count Block</em> can tally them — and the file carries plot-ready <b>“A3 SHEET”</b> and <b>“BOM”</b> layout tabs.</li>
+        <li>The DXF opens in <b>GstarCAD 2020</b> with proper layers (<code>DUCT/EQUIP/TEXT/GROUND</code>) and prints black; only a red box for something that can't be drawn is red, on the layer <code>MISTAKE</code>. Every part is a named block, so CAD's <em>Count Block</em> can tally them — and the file carries plot-ready <b>“A3 SHEET”</b> and <b>“BOM”</b> layout tabs.</li>
         <li>At <code>1:100</code> the geometry is drawn 1/100 size but dimension text still reads the real millimetres.</li>
         <li>PDF/PNG/SVG work in the browser even if the DXF service is asleep.</li>
       </ul>

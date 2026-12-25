@@ -14,6 +14,7 @@ import type { LayoutModel, Library } from "../model/types";
 import { loadSharedProject } from "../store/projectStore";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
+import { marks } from "../model/marks";
 import { downloadPdf, downloadPng, downloadBomPdf } from "../export/inBrowser";
 import type { Paper } from "../render/page";
 import { timeAgo } from "../lib/timeAgo";
@@ -53,6 +54,7 @@ export default function ShareViewer({ token }: { token: string }) {
     return {
       src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderToSvg(model, library, { unitsPerMm: 1 }))}`,
       content: { w: contentWidth(model), h: contentHeight(model, library) },
+      incomplete: marks(model, library).length > 0,
     };
   }, [state]);
 
@@ -80,6 +82,11 @@ export default function ShareViewer({ token }: { token: string }) {
           <div style={{ color: "#6b7280", fontSize: 13 }}>
             read-only shared view · {model.plate.width_mm}×{model.plate.height_mm} mm · saved {timeAgo(updatedAt)}
           </div>
+          {drawing.incomplete && (
+            <div role="note" style={{ color: "#b42318", fontSize: 13, fontWeight: 600 }}>
+              ⚠ Not complete: something is missing in this drawing. See the red boxes.
+            </div>
+          )}
         </div>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <label style={{ fontSize: 14, color: "#374151" }}>Paper{" "}

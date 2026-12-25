@@ -10,6 +10,7 @@ import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
 import type { UploadResult } from "../service/dxfClient";
 import type { SharedParts } from "../store/sharedParts";
+import PartSelect from "./PartSelect";
 
 export type Upload =
   | { status: "idle" }
@@ -52,11 +53,16 @@ export default function LibrarySidebar({
   const [dragOver, setDragOver] = useState(false);
 
   // Add-Set form state
-  const [setLibKey, setSetLibKey] = useState("term_degson_2c_2_5");
+  const [setLibKey, setSetLibKey] = useState(""); // "" = not chosen yet
   const [setCount, setSetCount] = useState(12);
   const [setTagStart, setSetTagStart] = useState("B101");
   const [setCapStart, setSetCapStart] = useState(""); // "" = no cap
   const [setCapEnd, setSetCapEnd] = useState("");
+  // what was chosen may have left the library since (another layout, a deleted part)
+  const known = (key: string) => (library[key] ? key : "");
+  const spec: SetSpec = {
+    libKey: known(setLibKey), count: setCount, tagStart: setTagStart, capStart: known(setCapStart), capEnd: known(setCapEnd),
+  };
 
   function acceptDroppedFile(files: FileList) {
     const f = [...files].find((file) => file.name.toLowerCase().endsWith(".dxf"));
@@ -122,30 +128,20 @@ export default function LibrarySidebar({
 
       <div className="addset">
         <div className="band-name">Add a set</div>
-        <select value={setLibKey} onChange={(e) => setSetLibKey(e.target.value)}>
-          {Object.values(library).sort(byName).map((it) => <option key={it.lib_key} value={it.lib_key}>{it.name}</option>)}
-        </select>
+        <PartSelect library={library} value={spec.libKey} none="— choose a part —" label="Part of the set" onChange={setSetLibKey} />
         <div className="addset-row">
           <label>× <input type="number" min={1} value={setCount} onChange={(e) => setSetCount(Math.max(1, parseInt(e.target.value) || 1))} /></label>
           <label>tag <input type="text" value={setTagStart} onChange={(e) => setSetTagStart(e.target.value)} placeholder="B101" /></label>
         </div>
         {/* optional caps flanking the run (e.g. an end cover on a terminal strip) */}
         <label className="addset-cap">start
-          <select value={setCapStart} onChange={(e) => setSetCapStart(e.target.value)}>
-            <option value="">— none —</option>
-            {Object.values(library).filter((it) => !(it.source === "rect" && it.label_plate)).sort(byName)
-              .map((it) => <option key={it.lib_key} value={it.lib_key}>{it.name || "(unnamed)"}</option>)}
-          </select>
+          <PartSelect library={library} value={spec.capStart} none="— none —" label="Start cap" onChange={setSetCapStart} />
         </label>
         <label className="addset-cap">end
-          <select value={setCapEnd} onChange={(e) => setSetCapEnd(e.target.value)}>
-            <option value="">— none —</option>
-            {Object.values(library).filter((it) => !(it.source === "rect" && it.label_plate)).sort(byName)
-              .map((it) => <option key={it.lib_key} value={it.lib_key}>{it.name || "(unnamed)"}</option>)}
-          </select>
+          <PartSelect library={library} value={spec.capEnd} none="— none —" label="End cap" onChange={setSetCapEnd} />
         </label>
-        <button type="button" className="lib-item"
-          onClick={() => onAddSet({ libKey: setLibKey, count: setCount, tagStart: setTagStart, capStart: setCapStart, capEnd: setCapEnd })}>
+        <button type="button" className="lib-item" disabled={!spec.libKey} title={spec.libKey ? undefined : "Choose a part first"}
+          onClick={() => onAddSet(spec)}>
           Add set ×{setCount}
         </button>
       </div>

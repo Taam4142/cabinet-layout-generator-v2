@@ -102,11 +102,12 @@ describe("buildBom", () => {
     expect(row(bom, "relay").qty).toBe(12); // members unchanged
   });
 
-  it("ignores unresolved lib_keys (validate() flags those separately)", () => {
+  it("counts a part that is missing from the library, first in the list and with a clear text", () => {
     const m = model();
-    m.elements.push(el("e_ghost", "does_not_exist"));
+    m.elements.push(el("e_ghost", "does_not_exist", "K9"));
     const bom = buildBom(m, LIB);
-    expect(bom.rows.some((r) => r.key === "does_not_exist")).toBe(false);
+    expect(bom.rows[0]).toMatchObject({ key: "does_not_exist", description: "PART MISSING FROM THE LIBRARY", tags: ["K9"], qty: 1, missing: true });
+    expect(bomToCsv(bom).split("\n")[1]).toContain("PART MISSING FROM THE LIBRARY");
   });
 });
 

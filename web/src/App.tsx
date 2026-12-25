@@ -18,6 +18,8 @@ import { useDraft } from "./store/useDraft";
 import { useSharedParts } from "./store/useSharedParts";
 import { addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
+import { mistakes, validate } from "./model/validate";
+import { listed, placesOf } from "./model/places";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
   addElement, moveEntity, deleteEntity,
@@ -163,6 +165,7 @@ export default function App() {
 
   const overlapIds = useMemo(() => findOverlaps(model, library).ids, [model, library]);
   const tightIds = useMemo(() => tightClearances(model, library), [model, library]);
+  const issues = useMemo(() => validate(model, library), [model, library]);
   const selectedIds = useMemo(() => selections.map((s) => s.id), [selections]);
 
   /** Click on an entity: additive (Shift) toggles it; otherwise selects just it. */
@@ -319,16 +322,17 @@ export default function App() {
     commit((d) => ({ model: m, parts: { ...d.parts, [item.lib_key]: item } }));
   }
 
-  /** Remove a part from the library (and the shared catalog if shared — admin RLS). */
+  /** Remove a part from the library (and the shared catalog if shared — admin RLS). Not while it is on
+   *  the plate: those places would be left without a part. */
   async function deleteLibraryPart(libKey: string) {
-    const shared = !!sharedLib[libKey];
-    const inUse = model.elements.some((e) => e.lib_key === libKey)
-      || model.groups.some((g) => g.lib_key === libKey || g.cap_start_key === libKey || g.cap_end_key === libKey);
-    let msg = inUse ? "This part is placed in the current layout — deleting it leaves those items unresolved. " : "";
-    msg += shared
+    const places = placesOf(model, libKey);
+    if (places.length) {
+      window.alert(`"${library[libKey].name || "This part"}" is still on the plate: ${listed(places)}.\n\nDelete it there first, then here.`);
+      return;
+    }
+    if (!window.confirm(sharedLib[libKey]
       ? "It's a SHARED part and may also be used in other saved projects, whose placements would then break. Delete from the shared library for everyone?"
-      : (inUse ? "Delete from the library anyway?" : "Delete this part from the library?");
-    if (!window.confirm(msg)) return;
+      : "Delete this part from the library?")) return;
     commit((d) => (d.parts[libKey] ? { ...d, parts: withoutKey(d.parts, libKey) } : d));
     if (sharedLib[libKey]) {
       catalog.store.change((s) => withoutKey(s, libKey));
@@ -387,6 +391,7 @@ export default function App() {
     <div className="app">
       <Toolbar
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} busy={busy}
+        mistakes={mistakes(issues)} onMistakes={() => document.getElementById("validation")?.scrollIntoView()}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
@@ -437,7 +442,7 @@ export default function App() {
       </main>
 
       <PropertiesPanel
-        model={model} library={library} set={set} editPart={editPart} setWithPart={setWithPart}
+        model={model} library={library} issues={issues} set={set} editPart={editPart} setWithPart={setWithPart}
         selections={selections} setSelections={setSelections}
         rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight}
         deleteSelected={deleteSelected} setLibBomField={savePartFields}

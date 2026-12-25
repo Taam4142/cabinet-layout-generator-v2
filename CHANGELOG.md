@@ -60,6 +60,21 @@ re-tagged here at the same commits so the whole story lives in one place._
 - The Open and History windows tell you themselves why something didn't work. The message used to be
   behind them.
 
+### Fixed — a layout with a mistake always opens, and shows it in red
+- **Save took layouts that Open refused later** ("Layout rejected: …"): a wire duct or a part with size 0,
+  or a part that is no longer in the Library. Now every layout opens. What can't be drawn has a **red box**
+  in its place that says why, on screen and in the PDF, PNG, SVG and DXF (layer `MISTAKE`, red).
+- **"⚠ 2 mistakes" in the top bar** leads to the list. A click on a line selects the thing it is about, and
+  the lines name it by its tag or place instead of an internal number.
+- **A missing part can be replaced:** choose another part once, and every place that used it gets it.
+- **The parts list counts missing parts**, in red at the top. They used to be left out without a word. The
+  read-only share page says that its drawing is not complete.
+- **"Add set" waits until you choose a part.** The list showed the first part of the Library, but the button
+  added one that doesn't exist, and nothing appeared.
+- **A part that is still on the plate can't be deleted from the Library.** The app says where it is.
+- Sizes of 0 are refused where you type them, a duct can't be dragged to nothing, and an uploaded DXF without
+  a width or a height is refused with its size.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

@@ -21,6 +21,9 @@ interface Props {
   dirty: boolean;
   status: Status;
   busy: boolean;
+  /** how many mistakes the layout has; the button leads to the list */
+  mistakes: number;
+  onMistakes: () => void;
   lastSaved: RowVersion | null;
   /** a cloud request is running: New, Open and Save wait, so its answer finds the same layout */
   cloudBusy: boolean;
@@ -60,7 +63,7 @@ interface Props {
 }
 
 export default function Toolbar({
-  model, auth, ready, dirty, status, busy, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
+  model, auth, ready, dirty, status, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
   zoom, alignEnabled, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
@@ -153,6 +156,12 @@ export default function Toolbar({
           <button type="button" className="ghost" title="How to use this tool (opens in a new tab)"
             onClick={() => window.open("/guide.html", "_blank", "noopener")}>? Guide</button>
         </span>
+        {mistakes > 0 && (
+          <button type="button" className="mistakes" onClick={onMistakes}
+            title="What can't be drawn has a red box on the drawing. Click for the list.">
+            ⚠ {mistakes} mistake{mistakes > 1 ? "s" : ""}
+          </button>
+        )}
         {dirty && <span className="status dirty" title="Unsaved changes — Save (cloud) or ⬇ (file)">● unsaved</span>}
         {status.kind === "busy" && <span className="status">… {status.label}</span>}
         {status.kind === "done" && !dirty && <span className="status ok">✓ {status.label}</span>}

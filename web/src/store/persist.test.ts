@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { buildDemo } from "../demo";
 import { newModel } from "../model/factory";
-import { validate } from "../model/validate";
+import { mistakes, unreadable, validate } from "../model/validate";
+import { marks } from "../model/marks";
 import { SEED_LIBRARY } from "../model/library";
 import { addElement } from "../model/edit";
 import { newCustomPart } from "../model/confirm";
@@ -9,8 +10,8 @@ import { commitStep, startHistory, undoStep } from "../model/history";
 import { projectLocal, cleanProjectLocal, snapshotOf } from "./projectStore";
 import type { LayoutDoc, LayoutModel, Library, RectLibItem, DxfLibItem, Element } from "../model/types";
 
-// The cloud + local stores both persist the layout as plain JSON, then re-validate
-// it on load. These pure tests guard that contract (the stores themselves need a
+// The cloud + local stores both persist the layout as plain JSON and check it on load.
+// These pure tests guard that contract (the stores themselves need a
 // browser/Supabase and are exercised in the live verification).
 describe("layout persistence contract", () => {
   it("a model survives JSON serialize → parse unchanged", () => {
@@ -21,14 +22,14 @@ describe("layout persistence contract", () => {
 
   it("validate() passes a freshly round-tripped valid model", () => {
     const m = JSON.parse(JSON.stringify(buildDemo())) as LayoutModel;
-    expect(validate(m, SEED_LIBRARY).filter((i) => i.level === "error")).toHaveLength(0);
+    expect(mistakes(validate(m, SEED_LIBRARY))).toBe(0);
   });
 
-  it("validate() rejects a loaded model whose part isn't in the library (unresolved lib_key)", () => {
-    // simulates opening a layout that referenced a custom/uploaded part that is now missing —
-    // the Open flow must refuse it rather than draw a ghost.
+  it("a layout whose part is gone from the library still opens, with a mistake in red", () => {
     const { model } = addElement(newModel("T"), "ghost_part_123", SEED_LIBRARY, 100, 100);
-    expect(validate(model, SEED_LIBRARY).filter((i) => i.level === "error").length).toBeGreaterThan(0);
+    expect(unreadable(model)).toBeNull();
+    expect(mistakes(validate(model, SEED_LIBRARY))).toBe(1);
+    expect(marks(model, SEED_LIBRARY)).toHaveLength(1);
   });
 });
 

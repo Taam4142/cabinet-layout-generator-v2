@@ -4,25 +4,32 @@
  * App.tsx (ROADMAP #8). Selection-derived values, rows and validation are computed
  * here; the model, library and selection state live in App.
  */
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import type { Library, LibItem, RectLibItem, LayoutModel } from "../model/types";
-import { STOPPER_BANDS, byName } from "../model/library";
+import { STOPPER_BANDS } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
-import { validate } from "../model/validate";
+import type { Issue } from "../model/validate";
+import { marks } from "../model/marks";
+import { allPlaces, placesOf, type Place } from "../model/places";
+import { drawable } from "../model/resolve";
+import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import {
   updateElement, updateDuct, updateGroup, updateLabel,
-  setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
+  setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate, replacePart,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
 import NumberInput from "./NumberInput";
+import PartSelect from "./PartSelect";
 
 export interface InsertTarget { kind: "element" | "group"; id: string; name: string }
 
 interface Props {
   model: LayoutModel;
   library: Library;
+  /** what `validate` found, mistakes first */
+  issues: Issue[];
   set: (m: LayoutModel) => void;
   /** Edit a library part in this layout. */
   editPart: (libKey: string, f: (i: LibItem) => LibItem) => void;
@@ -39,10 +46,11 @@ interface Props {
 }
 
 export default function PropertiesPanel({
-  model, library, set, editPart, setWithPart, selections, setSelections,
+  model, library, issues, set, editPart, setWithPart, selections, setSelections,
   rowMode, setRowMode, onRowHeight, deleteSelected, setLibBomField, onInsertFor,
 }: Props) {
-  const issues = useMemo(() => validate(model, library), [model, library]);
+  const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
+  const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
 
   // exactly-one selection drives the per-entity editor; >1 shows a multi panel
@@ -54,6 +62,9 @@ export default function PropertiesPanel({
   const selDuct = single?.kind === "duct" ? model.ducts.find((d) => d.id === single.id) ?? null : null;
   const selGroup = single?.kind === "group" ? model.groups.find((g) => g.id === single.id) ?? null : null;
   const selLabel = single?.kind === "label" ? model.labels.find((l) => l.id === single.id) ?? null : null;
+  const selRun = selGroup && groupLayout(selGroup, library); // null: it can't be drawn
+  const selRed = !!selGroup && marks(model, library).some((m) => m.id === selGroup.id); // it or a cap of it
+  const fitted = selDuct ? fitDuctWidth(model, selDuct.id) : model; // the same model: no room to fit it into
 
   function rotateSelected() {
     if (!single || (single.kind !== "element" && single.kind !== "group")) return;
@@ -75,8 +86,19 @@ export default function PropertiesPanel({
     setSelections([{ id: r.id, kind: "element" }]);
   }
 
+  /** Select what an issue is about (null: the plate). Its fields are at the top. */
+  function show(place: Place | null) {
+    setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
+    panel.current?.scrollTo({ top: 0 });
+  }
+
+  // mistakes of what is selected, without those of its part: `BadPart` says them
+  const shown = selections.length ? single?.id : "plate";
+  const own = issues.filter((i) => i.level === "error" && i.ref === shown && i.code !== "MISSING_PART" && i.code !== "BAD_SIZE");
+
   return (
-    <aside className="panel">
+    <aside className="panel" ref={panel}>
+      {own.map((i) => <p key={i.code} className="mistake">{i.message}.</p>)}
       {multi ? (
         <>
           <h3>{selections.length} objects selected</h3>
@@ -89,16 +111,18 @@ export default function PropertiesPanel({
       ) : selEl ? (
         <>
           <h3>Element</h3>
+          <BadPart model={model} library={library} libKey={selEl.lib_key} set={set} />
           {(() => {
             const it = library[selEl.lib_key];
-            if (it && it.source === "rect" && it.custom) {
+            if (!it) return null;
+            if (it.source === "rect" && it.custom) {
               const edit = (f: (i: RectLibItem) => RectLibItem) => editPart(selEl.lib_key, (i) => f(i as RectLibItem));
               const open = sizeUnconfirmed(it);
               return (
                 <>
                   <Field label="Part No" value={it.name} onChange={(v) => edit((i) => ({ ...i, name: v }))} />
-                  <Num label="Width (mm)" value={it.width_mm} onChange={(v) => edit((i) => withCustomSize(i, { width_mm: v }))} />
-                  <Num label="Height (mm)" value={it.height_mm} onChange={(v) => edit((i) => withCustomSize(i, { height_mm: v }))} />
+                  <Num label="Width (mm)" value={it.width_mm} onChange={(v) => v > 0 && edit((i) => withCustomSize(i, { width_mm: v }))} />
+                  <Num label="Height (mm)" value={it.height_mm} onChange={(v) => v > 0 && edit((i) => withCustomSize(i, { height_mm: v }))} />
                   <Row label="Size confirmed">
                     <input type="checkbox" aria-label="Size confirmed" checked={!open} onChange={(e) => edit((i) => withSizeConfirmed(i, e.target.checked))} />
                   </Row>
@@ -106,16 +130,17 @@ export default function PropertiesPanel({
                 </>
               );
             }
-            return <Row label="Library"><span className="ro">{it?.name ?? selEl.lib_key}</span></Row>;
+            return <Row label="Library"><span className="ro">{it.name}</span></Row>;
           })()}
           <Field label="Tag" value={selEl.tag} onChange={(v) => set(updateElement(model, selEl.id, { tag: v }))} />
           <Num label="X (mm)" value={selEl.x_mm} onChange={(v) => set(updateElement(model, selEl.id, { x_mm: v }))} />
           <Num label="Y (mm)" value={selEl.y_mm} onChange={(v) => set(updateElement(model, selEl.id, { y_mm: v }))} />
           <Num label="Gap before (mm)" value={selEl.gap_before_mm} step={0.1} onChange={(v) => set(updateElement(model, selEl.id, { gap_before_mm: v }))} />
           <Num label="Duct clearance (mm)" value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v) => set(updateElement(model, selEl.id, { clearance_to_duct_mm: v }))} />
-          <Num label="Rail offset (mm)" step={0.5}
-            value={library[selEl.lib_key]?.rail_offset_mm ?? ((library[selEl.lib_key]?.height_mm ?? 0) / 2)}
-            onChange={(v) => editPart(selEl.lib_key, (i) => ({ ...i, rail_offset_mm: v }))} />
+          {selItem && (
+            <Num label="Rail offset (mm)" step={0.5} value={selItem.rail_offset_mm ?? selItem.height_mm / 2}
+              onChange={(v) => editPart(selEl.lib_key, (i) => ({ ...i, rail_offset_mm: v }))} />
+          )}
           <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {selItem && !selIsLabel && (
             <>
@@ -126,10 +151,14 @@ export default function PropertiesPanel({
             </>
           )}
           <div className="panel-actions">
-            <button type="button" title="Insert a part beside this one — the row shifts open automatically"
-              onClick={() => onInsertFor({ kind: "element", id: selEl.id, name: library[selEl.lib_key]?.name ?? selEl.lib_key })}>⇤⇥ Insert beside…</button>
-            <button type="button" title="Select every device on this rail line (then arrow-nudge or delete the pack)"
-              onClick={() => setSelections(selectRow(model, library, { id: selEl.id, kind: "element" }))}>⬌ Select row</button>
+            {selItem && (
+              <>
+                <button type="button" title="Insert a part beside this one — the row shifts open automatically"
+                  onClick={() => onInsertFor({ kind: "element", id: selEl.id, name: selItem.name })}>⇤⇥ Insert beside…</button>
+                <button type="button" title="Select every device on this rail line (then arrow-nudge or delete the pack)"
+                  onClick={() => setSelections(selectRow(model, library, { id: selEl.id, kind: "element" }))}>⬌ Select row</button>
+              </>
+            )}
             {STOPPER_BANDS.has(library[selEl.lib_key]?.band ?? -1) && (
               <button type="button" title="Drop a same-size label plate on this stopper (locked pair)" onClick={addPlateToStopper}>Add label plate</button>
             )}
@@ -142,12 +171,13 @@ export default function PropertiesPanel({
           <h3>Wire duct</h3>
           <Num label="X (mm)" value={selDuct.x_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { x_mm: v }))} />
           <Num label="Y (mm)" value={selDuct.y_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { y_mm: v }))} />
-          <Num label="Length (mm)" value={selDuct.length_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { length_mm: v }))} />
-          <Num label="Width (mm)" value={selDuct.width_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { width_mm: v }))} />
+          <Num label="Length (mm)" value={selDuct.length_mm} onChange={(v) => v > 0 && set(updateDuct(model, selDuct.id, { length_mm: v }))} />
+          <Num label="Width (mm)" value={selDuct.width_mm} onChange={(v) => v > 0 && set(updateDuct(model, selDuct.id, { width_mm: v }))} />
           <Num label="Label H (mm)" value={selDuct.label_h_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { label_h_mm: v }))} />
           <div className="panel-actions">
             {selDuct.rot_deg % 180 === 0 && (
-              <button type="button" title="Re-span this duct exactly between the side ducts" onClick={() => set(fitDuctWidth(model, selDuct.id))}>Fit width</button>
+              <button type="button" disabled={fitted === model} onClick={() => set(fitted)}
+                title={fitted === model ? "There is no room between the side ducts" : "Re-span this duct exactly between the side ducts"}>Fit width</button>
             )}
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
@@ -155,7 +185,8 @@ export default function PropertiesPanel({
       ) : selGroup ? (
         <>
           <h3>Set ×{selGroup.count}</h3>
-          <Row label="Library"><span className="ro">{library[selGroup.lib_key]?.name ?? selGroup.lib_key}</span></Row>
+          <BadPart model={model} library={library} libKey={selGroup.lib_key} set={set} />
+          {library[selGroup.lib_key] && <Row label="Library"><span className="ro">{library[selGroup.lib_key].name}</span></Row>}
           <Num label="X (mm)" value={selGroup.x_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, x_mm: v } : g) })} />
           <Num label="Y (mm)" value={selGroup.y_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, y_mm: v } : g) })} />
           <Num label="Count" value={selGroup.count} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, count: Math.max(1, Math.floor(v)) } : g) })} />
@@ -163,26 +194,25 @@ export default function PropertiesPanel({
           <Row label="Rotation"><span className="ro">{selGroup.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {/* caps flanking the run (end covers etc.) — editable on an existing set */}
           <Row label="Start cap">
-            <select value={selGroup.cap_start_key ?? ""} onChange={(e) => set(updateGroup(model, selGroup.id, { cap_start_key: e.target.value || null }))}>
-              <option value="">— none —</option>
-              {Object.values(library).filter((it) => !(it.source === "rect" && it.label_plate)).sort(byName)
-                .map((it) => <option key={it.lib_key} value={it.lib_key}>{it.name || "(unnamed)"}</option>)}
-            </select>
+            <PartSelect library={library} value={selGroup.cap_start_key ?? ""} none="— none —" label="Start cap"
+              onChange={(k) => set(updateGroup(model, selGroup.id, { cap_start_key: k || null }))} />
           </Row>
           <Row label="End cap">
-            <select value={selGroup.cap_end_key ?? ""} onChange={(e) => set(updateGroup(model, selGroup.id, { cap_end_key: e.target.value || null }))}>
-              <option value="">— none —</option>
-              {Object.values(library).filter((it) => !(it.source === "rect" && it.label_plate)).sort(byName)
-                .map((it) => <option key={it.lib_key} value={it.lib_key}>{it.name || "(unnamed)"}</option>)}
-            </select>
+            <PartSelect library={library} value={selGroup.cap_end_key ?? ""} none="— none —" label="End cap"
+              onChange={(k) => set(updateGroup(model, selGroup.id, { cap_end_key: k || null }))} />
           </Row>
           <div className="panel-actions">
-            <button type="button" title="Insert a part beside this set — the row shifts open automatically"
-              onClick={() => onInsertFor({ kind: "group", id: selGroup.id, name: `set ${library[selGroup.lib_key]?.name ?? selGroup.lib_key}` })}>⇤⇥ Insert beside…</button>
-            <button type="button" title="Select every device on this rail line (then arrow-nudge or delete the pack)"
-              onClick={() => setSelections(selectRow(model, library, { id: selGroup.id, kind: "group" }))}>⬌ Select row</button>
+            {selRun && (
+              <>
+                <button type="button" title="Insert a part beside this set — the row shifts open automatically"
+                  onClick={() => onInsertFor({ kind: "group", id: selGroup.id, name: `set ${library[selGroup.lib_key].name}` })}>⇤⇥ Insert beside…</button>
+                <button type="button" title="Select every device on this rail line (then arrow-nudge or delete the pack)"
+                  onClick={() => setSelections(selectRow(model, library, { id: selGroup.id, kind: "group" }))}>⬌ Select row</button>
+              </>
+            )}
             <button type="button" onClick={() => addPartLabel("group", selGroup.id)}>+ Label</button>
-            <button type="button" onClick={() => { set(explodeGroup(model, selGroup.id, library)); setSelections([]); }}>Explode</button>
+            <button type="button" disabled={selRed} title={selRed ? "First repair what is red: it would be lost" : undefined}
+              onClick={() => { set(explodeGroup(model, selGroup.id, library)); setSelections([]); }}>Explode</button>
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
         </>
@@ -255,13 +285,40 @@ export default function PropertiesPanel({
         </>
       )}
 
-      <h3 className="mt">Validation</h3>
+      <h3 className="mt" id="validation">Validation</h3>
       {issues.length === 0 ? <p className="ok">No issues — model is clean.</p> : (
         <ul className="issues">
-          {issues.map((i, n) => <li key={n} className={i.level}><code>{i.code}</code> {i.message}</li>)}
+          {issues.map((i, n) => {
+            const place = i.ref === "plate" ? null : places.get(i.ref ?? "");
+            const text = <><code>{i.code}</code> {i.message}</>;
+            return (
+              <li key={n} className={i.level}>
+                {place === undefined ? text : <button type="button" title="Show it" onClick={() => show(place)}>{text}</button>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </aside>
+  );
+}
+
+/** The part can't be drawn: say why, and offer another one for all places that use it. */
+function BadPart({ model, library, libKey, set }: Pick<Props, "model" | "library" | "set"> & { libKey: string }) {
+  const item = library[libKey];
+  if (drawable(item)) return null;
+  const n = placesOf(model, libKey).length;
+  return (
+    <>
+      <p className="mistake">
+        This part {item ? `is ${item.width_mm} × ${item.height_mm} mm` : "is missing from the library"}, so there is a red box
+        in its place. Use another part instead, or delete it.
+        {n > 1 && ` All ${n} places that use it get the other part.`}
+      </p>
+      <Row label="Use instead">
+        <PartSelect library={library} value="" none="— choose a part —" label="Use instead" onChange={(k) => k && set(replacePart(model, libKey, k))} />
+      </Row>
+    </>
   );
 }
 

@@ -12,9 +12,10 @@
  */
 import type { LayoutModel, Library } from "./types";
 import { rotatedFootprint } from "./geometry";
-import { libItemSize } from "./resolve";
+import { drawable, libItemSize } from "./resolve";
 import { railOffsetWithinFootprint, SNAP_RAIL_MM } from "./align";
 import { groupLayout } from "./sets";
+import { marks } from "./marks";
 import { anchorHost } from "./edit";
 
 export type SelKind = "element" | "group" | "label";
@@ -30,7 +31,7 @@ function selectableBoxes(model: LayoutModel, library: Library): Array<Sel & { bo
   const out: Array<Sel & { box: BBox }> = [];
   for (const e of model.elements) {
     const item = library[e.lib_key];
-    if (!item) continue;
+    if (!drawable(item)) continue;
     const f = rotatedFootprint(libItemSize(item), e.rot_deg);
     out.push({ id: e.id, kind: "element", box: { x: e.x_mm, y: e.y_mm, w: f.w, h: f.h } });
   }
@@ -39,6 +40,8 @@ function selectableBoxes(model: LayoutModel, library: Library): Array<Sel & { bo
     if (!layout) continue;
     out.push({ id: g.id, kind: "group", box: layout.bbox });
   }
+  // the red box of a mistake, so a sweep can also collect those
+  for (const m of marks(model, library)) if (m.whole && m.kind !== "duct") out.push({ id: m.id, kind: m.kind, box: m.box });
   for (const l of model.labels) {
     const host = anchorHost(model, l.anchor);
     if (!host) continue;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validate, hasErrors, unreadable } from "./validate";
+import { validate, mistakes, unreadable } from "./validate";
 import { buildDemo } from "../demo";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
@@ -12,7 +12,7 @@ function baseModel(): LayoutModel {
 describe("validate", () => {
   it("a fresh model from the factory is error-free", () => {
     const issues = validate(baseModel(), SEED_LIBRARY);
-    expect(hasErrors(issues)).toBe(false);
+    expect(mistakes(issues)).toBe(0);
   });
 
   it("flags an unresolved lib_key as an error", () => {
@@ -22,8 +22,8 @@ describe("validate", () => {
       gap_before_mm: 0.1, clearance_to_duct_mm: 3, group_id: null, locked: false,
     });
     const issues = validate(m, SEED_LIBRARY);
-    expect(issues.some((i) => i.code === "UNRESOLVED_LIB_KEY")).toBe(true);
-    expect(hasErrors(issues)).toBe(true);
+    expect(issues.some((i) => i.code === "MISSING_PART")).toBe(true);
+    expect(mistakes(issues)).toBe(1);
   });
 
   it("warns (not errors) on geometrically-tight duct clearance — warn-but-allow", () => {
@@ -36,7 +36,7 @@ describe("validate", () => {
     });
     const issues = validate(m, SEED_LIBRARY);
     expect(issues.some((i) => i.code === "CLEARANCE_TIGHT" && i.level === "warning")).toBe(true);
-    expect(hasErrors(issues)).toBe(false);
+    expect(mistakes(issues)).toBe(0);
   });
 
   it("warns (not errors) when an element extends off the plate — warn-but-allow", () => {
@@ -48,7 +48,7 @@ describe("validate", () => {
     });
     const issues = validate(m, SEED_LIBRARY);
     expect(issues.some((i) => i.code === "OFF_PLATE" && i.level === "warning")).toBe(true);
-    expect(hasErrors(issues)).toBe(false);
+    expect(mistakes(issues)).toBe(0);
   });
 
   it("flags duplicate ids and bad label anchors", () => {

@@ -449,3 +449,23 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Rule:** a store function says "no answer" with `null` or an error, never with an empty list. The Open and
   History lists still do that (report no. 11, waits for a decision).
 - **Guard:** `sharedParts.test.ts`, `validate.test.ts` ("what can't be opened").
+
+## R6-7. Save took what Open refused, so one wrong number locked a layout — ✅ FIXED (2026-12-25)
+- **Why:** `open` refused every layout with an `error` from `validate`, but nothing stopped those errors from
+  being made or saved. "Add set" even made one with a single click: its list showed the first part, while the
+  key behind it was one that never was in the app's library.
+- **Decision (engineer, 2026-12-25):** a layout always opens; mistakes are shown in red and can be repaired.
+  `open` refuses only what isn't a layout at all (`unreadable`).
+- **Fix, `model/marks.ts`:** the one place that says what can't be drawn and what the red box looks like. All
+  renderers skip exactly that (`drawable`, `ductDrawable`, `countDrawable` in `resolve.ts`) and draw the marks.
+  The DXF service gets them finished in `marks` of `/export`; an older web sends none, an older service
+  ignores them. The layer `MISTAKE` exists only in a drawing that has some.
+- **Size of the red box:** always 40 mm, because the real one isn't known (§0). It takes no part in overlap
+  checks, but a sweep, a drag and Delete work on it.
+- **`validate`:** one line per missing part, not one per place; names from `model/places.ts`; mistakes first.
+  The check of `label_id` is gone: nothing uses that link, and nobody could have repaired it.
+- "Explode" waits while a cap of the set is missing. The cap would be lost without a trace.
+- **Rule:** a new way for something to be undrawable needs a mark, a line in `validate` and a case in
+  `marks.test.ts`, which sends every kind of mistake through every export and the whole model.
+- **Still possible:** typing over a number field jumps back when it is empty for a moment (report no. 21).
+- **Guard:** `marks.test.ts`, `bom.test.ts`, `persist.test.ts`, `service/test_build.py` 6f, `test_upload_rail.py`.

@@ -282,6 +282,45 @@ for scale in (1.0, 0.01):
 assert len(edoc.audit().errors) == 0
 print("OK: an unconfirmed size is dashed and explained; a confirmed one is not")
 
+# 6f) what can't be drawn is a red box on a layer of its own, and nothing else is drawn for it.
+# The web lays the boxes out (web/src/model/marks.ts); a drawing without mistakes has no such layer.
+_bad_lib = {"ok": {"source": "rect", "name": "OK", "width_mm": 10, "height_mm": 50},
+            "flat": {"source": "rect", "name": "FLAT", "width_mm": 0, "height_mm": 50}}
+_at = {"x_mm": 100, "y_mm": 200, "rot_deg": 0}
+_mark = {"kind": "element", "id": "x", "whole": True, "box": {"x": 100, "y": 200, "w": 40, "h": 40},
+         "texts": [{"text": "PART", "cx": 120, "cy": 215.5, "em": 6}, {"text": "MISSING", "cx": 120, "cy": 224.5, "em": 6}]}
+_bad = {
+    "part missing": {"elements": [{"id": "x", "lib_key": "gone", "tag": "RL1", **_at}]},
+    "part without a size": {"elements": [{"id": "x", "lib_key": "flat", "tag": "RL1", **_at}]},
+    "set: part missing": {"groups": [{"id": "x", "lib_key": "gone", "count": 3, "tag_start": "B1", **_at}]},
+    "set: part without a size": {"groups": [{"id": "x", "lib_key": "flat", "count": 3, **_at}]},
+    "set of 0": {"groups": [{"id": "x", "lib_key": "ok", "count": 0, "cap_start_key": "ok", **_at}]},
+    "set of 2.5": {"groups": [{"id": "x", "lib_key": "ok", "count": 2.5, **_at}]},
+    "duct of 0": {"ducts": [{"id": "x", "length_mm": 0, "width_mm": 40, "label_h_mm": 60, **_at}]},
+    "duct below 0": {"ducts": [{"id": "x", "length_mm": 300, "width_mm": -40, "label_h_mm": 60, **_at}]},
+}
+for scale in (1.0, 0.01):
+    for what, m in _bad.items():
+        bdoc = dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": FPH}, "elements": [], **m}, _bad_lib, scale, marks=[_mark])
+        drawn = [e for e in bdoc.modelspace() if e.dxf.layer != "PLATE"]
+        kinds = Counter((e.dxftype(), e.dxf.layer) for e in drawn)
+        assert kinds == {("WIPEOUT", "MISTAKE"): 1, ("LWPOLYLINE", "MISTAKE"): 1, ("TEXT", "MISTAKE"): 2}, f"{what}: {kinds}"
+        assert bdoc.layers.get("MISTAKE").dxf.color == 1, "red"
+        box = bbox.extents([e for e in drawn if e.dxftype() == "LWPOLYLINE"], fast=True)
+        assert math.dist((box.extmin.x, box.extmin.y), (100 * scale, (FPH - 240) * scale)) < 1e-6 and abs(box.size.x - 40 * scale) < 1e-6
+        t = next(e for e in drawn if e.dxftype() == "TEXT" and e.dxf.text == "PART")
+        _, p, _ = t.get_placement()
+        assert math.dist((p.x, p.y), (120 * scale, (FPH - 215.5) * scale)) < 1e-6 and abs(t.dxf.height - 6 * 0.716 * scale) < 1e-6
+        assert not bdoc.audit().errors, what
+# a set with a missing cap is drawn, without the cap
+cdoc = dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": FPH}, "elements": [],
+                           "groups": [{"id": "x", "lib_key": "ok", "count": 3, "cap_end_key": "gone", **_at}]}, _bad_lib, marks=[_mark])
+assert Counter(e.dxf.name for e in cdoc.modelspace().query("INSERT")) == {"EQ_ok": 3}
+# a plate of 0 mm still gives a file; a drawing without mistakes doesn't have the layer
+assert not dxf_build.assemble({"plate": {"width_mm": 0, "height_mm": 0}, "elements": []}, {}).audit().errors
+assert "MISTAKE" not in doc.layers
+print("OK: what can't be drawn is a red box that says why")
+
 # 7) the paper-space sheet: A3 layout tab with the AMR title band + a viewport
 sheet = doc.layouts.get("A3 SHEET")
 s_texts = [e.dxf.text for e in sheet if e.dxftype() == "TEXT"]

@@ -42,4 +42,10 @@ r = dxf_upload.process_upload(_dxf(0, 500, 30, 600))
 assert not r["rail_from_origin"] and r["rail_offset_mm"] is None, r
 print("OK: origin outside the outline -> null (editor defaults to centre)")
 
+# a drawing without a height (or width) can't be a part: say so instead of storing a size of 0
+for flat in (_dxf(0, 0, 30, 0), _dxf(0, 0, 0, 30)):
+    r = dxf_upload.process_upload(flat)
+    assert not r["ok"] and "needs a width and a height" in r["error"], r
+print("OK: a flat drawing is refused with its size")
+
 print("ALL RAIL-CAPTURE ASSERTIONS PASSED")

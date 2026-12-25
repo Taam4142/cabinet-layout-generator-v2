@@ -10,6 +10,7 @@ import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
 import { sizeUnconfirmed } from "../model/confirm";
+import { marks } from "../model/marks";
 import { fileStem } from "../model/filename";
 
 /** Bearer header when signed in; empty when offline/local (service is open then). */
@@ -105,7 +106,8 @@ export async function exportDxf(
   const res = await serviceFetch(`/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({ model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom }),
+    // what can't be drawn: the service only draws these red boxes, it doesn't work them out again
+    body: JSON.stringify({ model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library) }),
   });
   if (!res.ok) {
     throw new Error(`Export failed (${res.status}). ${await errorDetail(res)}`.trim());

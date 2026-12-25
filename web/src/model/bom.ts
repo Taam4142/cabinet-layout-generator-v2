@@ -15,6 +15,8 @@
  *  - Label plates are minted per-instance, so they collapse into ONE "Label for
  *    stopper" line (qty = number placed).
  *  - `confirm` (an unconfirmed size estimate) is flagged per row.
+ *  - A part that is missing from the library is counted too, as a row that says so, at the
+ *    top. It used to be left out, so the list was short without a word.
  */
 import type { LayoutModel, Library, LibItem } from "./types";
 import { BANDS } from "./library";
@@ -36,14 +38,17 @@ export interface BomRow {
   qty: number;
   /** True if any contributing item's size is an unconfirmed estimate. */
   confirm: boolean;
+  /** True if the part is missing from the library: only its tags and quantity are known. */
+  missing?: boolean;
 }
 
 export interface Bom {
-  rows: BomRow[]; // sorted by band (uncategorised last) then description
+  rows: BomRow[]; // missing parts, then by band (uncategorised last) and description
   totalParts: number; // Σ qty
 }
 
 const LABEL_KEY = "__label__";
+export const MISSING_TEXT = "PART MISSING FROM THE LIBRARY";
 
 function isLabelPlate(item: LibItem): boolean {
   return item.source === "rect" && item.label_plate === true;
@@ -57,9 +62,9 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
   const byKey = new Map<string, BomRow>();
 
   const tally = (libKey: string, qty: number, tags: string[]): void => {
-    const item = library[libKey];
-    if (!item || qty <= 0) return; // unresolved keys are flagged by validate(), not here
-    const label = isLabelPlate(item);
+    const item: LibItem | undefined = library[libKey];
+    if (qty <= 0) return;
+    const label = !!item && isLabelPlate(item);
     const key = label ? LABEL_KEY : libKey;
     const clean = tags.filter((t) => t && t.trim());
     const row = byKey.get(key);
@@ -69,17 +74,18 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
       for (const t of clean) if (!row.tags.includes(t)) row.tags.push(t);
       return;
     }
-    const band = label ? null : item.band ?? null;
+    const band = label ? null : item?.band ?? null;
     byKey.set(key, {
       key,
       tags: [...new Set(clean)],
-      description: label ? "Label for stopper" : item.description || item.name || "(unnamed)",
-      manufacturer: label ? "" : item.manufacturer ?? "",
-      model: label ? "" : item.model ?? "",
+      description: !item ? MISSING_TEXT : label ? "Label for stopper" : item.description || item.name || "(unnamed)",
+      manufacturer: label ? "" : item?.manufacturer ?? "",
+      model: label ? "" : item?.model ?? "",
       category: label ? "Labels" : bandName(band) ?? "Uncategorized",
       band,
       qty,
       confirm: sizeUnconfirmed(item),
+      missing: !item,
     });
   };
 
@@ -96,6 +102,7 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
   for (const row of byKey.values()) row.tags.sort((a, b) => collator.compare(a, b));
 
   const deviceRows = [...byKey.values()].sort((a, b) => {
+    if (a.missing !== b.missing) return a.missing ? -1 : 1;
     const ba = a.band ?? Number.MAX_SAFE_INTEGER;
     const bb = b.band ?? Number.MAX_SAFE_INTEGER;
     if (ba !== bb) return ba - bb;

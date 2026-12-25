@@ -113,6 +113,8 @@ class ExportRequest(BaseModel):
     # BOM rows (already aggregated + collapsed by the TS core, buildBom) for the DXF
     # BOM layout tab; optional so older clients still export the layout-only DXF.
     bom: list[dict[str, Any]] | None = None
+    # red boxes for what can't be drawn, laid out by the web (model/marks.ts); optional too
+    marks: list[dict[str, Any]] | None = None
 
 
 def _safe_filename(name: str) -> str:
@@ -126,7 +128,7 @@ def export(req: ExportRequest, _user: str | None = Depends(require_user)) -> Res
     if req.scale not in (1.0, 0.01):
         raise HTTPException(400, "scale must be 1.0 (1:1) or 0.01 (1:100).")
     try:
-        doc = dxf_build.assemble(req.model, req.library, req.scale, req.bom)
+        doc = dxf_build.assemble(req.model, req.library, req.scale, req.bom, req.marks)
         buf = io.StringIO()
         doc.write(buf)
         data = buf.getvalue().encode("utf-8")

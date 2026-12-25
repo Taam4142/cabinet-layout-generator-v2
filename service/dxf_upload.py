@@ -32,6 +32,8 @@ def process_upload(data: bytes) -> dict[str, Any]:
 
     width_mm = round(ext.size.x, 3)
     height_mm = round(ext.size.y, 3)
+    if width_mm <= 0 or height_mm <= 0:  # e.g. a single line: nothing that can be placed
+        return {"ok": False, "error": f"This drawing is {width_mm} x {height_mm} mm. A part needs a width and a height."}
 
     # DIN-rail datum from the DXF's own origin: engineers place 0,0 on the rail
     # line, so the distance from the part's TOP (extmax.y, +y is up) down to y=0 is

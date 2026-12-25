@@ -61,6 +61,12 @@
 .bk-stale .dot, .bk-missing .dot { background: #c00; }
 .bk-unknown .dot { background: #d0a000; }
 
+/* the layout has mistakes: leads to the list */
+.toolbar button.mistakes {
+  font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 12px; white-space: nowrap;
+  background: #fdf0f0; color: #b42318; border-color: #f2c2c2;
+}
+
 .status { font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status.ok { color: #1a7f37; }
 .status.err { color: #c00; }
@@ -76,6 +82,7 @@
   font-size: 12px; border: 1px solid #e3e3e3; border-radius: 4px; background: #fafafa; cursor: pointer;
 }
 .lib-item:hover { background: #eef3ff; border-color: #2f6fed; }
+.lib-item:disabled, .panel-actions button:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 
 .upload-btn {
   display: block; width: 100%; margin-bottom: 12px; padding: 8px;
@@ -126,6 +133,8 @@
 .bom-table tfoot td { font-weight: 600; border-top: 2px solid #d6d6d6; border-bottom: none; }
 .bom-itemno { font-weight: 600; white-space: normal; max-width: 150px; }
 .bom-est { color: #9a6700; font-weight: 700; }
+.bom-table tr.missing td, .bom-missing { color: #b42318; }
+.bom-missing { font-size: 13px; margin: 8px 0 0; }
 .bom-note { font-size: 11px; color: #9aa3af; margin: 6px 0 0; line-height: 1.4; }
 .bom-empty { font-size: 13px; color: #6b7280; margin: 8px 0; }
 /* editable manual-items table */
@@ -199,6 +208,16 @@
 .issues li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
 .issues li.warning code { color: #9a6700; }
 .issues li.error code { color: #c00; }
+.issues button {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.issues button:hover { text-decoration: underline; }
+/* what is wrong with the selected thing */
+.mistake {
+  margin: 0 0 8px; padding: 6px 8px; font-size: 12px; line-height: 1.4;
+  border: 1px solid #f2c2c2; border-radius: 5px; background: #fdf0f0; color: #b42318;
+}
 
 .muted { color: #6b7280; }
 /* top-bar meta: name field + plate size + saved-by, wrapping as whole chunks */

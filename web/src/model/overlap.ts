@@ -9,7 +9,8 @@
  */
 import type { LayoutModel, Library } from "./types";
 import { rotatedFootprint, boxesOverlap, type Box } from "./geometry";
-import { libItemSize } from "./resolve";
+import { drawable, ductDrawable, libItemSize } from "./resolve";
+import { ductName, elementName, setName } from "./places";
 import { groupLayout } from "./sets";
 import type { EntityKind } from "./edit";
 
@@ -31,7 +32,8 @@ export interface OverlapResult {
   ids: Set<string>;
 }
 
-/** Axis-aligned footprint boxes for everything physical on the plate. */
+/** Axis-aligned footprint boxes for everything physical on the plate. What can't be drawn has no known
+ *  size, so it can't be checked (it is a mistake of its own). */
 export function placedBoxes(model: LayoutModel, library: Library): PlacedBox[] {
   const out: PlacedBox[] = [];
 
@@ -39,32 +41,31 @@ export function placedBoxes(model: LayoutModel, library: Library): PlacedBox[] {
     const item = library[el.lib_key];
     // marker plates (e.g. stopper label) sit coincident on their host by design —
     // not a physical collision, so they're excluded like text labels.
-    if (item && item.source === "rect" && item.label_plate) continue;
-    const size = item ? libItemSize(item) : { w: 10, h: 10 };
-    const f = rotatedFootprint(size, el.rot_deg);
+    if (!drawable(item) || (item.source === "rect" && item.label_plate)) continue;
+    const f = rotatedFootprint(libItemSize(item), el.rot_deg);
     out.push({
       kind: "element", id: el.id,
-      label: el.tag || item?.name || el.lib_key,
+      label: elementName(el, item),
       box: { x: el.x_mm, y: el.y_mm, w: f.w, h: f.h },
     });
   }
 
   for (const d of model.ducts) {
+    if (!ductDrawable(d)) continue;
     const horizontal = d.rot_deg % 180 === 0;
     const w = horizontal ? d.length_mm : d.width_mm;
     const h = horizontal ? d.width_mm : d.length_mm;
     out.push({
-      kind: "duct", id: d.id, label: `duct ${d.id}`,
+      kind: "duct", id: d.id, label: ductName(d),
       box: { x: d.x_mm, y: d.y_mm, w, h },
     });
   }
 
   for (const g of model.groups) {
-    const item = library[g.lib_key];
     const layout = groupLayout(g, library);
-    if (!item || !layout) continue;
+    if (!layout) continue;
     out.push({
-      kind: "group", id: g.id, label: `set ${item.name}`,
+      kind: "group", id: g.id, label: setName(g),
       box: layout.bbox, // includes caps (which may be taller/offset from members)
     });
   }

@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
-import { unreadable, validate } from "../model/validate";
+import { unreadable } from "../model/validate";
 import type { SharedPartsStore } from "./sharedParts";
 import {
   listProjects, loadProject, saveProject, deleteProject,
@@ -81,7 +81,8 @@ export function useCloudProjects({
   }
 
   /** Every layout that opens comes through here: from the cloud, its history, a file or a draft. `get`
-   *  answers with the layout, or with the reason why there is none. `keepDirty`: it is unsaved work
+   *  answers with the layout, or with the reason why there is none. Mistakes in it are no reason: they
+   *  are shown in red, and only an open layout can be repaired. `keepDirty`: it is unsaved work
    *  (a draft, an older version) and stays so (leave-warning, draft) until a real save. */
   async function open(get: () => Promise<Incoming | string>, opts: { keepDirty?: boolean } = {}): Promise<boolean> {
     const before = doc;
@@ -90,9 +91,7 @@ export function useCloudProjects({
       if (typeof l === "string") return l;
       const problem = unreadable(l.model);
       if (problem) return problem;
-      if (!(await shared.knows(l.model, l.library))) return "The shared parts didn't load, so this layout can't be shown yet. Try again.";
-      const mistake = validate(l.model, { ...shared.get().lib, ...l.library }).find((i) => i.level === "error");
-      return mistake ? `Layout rejected: ${mistake.message}` : l;
+      return (await shared.knows(l.model, l.library)) ? l : "The shared parts didn't load, so this layout can't be shown yet. Try again.";
     });
     if (typeof got === "string") { setStatus({ kind: "error", message: got }); return false; }
     if (now.current !== before && !window.confirm(
