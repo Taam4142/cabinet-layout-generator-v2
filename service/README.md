@@ -27,6 +27,7 @@ py -m venv .venv
 .venv\Scripts\python test_auth.py        # JWT verify (HS256/JWKS) + REQUIRE_AUTH fail-closed
 .venv\Scripts\python test_upload_rail.py # rail datum from the DXF origin
 .venv\Scripts\python test_block.py       # /block download + block-id validation (traversal blocked)
+.venv\Scripts\python test_upload.py      # what a wrong file is told; a store that doesn't answer
 ```
 
 ## Notes

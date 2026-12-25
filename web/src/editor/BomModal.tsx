@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import type { LayoutModel, Library, BomExtra } from "../model/types";
 import { buildBom, itemNo } from "../model/bom";
 import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
+import { why } from "../lib/why";
 import type { Paper } from "../render/page";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
@@ -29,6 +30,7 @@ interface Props {
 export default function BomModal({ model, library, extras, paper, onChangeExtras, onClose }: Props) {
   const bom = useMemo(() => buildBom(model, library), [model, library]);
   const [busy, setBusy] = useState(""); // what is being made
+  const [problem, setProblem] = useState("");
 
   const addExtra = () =>
     onChangeExtras((all) => [...all, { id: uid(), item_no: "", description: "", manufacturer: "", model: "", qty: 1 }]);
@@ -38,10 +40,11 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
 
   const download = async (what: string, make: () => void | Promise<void>) => {
     setBusy(what);
+    setProblem("");
     try {
       await make();
     } catch (e) {
-      alert(`BOM ${what} failed: ${e instanceof Error ? e.message : e}`);
+      setProblem(`The ${what} was not made. ${why(e)}`);
     } finally {
       setBusy("");
     }
@@ -116,6 +119,7 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
         size estimate — verify against the datasheet before ordering.
       </p>
 
+      {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
       <div className="modal-actions">
         <button type="button" className="ghost" onClick={onClose}>Close</button>
         <button type="button" className="ghost" disabled={blocked} title="For other programs. Excel would turn 1-12 into a date."

@@ -34,7 +34,8 @@ interface Props {
   sharedState: SharedParts["state"];
   onRetryShared: () => Promise<unknown>;
   upload: Upload;
-  svcOffline: boolean;
+  /** the DXF service */
+  svc: "checking" | "online" | "offline";
   onUploadFile: (f: File) => void;
   onUploadError: (message: string) => void;
   onDismissUploadError: () => void;
@@ -47,7 +48,7 @@ interface Props {
 }
 
 export default function LibrarySidebar({
-  library, sharedState, onRetryShared, upload, svcOffline,
+  library, sharedState, onRetryShared, upload, svc,
   onUploadFile, onUploadError, onDismissUploadError,
   onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet,
 }: Props) {
@@ -69,7 +70,8 @@ export default function LibrarySidebar({
   function acceptDroppedFile(files: FileList) {
     const f = [...files].find((file) => file.name.toLowerCase().endsWith(".dxf"));
     if (f) onUploadFile(f);
-    else onUploadError("Please drop a single .dxf file.");
+    else if ([...files].some((file) => file.name.toLowerCase().endsWith(".dwg"))) onUploadError("A .dwg can't be read. Save it as DXF in your CAD program, then drop that file here.");
+    else onUploadError("Only .dxf files can be dropped here.");
   }
 
   return (
@@ -83,15 +85,15 @@ export default function LibrarySidebar({
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => { e.preventDefault(); setDragOver(false); acceptDroppedFile(e.dataTransfer.files); }}>
-        {upload.status === "uploading" ? "Uploading… (waking service)"
+        {upload.status === "uploading" ? (svc === "online" ? "Uploading…" : "Waking the DXF service, up to a minute…")
           : dragOver ? "⬇ Drop .dxf here"
             : "⬆ Upload equipment DXF (or drop a .dxf here)"}
       </button>
       {upload.status === "error" && (
-        <p className="upload-err">Upload failed: {upload.message} <button type="button" onClick={onDismissUploadError}>dismiss</button></p>
+        <p className="upload-err" role="alert">✗ {upload.message} <button type="button" onClick={onDismissUploadError}>Close</button></p>
       )}
-      {svcOffline && upload.status !== "error" && (
-        <p className="upload-hint">⚠ DXF service offline — start it (port 8000) to upload/export. PDF/PNG/SVG work without it.</p>
+      {svc === "offline" && upload.status !== "error" && (
+        <p className="upload-hint">⚠ The DXF service doesn't answer, so you can't upload or export DXF now. PDF, PNG and SVG work.</p>
       )}
 
       {sharedState === "loading" && <p className="muted small">Loading the shared parts…</p>}

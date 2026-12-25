@@ -16,10 +16,13 @@ import { renderToSvg } from "../render/toSvg";
 import { composePageSvg, composeBomPagesSvg, type Paper } from "../render/page";
 import { pdfFont } from "./pdfFont";
 import { needsPdfFont, restoreCharacters, setInPdfFont } from "./pdfText";
+import { Plain } from "../lib/why";
 
 const MM_PER_INCH = 25.4;
 /** Guard against runaway canvases (≈ A3@300dpi). */
 const MAX_CANVAS_PX = 25_000_000;
+
+const noPicture = () => new Plain("This browser can't make a picture of it, maybe because the drawing is too big. Use PDF instead.");
 
 const safeName = (model: LayoutModel): string => fileStem(model.project.name);
 
@@ -50,7 +53,7 @@ function loadSvgImage(svg: string): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Failed to rasterise SVG"));
+      reject(noPicture());
     };
     img.src = url;
   });
@@ -79,13 +82,13 @@ export async function downloadPng(
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  if (!ctx) throw noPicture();
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, wPx, hPx);
   ctx.drawImage(img, 0, 0, wPx, hPx);
 
   const blob: Blob = await new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(noPicture())), "image/png"),
   );
   downloadBlob(blob, `${safeName(model)}.png`);
 }

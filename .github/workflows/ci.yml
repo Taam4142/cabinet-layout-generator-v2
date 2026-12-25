@@ -50,3 +50,5 @@ jobs:
         run: python test_upload_rail.py
       - name: block download harness (bundle export)
         run: python test_block.py
+      - name: upload harness (wrong files, a store that doesn't answer)
+        run: python test_upload.py

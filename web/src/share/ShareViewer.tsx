@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadSharedProject, type SharedProject } from "../store/projectStore";
 import NoAnswer from "../lib/NoAnswer";
+import { why } from "../lib/why";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
 import { marks } from "../model/marks";
@@ -33,7 +34,8 @@ export default function ShareViewer({ token }: { token: string }) {
   // no cloud configured → a share token can never resolve
   const [state, setState] = useState<State>(cloudEnabled ? { kind: "loading" } : { kind: "invalid" });
   const [paper, setPaper] = useState<Paper>("A3");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // what is being made
+  const [problem, setProblem] = useState("");
 
   const load = useCallback(() => loadSharedProject(token).then((answer) => setState((now) =>
     answer?.value ? { kind: "ready", ...answer.value }
@@ -74,9 +76,12 @@ export default function ShareViewer({ token }: { token: string }) {
   }
 
   const { name, model, library, updatedAt } = state;
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    try { await fn(); } finally { setBusy(false); }
+  const make = async (what: string, work: () => Promise<void>) => {
+    setBusy(what);
+    setProblem("");
+    try { await work(); }
+    catch (e) { setProblem(`The ${what} was not made. ${why(e)}`); }
+    finally { setBusy(""); }
   };
 
   return (
@@ -99,10 +104,13 @@ export default function ShareViewer({ token }: { token: string }) {
               <option value="A4">A4</option><option value="A3">A3</option>
             </select>
           </label>
-          <button type="button" disabled={busy} onClick={() => run(() => downloadPdf(model, library, paper))}>PDF</button>
-          <button type="button" disabled={busy} onClick={() => run(() => downloadPng(model, library, paper))}>PNG</button>
-          <button type="button" disabled={busy} onClick={() => run(() => downloadBomPdf(model, library, paper))}>BOM PDF</button>
+          {([["PDF", downloadPdf], ["PNG", downloadPng], ["BOM PDF", downloadBomPdf]] as const).map(([what, download]) => (
+            <button key={what} type="button" disabled={!!busy} onClick={() => make(what, () => download(model, library, paper))}>
+              {busy === what ? "Making…" : what}
+            </button>
+          ))}
         </span>
+        {problem && <p role="alert" style={{ flexBasis: "100%", margin: 0, color: "#b42318", fontSize: 14 }}>✗ {problem}</p>}
       </header>
       <DrawingViewport src={drawing.src} content={drawing.content} alt={`Layout drawing: ${name || "Untitled"}`} />
       <footer style={{ padding: "6px 16px", fontSize: 12, color: "#6b7280", borderTop: "1px solid #e4e7ec", background: "#fff" }}>

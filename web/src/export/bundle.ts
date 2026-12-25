@@ -37,7 +37,7 @@ export async function downloadBundle(model: LayoutModel, library: Library): Prom
   // fetch sequentially — free-tier service; a bundle has a handful of parts
   const names = partFileNames(parts);
   for (const [i, p] of parts.entries()) {
-    zip.file(names[i], await fetchBlock(p.block_ref));
+    zip.file(names[i], await fetchBlock(p));
   }
   const blob = await zip.generateAsync({ type: "blob" });
   const url = URL.createObjectURL(blob);

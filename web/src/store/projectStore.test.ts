@@ -41,7 +41,7 @@ describe("saveProject never overwrites a version it doesn't know", () => {
   it("when the server doesn't answer it is an error, not a second copy", async () => {
     db.tables.projects[0].updated_at = T2;
     db.down = (table, op) => table === "projects" && op === "select";
-    expect(await save("mine", ID, at(T1))).toEqual({ error: "Failed to fetch" });
+    expect(await save("mine", ID, at(T1))).toEqual({ error: expect.stringMatching(/^The server didn't answer\./) });
     expect(db.tables.projects).toHaveLength(1);
     expect(await getProjectVersion(ID)).toBeNull(); // unknown: the next save asks
   });

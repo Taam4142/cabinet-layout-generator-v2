@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { SIGN_IN_AGAIN } from "../lib/why";
+import type { Library } from "../model/types";
+import { refusal, withPartName } from "./dxfClient";
+
+const detail = (text: string) => JSON.stringify({ detail: text });
+
+describe("what the DXF service answers, in words for people", () => {
+  it("its own words when the request was the reason", () => {
+    expect(refusal(422, detail("This is a DWG file."))).toBe("This is a DWG file.");
+    expect(refusal(413, detail("This file is bigger than 20 MB."))).toBe("This file is bigger than 20 MB.");
+  });
+
+  it("sign-in: run out is for the person, everything else for the admin", () => {
+    expect(refusal(401, detail("Token expired — sign out and back in, then retry."))).toBe(SIGN_IN_AGAIN);
+    expect(refusal(401, detail("Token signature mismatch"))).toBe("The DXF service doesn't accept your sign-in. Show the admin this: Token signature mismatch");
+  });
+
+  it("a problem of the service: what to do, and its words for the admin", () => {
+    expect(refusal(500, detail("KeyError: 'x'"))).toMatch(/^The DXF service has a problem\. Try again in a minute\..*: KeyError: 'x'$/);
+  });
+
+  it("never the web page of a host in front of it", () => {
+    for (const status of [404, 502]) {
+      const text = refusal(status, "<!DOCTYPE html><html><body>Bad Gateway</body></html>");
+      expect(text).not.toContain("<");
+      expect(text).toContain(`status ${status}`);
+    }
+    expect(refusal(422, JSON.stringify({ detail: [{ loc: ["body"], msg: "field required" }] }))).toContain("status 422"); // FastAPI's own check
+  });
+
+  it("names the part instead of its file", () => {
+    const library = {
+      a: { lib_key: "a", source: "dxf", name: "PLC FC6A", width_mm: 1, height_mm: 1, block_ref: "abc12", svg_ref: "" },
+      b: { lib_key: "b", source: "dxf", name: "Relay", width_mm: 1, height_mm: 1, block_ref: "abc1", svg_ref: "" },
+      c: { lib_key: "c", source: "rect", name: "Blank", width_mm: 1, height_mm: 1 },
+    } as unknown as Library;
+    expect(withPartName("The drawing of a part (block abc12) is not on the server.", library)).toBe('The drawing of "PLC FC6A" is not on the server.');
+    expect(withPartName("The drawing of a part (block zzz) is not on the server.", library)).toContain("(block zzz)");
+  });
+});

@@ -12,6 +12,7 @@ import { buildBom, itemNo } from "../model/bom";
 import { sizeUnconfirmed } from "../model/confirm";
 import { marks } from "../model/marks";
 import { fileStem } from "../model/filename";
+import { Plain, SIGN_IN_AGAIN } from "../lib/why";
 
 /** Bearer header when signed in; empty when offline/local (service is open then). */
 async function authHeader(): Promise<Record<string, string>> {
@@ -42,30 +43,41 @@ export interface UploadResult {
   confirm_message: string;
 }
 
-/** A clear message when the service can't be reached at all (vs an HTTP error). */
-const UNREACHABLE = `Can't reach the ezdxf service at ${BASE}. Is it running? ` +
-  `DXF upload/export need it (start it on port 8000); PDF/PNG/SVG work without it.`;
+const NO_SERVICE = /127\.0\.0\.1|localhost/.test(BASE)
+  ? `The DXF service on this computer isn't running (${BASE}).`
+  : "The DXF service didn't answer. It sleeps when nobody uses it, so try again in a minute. PDF, PNG and SVG work without it.";
 
-/** fetch that turns a network/CORS failure into an actionable error. */
-async function serviceFetch(path: string, init: RequestInit): Promise<Response> {
+/** What the service's "no" means for the person who asked. Its own texts are written for people when the request was
+ *  the reason (4xx); a host in front of it may answer with a whole web page, and nobody wants to read that. */
+export function refusal(status: number, body: string): string {
+  let detail = "";
   try {
-    return await fetch(`${BASE}${path}`, init);
-  } catch {
-    throw new Error(UNREACHABLE);
+    const d = (JSON.parse(body) as { detail?: unknown }).detail;
+    if (typeof d === "string") detail = d;
+  } catch { /* not from the service itself */ }
+  if (status === 401) {
+    return /expired|missing/i.test(detail) ? SIGN_IN_AGAIN : `The DXF service doesn't accept your sign-in. Show the admin this: ${detail || status}`;
   }
+  if (detail && status < 500) return detail;
+  return `The DXF service has a problem. Try again in a minute. If that doesn't help, show the admin this: ${detail || `status ${status}`}`;
 }
 
-/** Pull FastAPI's `{ "detail": "…" }` message out, so the user sees the clean text
- *  (e.g. "re-upload that part") instead of raw JSON. Falls back to the body. */
-async function errorDetail(res: Response): Promise<string> {
-  const text = await res.text().catch(() => "");
+/** Ask the service. Everything but a good answer is thrown, in words for people. */
+async function ask(path: string, init: RequestInit): Promise<Response> {
+  let res: Response;
   try {
-    const j = JSON.parse(text) as { detail?: unknown };
-    if (typeof j.detail === "string") return j.detail;
+    res = await fetch(`${BASE}${path}`, init);
   } catch {
-    /* not JSON — use the raw text */
+    throw new Plain(NO_SERVICE);
   }
-  return text;
+  if (!res.ok) throw new Plain(refusal(res.status, await res.text().catch(() => "")));
+  return res;
+}
+
+/** The service knows a part only by the id of its file: put in the name that people see. */
+export function withPartName(message: string, library: Library): string {
+  const part = Object.values(library).find((i) => i.source === "dxf" && !!i.block_ref && message.includes(`(block ${i.block_ref})`));
+  return part?.source === "dxf" ? message.replace(`a part (block ${part.block_ref})`, `"${part.name}"`) : message;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -103,28 +115,20 @@ export async function exportDxf(
     qty: r.qty,
     confirm: r.confirm,
   }));
-  const res = await serviceFetch(`/export`, {
+  const res = await ask(`/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     // what can't be drawn: the service only draws these red boxes, it doesn't work them out again
     body: JSON.stringify({ model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library) }),
-  });
-  if (!res.ok) {
-    throw new Error(`Export failed (${res.status}). ${await errorDetail(res)}`.trim());
-  }
+  }).catch((e: Plain) => { throw new Plain(withPartName(e.message, library)); });
   const blob = await res.blob();
   triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);
 }
 
-/** Download a retained equipment DXF by block ref (for the portable bundle). */
-export async function fetchBlock(blockRef: string): Promise<Blob> {
-  const res = await serviceFetch(`/block/${encodeURIComponent(blockRef)}`, {
-    method: "GET",
-    headers: await authHeader(),
-  });
-  if (!res.ok) {
-    throw new Error(`Couldn't fetch part "${blockRef}" (${res.status}). ${await errorDetail(res)}`.trim());
-  }
+/** Download the DXF of an uploaded part (for the portable bundle). */
+export async function fetchBlock(part: { name: string; block_ref: string }): Promise<Blob> {
+  const res = await ask(`/block/${encodeURIComponent(part.block_ref)}`, { headers: await authHeader() })
+    .catch((e: Plain) => { throw new Plain(`"${part.name}": ${e.message}`); });
   return res.blob();
 }
 
@@ -132,10 +136,7 @@ export async function fetchBlock(blockRef: string): Promise<Blob> {
 export async function uploadDxf(file: File): Promise<UploadResult> {
   const form = new FormData();
   form.append("file", file);
-  const res = await serviceFetch(`/upload`, { method: "POST", body: form, headers: await authHeader() });
-  if (!res.ok) {
-    throw new Error(`Upload failed (${res.status}). ${await errorDetail(res)}`.trim());
-  }
+  const res = await ask(`/upload`, { method: "POST", body: form, headers: await authHeader() });
   return (await res.json()) as UploadResult;
 }
 

@@ -43,7 +43,25 @@ _STORAGE = bool(_URL and _KEY)  # Storage-backed when both are set; else local-o
 class BlockNotFoundError(Exception):
     """An uploaded block id is in neither the local cache nor Supabase Storage —
     typically because it was uploaded before Storage backing was live and the
-    container's local cache was since wiped. The part must be re-uploaded."""
+    container's local cache was since wiped. The part must be re-uploaded.
+    Its text is the block id."""
+
+
+class StoreUnavailable(Exception):
+    """Storage didn't answer, or not in a way that says anything about the block. Never
+    take this for "not there": then people would upload parts again that are fine."""
+
+
+def _ask(method: str, url: str, **more) -> httpx.Response:
+    try:
+        return httpx.request(method, url, **more)
+    except httpx.HTTPError as exc:
+        raise StoreUnavailable(f"{type(exc).__name__}") from exc
+
+
+def _not_there(r: httpx.Response) -> bool:
+    """Storage says 404, or 400 with the 404 in its text (that depends on its version)."""
+    return r.status_code == 404 or (r.status_code == 400 and '"404"' in r.text)
 
 
 def storage_enabled() -> bool:
@@ -70,13 +88,15 @@ def put(data: bytes, *, suggested_id: str | None = None) -> str:
     block_id = _valid(suggested_id) if suggested_id else uuid.uuid4().hex
     _cache_file(block_id).write_bytes(data)
     if _STORAGE:
-        r = httpx.post(
-            _obj_url(block_id),
+        r = _ask(
+            "POST", _obj_url(block_id),
             headers={**_headers(), "x-upsert": "true", "Content-Type": "application/octet-stream"},
             content=data,
             timeout=30,
         )
-        r.raise_for_status()
+        if not r.is_success:
+            _cache_file(block_id).unlink(missing_ok=True)  # else it would be here only until the next restart
+            raise StoreUnavailable(f"status {r.status_code}")
     return block_id
 
 
@@ -88,11 +108,13 @@ def path(block_id: str) -> Path:
     if p.exists():
         return p
     if _STORAGE:
-        r = httpx.get(_obj_url(block_id), headers=_headers(), timeout=30)
+        r = _ask("GET", _obj_url(block_id), headers=_headers(), timeout=30)
         if r.status_code == 200:
             p.write_bytes(r.content)
             return p
-    raise BlockNotFoundError(f"block '{block_id}' not in store")
+        if not _not_there(r):
+            raise StoreUnavailable(f"status {r.status_code}")
+    raise BlockNotFoundError(block_id)
 
 
 def exists(block_id: str) -> bool:

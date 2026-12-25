@@ -10,6 +10,20 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — messages
+- **Messages say in plain words what happened and what to do.** "Save failed: TypeError: Failed to fetch" is now "Not saved.
+  The server didn't answer. Check your internet connection and try again." The same for a sign-in that has run out, the
+  DXF service, files that are no layout, folders and copies. Words that only the admin needs come last.
+- **A message is never cut off any more.** It stands right under the top bar, in full, until you close it. The BOM window
+  shows its own. The share page says when a PDF or PNG could not be made; it said nothing.
+- **"✓ PDF downloaded" also appears while something is unsaved**, and goes away with your next change. "✓ DXF (waking
+  service)" stayed after the file was finished.
+- **A wrong file is refused with the reason:** a DWG with the ending .dxf, nothing in the model space, a file that isn't a
+  DXF. The text had a folder path of the server in it. Such a file isn't stored on the server any more.
+- **When the drawing of a part is gone on the server, the message names the part.** It gave the number of a file. When the
+  store only doesn't answer, the app no longer says that parts are missing.
+- "Its 1 layout are kept" is "Its layout is kept".
+
 ### Fixed — windows and the keyboard
 - **"Open…" has a search.** It finds names, folders and people, also without the dash: "rtu07" finds "RTU-07". The cursor is
   in it already, and Enter opens the layout when only one is left. With 300 layouts the list was 22 screens long.

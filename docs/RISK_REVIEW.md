@@ -642,3 +642,18 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Search:** `lib/finds.ts` ignores dashes, spaces and capitals. While somebody searches, all folders are open.
 - **Rule:** a new window is a `Modal`; a button that shows only a symbol gets an `aria-label`.
 - **Guard:** `finds.test.ts`; on the screen 27a-27d, 31a, 31b, 38a, 38b of the real-use test.
+
+## R6-20. Messages were written for programmers, and half of a long one was cut off — ✅ FIXED (2026-12-25)
+- **Why:** every `catch` showed `error.message`, whatever threw it: the browser, the database client, ezdxf.
+- **Fix:** `lib/why.ts` is the only place that turns an error into a sentence. Texts written for people are thrown as
+  `Plain`; four known reasons have a sentence of their own; all others keep their words behind "show the admin this".
+- **The DXF service** shows its `detail` to people, so `app.py` holds no path and no exception text there; those go to the
+  log. `refusal` in `dxfClient.ts` never shows the web page of a host in front of it.
+- **"Missing" was a guess:** `store.path` took every answer but 200 for "not there", so one bad minute of the storage told
+  people to upload good parts again. `StoreUnavailable` is a case of its own now.
+- **A file that can't be used was stored first and read later.** It is read first now. A part that can't be stored for
+  good is refused, too: the local copy on the free host is gone after the next restart.
+- **Where the message stands:** over the drawing, right under the top bar, so nothing jumps. A ✓ and a message about an
+  edit (`edit: true`) go with the next change; one about the server stays until it is closed.
+- **Rule:** `setStatus` with a sentence for people, or `why(e)`. Never `e.message`.
+- **Guard:** `why.test.ts`, `dxfClient.test.ts`, `service/test_upload.py`; on the screen 30a-30e, 31c, 31d, 45a.

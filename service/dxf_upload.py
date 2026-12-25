@@ -8,6 +8,9 @@ on export. Units are normalized: if $INSUNITS is unset we flag it for the UI
 """
 from __future__ import annotations
 
+import logging
+import os
+import tempfile
 from typing import Any
 
 import ezdxf
@@ -17,23 +20,42 @@ from ezdxf.addons.drawing import svg as ezsvg
 
 import store
 
+log = logging.getLogger("uvicorn.error")
+
+
+class NotReadable(ValueError):
+    """This isn't a DXF that can be read. The text is for the person who uploads it."""
+
+
+def _read(data: bytes):
+    if data[:4] == b"AC10":  # a DWG starts with its version: AC1015, AC1032, …
+        raise NotReadable("This is a DWG file with the ending .dxf. Save it as DXF in your CAD program and upload that file.")
+    # from a file: ezdxf.readfile finds the encoding ($DWGCODEPAGE / BOM) reliably, unlike decoding bytes ourselves
+    fd, name = tempfile.mkstemp(suffix=".dxf")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return ezdxf.readfile(name)
+    except Exception as exc:
+        log.warning("upload refused: %s", exc)  # for us only: it has a path of this computer in it
+        raise NotReadable("This file can't be read as DXF. Save it again as DXF in your CAD program, then upload that file.") from exc
+    finally:
+        os.unlink(name)
+
 
 def process_upload(data: bytes) -> dict[str, Any]:
-    # Store first, then readfile from disk — ezdxf.readfile detects the DXF
-    # encoding ($DWGCODEPAGE / BOM) reliably, unlike decoding bytes ourselves.
-    block_id = store.put(data)
-    doc = ezdxf.readfile(str(store.path(block_id)))
+    doc = _read(data)
     msp = doc.modelspace()
 
     insunits = int(doc.header.get("$INSUNITS", 0))
     ext = bbox.extents(msp, fast=False)
     if not ext.has_data:
-        return {"ok": False, "error": "No drawable geometry found in DXF."}
+        return {"ok": False, "error": "There is nothing to see in this DXF. The part must be in the model space, not in a layout tab."}
 
     width_mm = round(ext.size.x, 3)
     height_mm = round(ext.size.y, 3)
     if width_mm <= 0 or height_mm <= 0:  # e.g. a single line: nothing that can be placed
-        return {"ok": False, "error": f"This drawing is {width_mm} x {height_mm} mm. A part needs a width and a height."}
+        return {"ok": False, "error": f"This drawing is {width_mm} × {height_mm} mm. A part needs a width and a height."}
 
     # DIN-rail datum from the DXF's own origin: engineers place 0,0 on the rail
     # line, so the distance from the part's TOP (extmax.y, +y is up) down to y=0 is
@@ -52,7 +74,7 @@ def process_upload(data: bytes) -> dict[str, Any]:
 
     return {
         "ok": True,
-        "block_ref": block_id,
+        "block_ref": store.put(data),  # only now: a file that can't be used isn't kept
         "width_mm": width_mm,
         "height_mm": height_mm,
         # rail datum from the DXF origin (null → the editor defaults to the centre)

@@ -7,6 +7,7 @@ and restrict CORS to the frontend domain (CLAUDE.md §5, SKILL.md §7 invariant 
 from __future__ import annotations
 
 import io
+import logging
 import os
 import re
 from typing import Any
@@ -21,6 +22,12 @@ import dxf_build
 import dxf_upload
 import store
 from auth import require_user, auth_enabled, require_auth_configured
+
+log = logging.getLogger("uvicorn.error")
+
+# The `detail` of a refusal is shown to people as it is: say what happened and what to do, never a path or an
+# exception text. What only we need goes to the log.
+STORE_AWAY = "The store for the part drawings doesn't answer. Try again in a minute."
 
 app = FastAPI(title="Cabinet Layout — ezdxf service", version="0.1.0")
 
@@ -66,7 +73,7 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 @app.post("/upload")
 async def upload(file: UploadFile = File(...), _user: str | None = Depends(require_user)) -> dict[str, Any]:
     if not file.filename or not file.filename.lower().endswith(".dxf"):
-        raise HTTPException(400, "Expected a .dxf file.")
+        raise HTTPException(400, "This is not a .dxf file.")
     chunks: list[bytes] = []
     total = 0
     while True:
@@ -75,15 +82,21 @@ async def upload(file: UploadFile = File(...), _user: str | None = Depends(requi
             break
         total += len(chunk)
         if total > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "DXF too large (max 20 MB). A real equipment part is well under 1 MB.")
+            raise HTTPException(413, "This file is bigger than 20 MB. The drawing of one part is usually under 1 MB: save only the part as DXF.")
         chunks.append(chunk)
     data = b"".join(chunks)
     try:
         result = dxf_upload.process_upload(data)
-    except Exception as exc:  # surface parse errors honestly, never guess
-        raise HTTPException(422, f"Could not parse DXF: {exc}") from exc
-    if not result.get("ok"):
-        raise HTTPException(422, result.get("error", "Upload failed."))
+    except dxf_upload.NotReadable as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except store.StoreUnavailable as exc:
+        log.warning("upload: store %s", exc)
+        raise HTTPException(503, STORE_AWAY) from exc
+    except Exception as exc:
+        log.exception("upload")
+        raise HTTPException(500, f"This drawing couldn't be measured ({type(exc).__name__}).") from exc
+    if not result["ok"]:
+        raise HTTPException(422, result["error"])
     return result
 
 
@@ -101,7 +114,10 @@ def get_block(block_id: str, _user: str | None = Depends(require_user)) -> FileR
     try:
         p = store.path(block_id)
     except store.BlockNotFoundError:
-        raise HTTPException(404, "Block not found — re-upload that part, then try again.") from None
+        raise HTTPException(404, "The drawing of this part is not on the server any more. Upload its DXF again.") from None
+    except store.StoreUnavailable as exc:
+        log.warning("block: store %s", exc)
+        raise HTTPException(503, STORE_AWAY) from exc
     return FileResponse(p, media_type="application/dxf",
                         filename=f"{block_id}.dxf")
 
@@ -137,16 +153,19 @@ def export(req: ExportRequest, _user: str | None = Depends(require_user)) -> Res
         # or corrupt library) — reject cleanly, never let it reach the filesystem.
         raise HTTPException(400, f"Invalid block reference in the layout ({exc}).") from exc
     except store.BlockNotFoundError as exc:
-        # an uploaded part's block isn't in storage (uploaded before Storage backing
-        # was live, then the cache was wiped). Tell the user what to do — re-upload it.
+        # uploaded before Storage backing was live, then the cache was wiped. The web puts the name of
+        # the part here instead of "a part (block …)": this service doesn't know which one people see
         raise HTTPException(
             422,
-            f"An uploaded equipment part is missing from storage ({exc}). "
-            "Re-upload that part (its block was stored before durable storage was "
-            "enabled), then export again.",
+            f"The drawing of a part (block {exc}) is not on the server any more. "
+            "Upload its DXF again and use the new part in its place, then export again.",
         ) from exc
+    except store.StoreUnavailable as exc:
+        log.warning("export: store %s", exc)
+        raise HTTPException(503, STORE_AWAY) from exc
     except Exception as exc:  # return a clean error (CORS-headed), never a raw crash
-        raise HTTPException(500, f"DXF assembly failed: {exc}") from exc
+        log.exception("export")
+        raise HTTPException(500, f"The DXF couldn't be put together ({type(exc).__name__}: {exc}).") from exc
     name = _safe_filename(str(req.model.get("project", {}).get("name", "layout")))
     return Response(
         content=data,

@@ -5,6 +5,7 @@
  */
 import { supabase } from "../lib/supabaseClient";
 import { changed } from "./changed";
+import { why } from "../lib/why";
 import { rowToItem, type LibraryRow } from "./libraryStore";
 import { SEED_LIBRARY } from "../model/library";
 import { usedKeys } from "../model/resolve";
@@ -151,23 +152,25 @@ export interface LoadedProject {
   row: OpenRow;
 }
 
-/** Load a layout + its carried library; stamps project.id with the row id. */
-export async function loadProject(id: string): Promise<LoadedProject | null> {
+/** Load a layout + its carried library; stamps project.id with the row id. Value null = there is none (deleted). */
+export async function loadProject(id: string): Promise<Answer<LoadedProject | null>> {
   if (!supabase) return null;
   const { data, error } = await supabase.from("projects")
     .select("layout,library,updated_at,folder_id,updater:profiles!projects_updated_by_fkey(display_name)")
     .eq("id", id).maybeSingle();
-  if (error || !data) return null;
+  if (error) return null;
+  if (!data) return { value: null };
   const row = data as { layout: LayoutModel; library: Library | null; updated_at: string; folder_id: string | null; updater: Embed };
   if (row.layout?.project) row.layout.project.id = id;
-  return {
+  return { value: {
     model: row.layout, library: row.library ?? {},
     row: { id, folderId: row.folder_id ?? null, base: { updatedAt: row.updated_at, updatedByName: embedName(row.updater) } },
-  };
+  } };
 }
 
 export type SaveResult =
   | { id: string; updatedAt: string }
+  /** nothing was stored; why, in words for people */
   | { error: string }
   /** someone else saved after we loaded — caller must warn (reload / overwrite). */
   | { conflict: RowVersion }
@@ -202,7 +205,7 @@ export async function saveProject(
       const { data, error } = await supabase.from("projects").update(row)
         .eq("id", existingId).eq("updated_at", base.updatedAt) // compare-and-set guard
         .select("id").maybeSingle();
-      if (error) return { error: error.message };
+      if (error) return { error: why(error) };
       if (data) {
         await writeRevision(existingId, row, userId); // history, best-effort
         await logEvent(existingId, row.name, "saved"); // audit, best-effort
@@ -216,7 +219,7 @@ export async function saveProject(
     return cur.version ? { conflict: cur.version } : { deleted: true };
   }
   const { data, error } = await supabase.from("projects").insert({ ...row, owner: userId }).select("id").single();
-  if (error) return { error: error.message };
+  if (error) return { error: why(error) };
   const newId = (data as { id: string }).id;
   await writeRevision(newId, row, userId); // history, best-effort
   await logEvent(newId, row.name, "created"); // audit, best-effort
@@ -321,7 +324,7 @@ async function readVersion(id: string): Promise<{ version: RowVersion | null } |
   const { data, error } = await supabase.from("projects")
     .select("updated_at,updater:profiles!projects_updated_by_fkey(display_name)")
     .eq("id", id).maybeSingle();
-  if (error) return { error: error.message };
+  if (error) return { error: why(error) };
   const r = data as { updated_at: string; updater: Embed } | null;
   return { version: r && { updatedAt: r.updated_at, updatedByName: embedName(r.updater) } };
 }

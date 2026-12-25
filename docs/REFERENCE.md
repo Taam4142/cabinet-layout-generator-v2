@@ -120,7 +120,7 @@ cabinet-layout-generator-v2/
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
-│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken · finds (search) ·
+│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken · finds (search) · why (errors in words for people) ·
 │     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·
 │     │                            backupHealth (admin backup-age chip logic, tested)
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)
@@ -130,7 +130,7 @@ cabinet-layout-generator-v2/
    ├─ dxf_build.py                 deterministic assembler — the ONE top-left↔bottom-left flip; AMR sheet + BOM tabs
    ├─ dxf_upload.py                measure bbox + rail datum from DXF origin + SVG preview
    ├─ store.py · auth.py           Storage block store (block-id validated) · JWT verify (HS256 + JWKS, fail-closed)
-   ├─ test_build.py · test_auth.py · test_upload_rail.py · test_block.py   harnesses — all run in CI
+   ├─ test_build.py · test_auth.py · test_upload_rail.py · test_upload.py · test_block.py   harnesses — all run in CI
    └─ render.yaml · .env.example   (generated, untracked: _blocks/ · out_service.* · __pycache__)
 ```
 

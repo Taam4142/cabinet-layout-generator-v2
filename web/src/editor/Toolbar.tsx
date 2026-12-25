@@ -21,6 +21,7 @@ interface Props {
   ready: boolean;
   dirty: boolean;
   status: Status;
+  onCloseMessage: () => void;
   busy: boolean;
   /** how many mistakes the layout has; the button leads to the list */
   mistakes: number;
@@ -65,7 +66,7 @@ interface Props {
 }
 
 export default function Toolbar({
-  model, auth, ready, dirty, status, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
+  model, auth, ready, dirty, status, onCloseMessage, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
   zoom, alignEnabled, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
@@ -128,9 +129,9 @@ export default function Toolbar({
         <span className="group">
           <button type="button" className={`svc svc-${svc}`} onClick={onCheckSvc}
             title={
-              svc === "online" ? "ezdxf service online — DXF upload/export available (click to re-check)"
-                : svc === "offline" ? "ezdxf service offline — DXF disabled; PDF/PNG/SVG still work (click to retry)"
-                  : "checking ezdxf service…"
+              svc === "online" ? "Works: you can upload and export DXF. Click to check again."
+                : svc === "offline" ? "It doesn't answer: no upload and no Export DXF now. PDF, PNG and SVG work. Click to check again."
+                  : "Asking the service…"
             }>
             <span className="dot" /> DXF service: {svc}
           </button>
@@ -170,8 +171,7 @@ export default function Toolbar({
             : "These changes are not in a file yet. ⬇ saves them."}>● unsaved</span>
         )}
         {status.kind === "busy" && <span className="status">… {status.label}</span>}
-        {status.kind === "done" && !dirty && <span className="status ok">✓ {status.label}</span>}
-        {status.kind === "error" && <span className="status err" title={status.message}>✗ {status.message}</span>}
+        {status.kind === "done" && <span className="status ok">✓ {status.label}</span>}
         <span className="group">
           {cloudEnabled && ready && auth.profile ? (
             <span className="acct">
@@ -191,6 +191,14 @@ export default function Toolbar({
           )}
         </span>
       </div>
+
+      {/* over the drawing, so that nothing moves and nothing is cut off */}
+      {status.kind === "error" && (
+        <p className="notice" role="alert">
+          <span>✗ {status.message}</span>
+          <button type="button" title="Close" aria-label="Close this message" onClick={onCloseMessage}>✕</button>
+        </p>
+      )}
     </header>
   );
 }

@@ -14,7 +14,7 @@ import {
   listProjects, loadProject, saveProject, deleteProject,
   listRevisions, loadRevision, getProjectVersion, listProjectEvents,
   listFolders, createFolder, renameFolder, deleteFolder, moveProject,
-  type OpenRow, type RowVersion, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
+  type LoadedProject, type OpenRow, type RowVersion, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
 } from "./projectStore";
 import { finishTyping } from "../editor/finishTyping";
 import type { Selection } from "../editor/FabricStage";
@@ -24,7 +24,8 @@ export type Status =
   | { kind: "idle" }
   | { kind: "busy"; label: string }
   | { kind: "done"; label: string }
-  | { kind: "error"; message: string };
+  /** `edit`: about a change of the drawing, so the next change makes it old */
+  | { kind: "error"; message: string; edit?: boolean };
 
 /** A layout on its way into the editor; `row` = its cloud row (null: a file, a new layout). */
 export interface Incoming { model: LayoutModel; library: Library; row: OpenRow | null }
@@ -129,9 +130,15 @@ export function useCloudProjects({
     setListsFailed(!projs || !folds);
   });
 
+  /** A saved layout, or why there is none. */
+  async function fetchLayout(id: string): Promise<LoadedProject | string> {
+    const answer = await loadProject(id);
+    return answer ? answer.value ?? "Somebody deleted this layout." : "The layout didn't load: the server didn't answer. Try again.";
+  }
+
   async function doOpenCloud(id: string) {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
-    if (await open(async () => (await loadProject(id)) ?? "Couldn't load that layout.")) {
+    if (await open(() => fetchLayout(id))) {
       setProjectsOpen(false);
       setStatus({ kind: "done", label: "Opened" });
     }
@@ -148,7 +155,7 @@ export function useCloudProjects({
     const mine = opened.current;
     const r = await busyWhile("Saving", () => saveProject(doc.model, doc.parts, sharedKeys, me.id, row?.id ?? null, base));
     if (opened.current !== mine) return; // another layout is open now: this answer isn't about it
-    if ("error" in r) { setStatus({ kind: "error", message: `Save failed: ${r.error}` }); return; }
+    if ("error" in r) { setStatus({ kind: "error", message: `Not saved. ${r.error}` }); return; }
     if ("deleted" in r) { await saveAgain(me.id); return; }
     if ("conflict" in r) {
       const who = r.conflict.updatedByName || "someone";
@@ -161,11 +168,11 @@ export function useCloudProjects({
         `Cancel = keep your work in the editor without saving — you can ⬇ download it, or Open theirs.`,
       );
       if (overwrite) await saveCloud(r.conflict); // base now matches → succeeds
-      else setStatus({ kind: "error", message: base ? `Not saved — ${who} has a newer version.` : "Not saved." });
+      else setStatus({ kind: "error", message: base ? `Not saved: ${who} has a newer version.` : "Not saved." });
       return;
     }
     setRow({ id: r.id, folderId: row?.folderId ?? null, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
-    setStatus({ kind: "done", label: "Saved" });
+    if (now.current === doc) setStatus({ kind: "done", label: "Saved" });
     setCleanDoc(doc); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
   }
 
@@ -187,7 +194,7 @@ export function useCloudProjects({
     const mine = opened.current;
     const r = await busyWhile("Saving", () => insert(doc, userId, row?.folderId ?? null));
     if (opened.current !== mine) return;
-    if (!("id" in r)) { setStatus({ kind: "error", message: `Save failed: ${"error" in r ? r.error : "try again"}` }); return; }
+    if (!("id" in r)) { setStatus({ kind: "error", message: `Not saved. ${"error" in r ? r.error : "Try again."}` }); return; }
     setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: auth.profile?.display_name || auth.email } });
     setStatus({ kind: "done", label: "Saved as a new layout" });
     setCleanDoc(doc);
@@ -206,7 +213,7 @@ export function useCloudProjects({
     const folder = row?.folderId ?? null; // the copy lands in the same folder
     const mine = opened.current;
     const r = await busyWhile("Copying", () => insert(copy, me.id, folder));
-    if (!("id" in r)) { setStatus({ kind: "error", message: `Copy failed: ${"error" in r ? r.error : "try again"}` }); return; }
+    if (!("id" in r)) { setStatus({ kind: "error", message: `Not copied. ${"error" in r ? r.error : "Try again."}` }); return; }
     if (opened.current !== mine) return;
     // the editor is now on the copy: its name in every Undo step, edits made meanwhile stay
     rewrite(renamed);
@@ -223,11 +230,11 @@ export function useCloudProjects({
     if (input == null) return;
     const name = input.trim() || `Copy of ${p.name || "Untitled"}`;
     const problem = await busyWhile("Copying", async () => {
-      const src = await loadProject(p.id);
-      if (!src) return "Couldn't read that layout to copy.";
+      const src = await fetchLayout(p.id);
+      if (typeof src === "string") return src;
       const copy = { ...src.model, project: { ...src.model.project, name } };
       const r = await saveProject(copy, src.library, sharedKeys, me.id, null, null);
-      if (!("id" in r)) return "Copy failed.";
+      if (!("id" in r)) return `Not copied. ${"error" in r ? r.error : "Try again."}`;
       if (p.folder_id) await moveProject(r.id, p.folder_id); // same folder
       return null;
     });
@@ -251,7 +258,7 @@ export function useCloudProjects({
     const { id, folderId } = historyFor;
     const ok = await open(async () => {
       const [rev, base] = await Promise.all([loadRevision(revId), getProjectVersion(id)]); // base: for the save guard
-      return rev ? { ...rev, row: { id, folderId, base } } : "Couldn't load that version.";
+      return rev ? { ...rev, row: { id, folderId, base } } : "That version didn't load: the server didn't answer. Try again.";
     }, { keepDirty: true });
     if (ok) {
       setHistoryFor(null);
@@ -283,7 +290,7 @@ export function useCloudProjects({
     const input = window.prompt("New folder name", "New folder");
     if (input == null || !input.trim()) return;
     const id = await busyWhile("Creating the folder", () => createFolder(input.trim(), me.id));
-    if (!id) { setStatus({ kind: "error", message: "Couldn't create the folder." }); return; }
+    if (!id) { setStatus(refused(`The folder "${input.trim()}" was not made`)); return; }
     await loadLists();
   }
   async function doRenameFolder(f: Folder) {
@@ -299,7 +306,7 @@ export function useCloudProjects({
       return;
     }
     if (!window.confirm(count > 0
-      ? `Delete folder "${f.name}"? Its ${count} layout${count > 1 ? "s" : ""} are kept and moved to Unfiled.`
+      ? `Delete folder "${f.name}"? ${count > 1 ? `Its ${count} layouts are` : "Its layout is"} kept and moved to Unfiled.`
       : `Delete folder "${f.name}"?`)) return;
     const ok = await busyWhile("Deleting", () => deleteFolder(f.id));
     if (ok) setRow((r) => (r?.folderId === f.id ? { ...r, folderId: null } : r));

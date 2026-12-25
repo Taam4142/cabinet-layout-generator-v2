@@ -10,6 +10,7 @@ import { newCustomPart } from "./model/confirm";
 import type { Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { cloudEnabled } from "./lib/supabaseClient";
+import { why } from "./lib/why";
 import { projectLocal, snapshotOf } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
@@ -62,9 +63,15 @@ const withoutKey = (lib: Library, key: string): Library => { const c = { ...lib 
 
 export default function App() {
   // the open layout: the drawing + the parts only this layout has. Undo covers both.
-  const { present: doc, commit, reset, rewrite, undo, redo, canUndo, canRedo } =
+  const { present: doc, commit: step, undo: stepBack, redo: stepForward, reset, rewrite, canUndo, canRedo } =
     useHistory<LayoutDoc>(() => ({ model: newModel("Untitled", "tall_floor"), parts: {} }));
   const { model, parts } = doc;
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // every change of the drawing goes through here: a ✓ and a message about the change before are old then
+  const changing = useCallback(() => setStatus((s) => (s.kind === "done" || (s.kind === "error" && s.edit) ? { kind: "idle" } : s)), []);
+  const commit: typeof step = useCallback((f, again) => { changing(); step(f, again); }, [changing, step]);
+  const undo = () => { changing(); stepBack(); };
+  const redo = () => { changing(); stepForward(); };
   const auth = useAuth();
   const ready = auth.status === "ready"; // signed in + allow-listed
   const catalog = useSharedParts(auth); // the shared parts (library_items)
@@ -83,7 +90,6 @@ export default function App() {
   const [fitNonce, setFitNonce] = useState(0);
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
   const [paper, setPaper] = useState<Paper>("A3");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [upload, setUpload] = useState<Upload>({ status: "idle" });
   const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
@@ -145,7 +151,7 @@ export default function App() {
   async function doOpenFile() {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
     const res = await pickLayoutFile();
-    if (!res) { setStatus({ kind: "error", message: "Couldn't read that file." }); return; }
+    if (!res) { setStatus({ kind: "error", message: "This isn't a layout file. Choose one that was made with ⬇: its name ends with .json." }); return; }
     await cloud.open(async () => ({ ...res, row: null }));
   }
 
@@ -177,7 +183,7 @@ export default function App() {
   const lastRowEdit = useRef<RowHeightEdit | null>(null);
   function doRowHeight(index: number, v: number, again: boolean) {
     const problem = rowHeightProblem(model, index, v, rowMode);
-    if (problem) { setStatus({ kind: "error", message: problem }); return; }
+    if (problem) { setStatus({ kind: "error", message: problem, edit: true }); return; }
     lastRowEdit.current = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
     set(lastRowEdit.current.after, again);
   }
@@ -219,7 +225,7 @@ export default function App() {
     if (!insertFor) return;
     const r = insertBeside(model, library, { kind: insertFor.kind, id: insertFor.id }, side, libKey, count);
     setInsertFor(null);
-    if (!r) { setStatus({ kind: "error", message: "Couldn't insert — part or anchor not found." }); return; }
+    if (!r) { setStatus({ kind: "error", message: "Nothing was put in: the part, or the one beside it, is gone.", edit: true }); return; }
     set(r.model);
     setSelections([{ id: r.ids[0], kind: "element" }]);
   }
@@ -230,14 +236,14 @@ export default function App() {
       cap_start_key: spec.capStart || null,
       cap_end_key: spec.capEnd || null,
     });
-    set(settle(m2, { id, kind: "group" }));
+    settle(m2, { id, kind: "group" }, set);
   }
-  /** Something new was added: put it on a free place and select it. */
-  function settle(m: LayoutModel, added: Selection, lib = library): LayoutModel {
+  /** Something new was added: put it on a free place and select it. `put` makes the edit. */
+  function settle(m: LayoutModel, added: Selection, put: (m: LayoutModel) => void, lib = library) {
     const free = toFreeSpot(m, lib, added.id, selections.length === 1 ? selections[0].id : null);
-    if (!free) setStatus({ kind: "error", message: "No free place on the plate for this. It is at the top left now, on top of other things." });
+    put(free ?? m);
     setSelections([added]);
-    return free ?? m;
+    if (!free) setStatus({ kind: "error", message: "No free place on the plate for this. It is at the top left now, on top of other things.", edit: true });
   }
   function doAddDuct(orientation: "horizontal" | "vertical") {
     const { model: m2, id } = addDuct(model, orientation);
@@ -329,17 +335,19 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  async function run(label: string, fn: () => void | Promise<void>) {
+  /** Make a file. `what` = its name in the messages. */
+  async function make(what: string, work: () => void | Promise<void>, label = `Making the ${what}`) {
     setStatus({ kind: "busy", label });
-    try { await fn(); setStatus({ kind: "done", label }); }
-    catch (e) { setStatus({ kind: "error", message: e instanceof Error ? e.message : String(e) }); }
+    try { await work(); setStatus({ kind: "done", label: `${what} downloaded` }); }
+    catch (e) { setStatus({ kind: "error", message: `The ${what} was not made. ${why(e)}` }); }
   }
+  const waking = svc === "online" ? undefined : "Waking the DXF service, up to a minute"; // it sleeps when nobody uses it
   const busy = status.kind === "busy";
   const problem = status.kind === "error" ? status.message : null; // a window in front hides the top bar, so it shows it too
 
   function addPart(libKey: string) {
     const { model: m2, id } = addElement(model, libKey, library);
-    set(settle(m2, { id, kind: "element" }));
+    settle(m2, { id, kind: "element" }, set);
   }
 
   /** Save edits to a library part — name, category, and BOM fields (the same fields
@@ -405,7 +413,7 @@ export default function App() {
     if (!window.confirm(`Delete ${name} from the shared library, for everyone?\n\n` +
       "No saved layout uses it now. Older versions in History may: they would show a red box in its place.")) return;
     if (!(await cloud.busyWhile("Deleting", () => deleteLibraryItem(libKey)))) {
-      setStatus({ kind: "error", message: `${name} was not deleted.` });
+      setStatus({ kind: "error", message: `${name} was not deleted: the server said no or didn't answer.` });
       return;
     }
     catalog.store.change((s) => withoutKey(s, libKey));
@@ -426,7 +434,7 @@ export default function App() {
     const key = `custom_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const item = newCustomPart(key);
     const { model: m2, id } = addElement(model, key, { [key]: item });
-    setWithPart(settle(m2, { id, kind: "element" }, { ...library, [key]: item }), item);
+    settle(m2, { id, kind: "element" }, (m) => setWithPart(m, item), { ...library, [key]: item });
   }
 
   async function handleFile(file: File) {
@@ -435,7 +443,7 @@ export default function App() {
       const result = await uploadDxf(file);
       setUpload({ status: "confirm", result, name: file.name.replace(/\.dxf$/i, "") });
     } catch (e) {
-      setUpload({ status: "error", message: e instanceof Error ? e.message : String(e) });
+      setUpload({ status: "error", message: `"${file.name}" was not added. ${why(e)}` });
     }
   }
   async function confirmUpload(name: string, shared: boolean, band: number, meta: BomMeta, railOffsetMm: number) {
@@ -458,14 +466,14 @@ export default function App() {
       if (ok) {
         catalog.store.change((s) => ({ ...s, [key]: item }));
         rewrite((d) => (d.parts[key] ? { ...d, parts: withoutKey(d.parts, key) } : d)); // the catalog has it now
-      } else setStatus({ kind: "error", message: "Added here, but couldn't add to the shared library." });
+      } else setStatus({ kind: "error", message: `"${name}" is in this layout, but not in the shared library: the server said no or didn't answer. Upload it again to share it.` });
     }
   }
 
   return (
     <div className="app">
       <Toolbar
-        model={model} auth={auth} ready={ready} dirty={dirty} status={status} busy={busy}
+        model={model} auth={auth} ready={ready} dirty={dirty} status={status} onCloseMessage={() => setStatus({ kind: "idle" })} busy={busy}
         mistakes={mistakes(issues)} onMistakes={() => document.getElementById("validation")?.scrollIntoView()}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
@@ -473,21 +481,21 @@ export default function App() {
         onRename={renameProject} onNew={doNewProject} onOpenProjects={cloud.openProjectsModal}
         onSave={cloud.doSaveCloud} onSignOut={doSignOut} onDuplicate={cloud.doDuplicateCurrent}
         onDownload={doDownload} onOpenFile={doOpenFile}
-        onBundle={() => run("Bundle", () => downloadBundle(model, library))}
+        onBundle={() => make("Bundle", () => downloadBundle(model, library), waking)}
         shareableId={cloud.row?.id ?? null} onShare={() => setShowShare(true)}
         onUndo={undo} onRedo={redo} onZoom={setZoom} onFit={() => setFitNonce((n) => n + 1)}
         onAlign={setAlignEnabled} onCheckSvc={checkSvc}
         onDxfScale={setDxfScale} onPaper={setPaper}
-        onExportDxf={() => run("DXF (waking service)", () => exportDxf(model, library, dxfScale))}
-        onPdf={() => run("PDF", () => downloadPdf(model, library, paper))}
-        onPng={() => run("PNG", () => downloadPng(model, library, paper))}
-        onSvg={() => run("SVG", () => downloadSvg(model, library))}
+        onExportDxf={() => make("DXF", () => exportDxf(model, library, dxfScale), waking)}
+        onPdf={() => make("PDF", () => downloadPdf(model, library, paper))}
+        onPng={() => make("PNG", () => downloadPng(model, library, paper))}
+        onSvg={() => make("SVG", () => downloadSvg(model, library))}
         onBom={() => setShowBom(true)}
       />
 
       <LibrarySidebar
         library={library} sharedState={catalog.state} onRetryShared={catalog.retry}
-        upload={upload} svcOffline={svc === "offline"}
+        upload={upload} svc={svc}
         onUploadFile={handleFile}
         onUploadError={(message) => setUpload({ status: "error", message })}
         onDismissUploadError={() => setUpload({ status: "idle" })}

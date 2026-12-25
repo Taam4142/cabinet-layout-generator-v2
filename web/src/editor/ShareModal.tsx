@@ -4,7 +4,7 @@
  * The link shows the latest SAVED version, read-only (share/ShareViewer.tsx).
  * A link that exists is never replaced: somebody outside may use it.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getShareToken, shareProject, unshareProject, type Answer } from "../store/projectStore";
 import { newShareToken, shareUrl } from "../lib/shareToken";
 import NoAnswer from "../lib/NoAnswer";
@@ -41,9 +41,16 @@ export default function ShareModal({ projectId, projectName, onClose }: Props) {
     setProblem(ok ? null : "Couldn't revoke the link, so it may still work. Try again.");
     if (ok) { setLink({ value: null }); setCopied(false); }
   }
+  const field = useRef<HTMLInputElement>(null);
   async function copy(t: string) {
-    await navigator.clipboard.writeText(shareUrl(t));
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(shareUrl(t));
+      setCopied(true);
+      setProblem(null);
+    } catch { // the browser may not allow it
+      field.current?.select();
+      setProblem("The browser didn't copy it. The link is marked: press Ctrl+C.");
+    }
   }
 
   const token = link !== "loading" && link?.value;
@@ -64,7 +71,7 @@ export default function ShareModal({ projectId, projectName, onClose }: Props) {
             no editing, no DXF. Revoke it any time.
           </p>
           <div style={{ display: "flex", gap: 8 }}>
-            <input readOnly aria-label="Read-only link" value={shareUrl(token)} style={{ flex: 1 }} onFocus={(e) => e.target.select()} />
+            <input ref={field} readOnly aria-label="Read-only link" value={shareUrl(token)} style={{ flex: 1 }} onFocus={(e) => e.target.select()} />
             <button type="button" onClick={() => copy(token)}>{copied ? "✓ Copied" : "Copy"}</button>
           </div>
           <div className="modal-actions">

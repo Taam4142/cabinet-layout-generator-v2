@@ -14,6 +14,7 @@
 
 .topbar {
   grid-area: top;
+  position: relative; /* for .notice */
   display: flex;
   align-items: center;
   gap: 12px;
@@ -69,8 +70,20 @@
 
 .status { font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status.ok { color: #1a7f37; }
-.status.err { color: #c00; }
 .status.dirty { color: #b45309; font-weight: 600; }
+
+/* what didn't work: right under the top bar, over the drawing, in full */
+.notice {
+  position: absolute; z-index: 50; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: flex-start; gap: 10px; width: max-content; max-width: min(640px, calc(100vw - 24px));
+  margin: 0; padding: 9px 8px 9px 12px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere;
+  border: 1px solid #e6a5a5; border-radius: 8px; background: #fdf0f0; color: #a11a12; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.notice button {
+  flex: none; min-width: 26px; height: 22px; padding: 0; font: inherit; color: inherit;
+  border: 0; border-radius: 4px; background: none; cursor: pointer;
+}
+.notice button:hover { background: rgba(161, 26, 18, 0.12); }
 
 /* library sidebar */
 .library { grid-area: lib; border-right: 1px solid #ddd; background: #fff; overflow: auto; padding: 10px 10px 20px; }
@@ -92,9 +105,9 @@
 .upload-btn:hover { background: #e9f0ff; }
 .upload-btn:disabled { opacity: 0.6; cursor: default; }
 .upload-btn.dragover { background: #dbe8ff; border-style: solid; border-width: 2px; }
-.upload-err { font-size: 11px; color: #c00; margin: 0 0 10px; }
-.upload-err button { font-size: 11px; margin-left: 4px; }
-.upload-hint { font-size: 11px; color: #9a6700; margin: -6px 0 10px; line-height: 1.35; }
+.upload-err { font-size: 12px; line-height: 1.4; color: #b42318; margin: 0 0 10px; overflow-wrap: anywhere; }
+.upload-err button { font-size: 12px; margin-left: 4px; }
+.upload-hint { font-size: 12px; color: #7a5200; margin: -4px 0 10px; line-height: 1.4; }
 
 /* windows (editor/Modal.tsx): a <dialog>, the browser puts it in the middle */
 .modal {
