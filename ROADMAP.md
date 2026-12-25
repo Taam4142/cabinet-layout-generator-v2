@@ -69,7 +69,7 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 
 ## Backlog (deferred, in rough priority order)
 
-### What the real-use test found (2026-12-25) — being fixed now
+### What the real-use test found (2026-12-25) — ✅ DONE, one step by the engineer is left
 45 numbers in the engineer's report (steps and causes are there). 46–49 come from a second list, written for the same
 version (`5355c4f`): 23 of its 27 points were in the report already. 50–55 were found while fixing.
 **"Continue to fix" (engineer, 2026-12-25).**
@@ -113,7 +113,5 @@ code/test/deploy) in [docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md); r
   + README. Pure core `model/bundle.ts`; `test_block.py` harness in CI.
 
 ### Smaller polish / known limitations
-- Uploaded-SVG overlay can sit slightly off the footprint box for some parts (canvas only;
-  DXF export is exact).
 - Service free-tier cold start ("waking service…"); keep-alive cron mitigates but Render still
   sleeps — a missing-block export now returns a clear 422 (re-upload hint).

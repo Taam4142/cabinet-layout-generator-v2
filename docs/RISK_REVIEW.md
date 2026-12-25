@@ -733,9 +733,12 @@ The engineer chose the order: lost work first. The theme: every function was rig
   something that isn't selected pushes the view; a tap (under 8 px) selects. `fingers.ts` takes over when a second finger comes:
   what the first one began is put back, and the canvas doesn't hear of the second. The same when the system takes the finger
   away (`pointercancel`, which Fabric doesn't know).
+- **Fix, sizes for a finger:** every field has letters of 16 px (an iPhone zooms the page into a smaller one) and every button is 36 px
+  high. The rule for the fields has `!important`: without it the rules of the single fields won, and it counted nearly nowhere.
+  The last full run of the test found that.
 - **Not possible with a finger:** selecting several parts one by one (there is "Select row"), and dragging a part out of the
   library (a tap adds it).
-- **Guard:** `fingers.test.ts`; on the screen 37a-37g, 42a-42c, 43a of the real-use test, with touches as the browser sends them.
+- **Guard:** `fingers.test.ts`; on the screen 37a-37h, 42a-42c, 43a of the real-use test, with touches as the browser sends them.
   **Not tested on a real phone.**
 
 ## R6-26. Light texts, "Sign out", the name of the tab — ✅ FIXED (2026-12-25)

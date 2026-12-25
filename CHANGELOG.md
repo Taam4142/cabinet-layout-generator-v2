@@ -45,6 +45,8 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **Fingers do what you expect.** A tap selects a part and shows its tag, a drag moves the view, two fingers zoom. Only
   what is selected already can be dragged, so no part moves by accident. Before, a drag on an empty place made the whole
   drawing disappear until you pressed Fit.
+- **Fields and the buttons in the windows are big enough for a finger**, and an iPhone doesn't zoom the page any more when you
+  tap a field.
 - **The page behind a share link on a phone:** PDF, PNG and BOM PDF are big enough for a finger, and a long name is shown in
   full. It ended with "…".
 

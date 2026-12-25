@@ -165,7 +165,7 @@ docs/       WORKFLOW · REFERENCE (palette/tree/stack) · RISK_REVIEW · SECURIT
 ## 📦 Project status
 
 **All phases shipped and in real use**, deployed on **Cloudflare Pages + Render + Supabase** (free-tier)
-and twice security-reviewed (posture ~9/10). The AI socket stays off. Remaining backlog: custom domain +
+and security-reviewed (8.2/10 in July 2026, its main findings are fixed since). The AI socket stays off. Remaining backlog: custom domain +
 OAuth hardening (waits on the final domain).
 
 Docs: [PHASE2_SETUP](docs/PHASE2_SETUP.md) (provisioning) · [DEPLOY](DEPLOY.md) · [SECURITY_HARDENING](docs/SECURITY_HARDENING.md) · [WORKFLOW](docs/WORKFLOW.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md).
