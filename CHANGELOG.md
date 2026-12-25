@@ -75,6 +75,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 - Sizes of 0 are refused where you type them, a duct can't be dragged to nothing, and an uploaded DXF without
   a width or a height is refused with its size.
 
+### Fixed — a shared part can't be deleted while a saved layout uses it
+- **Deleting a shared part broke every layout with it, for everybody.** The app only said that this "would"
+  happen. Now it looks into all saved layouts first. If one still uses the part, the part stays, and the app
+  names those layouts.
+- An unused part can still be deleted by an admin. The question says that older versions in History may use it.
+- If the check or the delete gets no answer, or the server says no, the part stays in the list and the app
+  says so. It used to disappear from the screen until the next refresh.
+- **Undo after deleting a part** brings back a drawing that is complete: that layout keeps its own copy.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

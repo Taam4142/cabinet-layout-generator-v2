@@ -4,6 +4,7 @@
  * cloud isn't configured. Rows map 1:1 to a `DxfLibItem`.
  */
 import { supabase } from "../lib/supabaseClient";
+import { byName } from "../model/library";
 import type { DxfLibItem, Library } from "../model/types";
 
 export interface LibraryRow {
@@ -71,9 +72,26 @@ export async function updateLibraryItem(
   return !error;
 }
 
-/** Remove a shared part (admin-only, enforced by RLS). */
+/** The saved layouts that use a shared part: loose, in a set, or as a set's cap. null = no answer, which
+ *  is not the same as "nobody uses it". Layouts are searched where they are: they can be large. */
+export async function layoutsUsing(libKey: string): Promise<{ id: string; name: string }[] | null> {
+  if (!supabase) return [];
+  const projects = supabase.from("projects");
+  const answers = await Promise.all([
+    { elements: [{ lib_key: libKey }] },
+    { groups: [{ lib_key: libKey }] },
+    { groups: [{ cap_start_key: libKey }] },
+    { groups: [{ cap_end_key: libKey }] },
+  ].map((use) => projects.select("id,name").contains("layout", use)));
+  if (answers.some((a) => a.error)) return null;
+  const found = answers.flatMap((a) => a.data as { id: string; name: string }[]);
+  return [...new Map(found.map((p) => [p.id, p])).values()].sort(byName);
+}
+
+/** Remove a shared part. false = it is still there. Only an admin may (RLS), and a refused delete is no
+ *  error for the server: it just deletes nothing, so the deleted rows are what counts. */
 export async function deleteLibraryItem(libKey: string): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("library_items").delete().eq("lib_key", libKey);
-  return !error;
+  const { data, error } = await supabase.from("library_items").delete().eq("lib_key", libKey).select("lib_key");
+  return !error && data.length > 0;
 }

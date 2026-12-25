@@ -16,10 +16,11 @@ import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { useDraft } from "./store/useDraft";
 import { useSharedParts } from "./store/useSharedParts";
-import { addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
+import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
 import { mistakes, validate } from "./model/validate";
 import { listed, placesOf } from "./model/places";
+import { usedKeys } from "./model/resolve";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
   addElement, moveEntity, deleteEntity,
@@ -322,23 +323,47 @@ export default function App() {
     commit((d) => ({ model: m, parts: { ...d.parts, [item.lib_key]: item } }));
   }
 
-  /** Remove a part from the library (and the shared catalog if shared — admin RLS). Not while it is on
-   *  the plate: those places would be left without a part. */
+  /** Remove a part from the library, a shared one for everybody (admins only). Not while a layout uses
+   *  it: those places would be left without a part. */
   async function deleteLibraryPart(libKey: string) {
+    if (cloud.cloudBusy) return;
+    const item = library[libKey];
+    const name = `"${item.name || "(unnamed)"}"`;
     const places = placesOf(model, libKey);
     if (places.length) {
-      window.alert(`"${library[libKey].name || "This part"}" is still on the plate: ${listed(places)}.\n\nDelete it there first, then here.`);
+      window.alert(`${name} is still on the plate: ${listed(places)}.\n\nDelete it there first, then here.`);
       return;
     }
-    if (!window.confirm(sharedLib[libKey]
-      ? "It's a SHARED part and may also be used in other saved projects, whose placements would then break. Delete from the shared library for everyone?"
-      : "Delete this part from the library?")) return;
-    commit((d) => (d.parts[libKey] ? { ...d, parts: withoutKey(d.parts, libKey) } : d));
-    if (sharedLib[libKey]) {
-      catalog.store.change((s) => withoutKey(s, libKey));
-      if (!(await deleteLibraryItem(libKey)))
-        setStatus({ kind: "error", message: "Removed locally, but the shared-library delete was rejected (admin only)." });
+    if (!sharedLib[libKey]) {
+      if (window.confirm(`Delete ${name} from the library?`)) commit((d) => ({ ...d, parts: withoutKey(d.parts, libKey) }));
+      return;
     }
+    if (!auth.profile?.is_admin) { window.alert(`${name} is a shared part. Only an admin can delete it.`); return; }
+
+    const users = await cloud.busyWhile("Checking the saved layouts", () => layoutsUsing(libKey));
+    if (!users) {
+      setStatus({ kind: "error", message: `Couldn't check which layouts use ${name}, so it was not deleted. Try again.` });
+      return;
+    }
+    if (users.length) {
+      const lines = users.slice(0, 10).map((u) => `• ${u.name}${u.id === cloud.row?.id ? " (open here: save it first)" : ""}`);
+      if (users.length > 10) lines.push(`… and ${users.length - 10} more`);
+      window.alert(`${name} was not deleted, because saved layouts still use it:\n\n${lines.join("\n")}\n\nTake it out there first.`);
+      return;
+    }
+    if (!window.confirm(`Delete ${name} from the shared library, for everyone?\n\n` +
+      "No saved layout uses it now. Older versions in History may: they would show a red box in its place.")) return;
+    if (!(await cloud.busyWhile("Deleting", () => deleteLibraryItem(libKey)))) {
+      setStatus({ kind: "error", message: `${name} was not deleted.` });
+      return;
+    }
+    catalog.store.change((s) => withoutKey(s, libKey));
+    // an Undo step may still have it on the plate: that one keeps a copy of its own
+    const without = (d: LayoutDoc): LayoutDoc =>
+      ({ ...d, parts: usedKeys(d.model).has(libKey) ? { ...d.parts, [libKey]: item } : withoutKey(d.parts, libKey) });
+    rewrite(without);
+    setCleanDoc(without); // not an edit
+    setStatus({ kind: "done", label: "Deleted" });
   }
 
   /**

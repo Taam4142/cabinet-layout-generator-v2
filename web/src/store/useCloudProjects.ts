@@ -274,7 +274,7 @@ export function useCloudProjects({
 
   return {
     row, projectsOpen, setProjectsOpen, projectList, folders,
-    collapsedFolders, cloudBusy, historyFor, setHistoryFor,
+    collapsedFolders, cloudBusy, busyWhile, historyFor, setHistoryFor,
     open, openNew, openProjectsModal, doOpenCloud, doSaveCloud, doDuplicateCurrent,
     doDuplicateFromList, openHistory, doRestoreRevision, doDeleteCloud,
     doNewFolder, doRenameFolder, doDeleteFolder, doMoveProject, toggleFolder,

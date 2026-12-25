@@ -94,7 +94,7 @@ request can OOM-kill the service for everyone (real equipment DXFs are < 1 MB).
 20 MB cap (`MAX_UPLOAD_BYTES` in `service/app.py`) — memory stays bounded, one bad file can't OOM
 the instance.
 
-### R5 — Deleting a shared part quietly breaks other projects  ✅ FIXED (mitigated)
+### R5 — Deleting a shared part quietly breaks other projects  ✅ FIXED (mitigated; really fixed in R6-8)
 
 **Why.** The library ✕ delete warns only if the part is placed **in the currently open layout**
 (`App.tsx` — `deleteLibraryPart`). A shared part used by five *saved* projects can be deleted with
@@ -469,3 +469,20 @@ The engineer chose the order: lost work first. The theme: every function was rig
   `marks.test.ts`, which sends every kind of mistake through every export and the whole model.
 - **Still possible:** typing over a number field jumps back when it is empty for a moment (report no. 21).
 - **Guard:** `marks.test.ts`, `bom.test.ts`, `persist.test.ts`, `service/test_build.py` 6f, `test_upload_rail.py`.
+
+## R6-8. Deleting a shared part broke every layout with it, for everybody — ✅ FIXED (2026-12-25)
+- **Why:** the old fix (R5) was one sentence in the question, without saying which layouts. One click on OK
+  took the part out of every saved layout, their History and their share pages.
+- **Decision (engineer, 2026-12-25):** not allowed while a saved layout uses it; the app shows where.
+- **Fix, `layoutsUsing` in `libraryStore.ts`:** four searches inside the saved `layout` JSON (`contains`, no
+  schema change): loose, in a set, start cap, end cap. The layouts are not downloaded. One search without an
+  answer means "unknown", and then nothing is deleted.
+- **`deleteLibraryItem` counts the deleted rows.** A delete that the access rules refuse is no error for the
+  server, it just deletes nothing. The part leaves the screen only after it is really gone.
+- **Undo:** steps that still have the part on the plate get a copy of it into the layout, so the drawing is
+  complete and Save stores the copy with it.
+- **Still possible:** (1) History versions may use a deleted part. The question says so, and such a version
+  opens with a red box and "Use instead" (R6-7). (2) A colleague has the part on the plate but has not saved
+  yet: after their Save it is missing there, also with a red box. (3) Only the app checks. Somebody who
+  deletes the row in the Supabase dashboard is not stopped.
+- **Guard:** `libraryStore.test.ts`.

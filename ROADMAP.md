@@ -55,7 +55,8 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 5. ✅ **Assembler harness in CI** — DONE (2026-07-03): `test_build.py` builds a synthetic sample DXF
    in memory (no OneDrive dep); CI runs it + test_auth + test_upload_rail on every push.
 6. ✅ **Shared-part delete: cross-project warning** — DONE (2026-07-03): static warning for shared
-   parts + cap-aware current-layout check (exact RPC scan a future refinement). → R5
+   parts + cap-aware current-layout check. → R5. Since 2026-12-25 a real check: a part that a saved
+   layout uses can't be deleted. → R6-8
 7. ✅ **Orphaned lib-item cleanup on save** — DONE (2026-07-03): `cleanProjectLocal` drops unplaced
    label-plate/custom items (keeps uploads). → R6
 8. ✅ **Docs refresh + `App.tsx` split** — DONE (2026-07-10); the hardening block is fully closed.
