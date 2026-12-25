@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadSharedProject, type SharedProject } from "../store/projectStore";
 import NoAnswer from "../lib/NoAnswer";
+import { useTabTitle } from "../lib/tabTitle";
 import { why } from "../lib/why";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
@@ -41,6 +42,7 @@ export default function ShareViewer({ token }: { token: string }) {
       : answer ? { kind: "invalid" }
         : now.kind === "loading" ? { kind: "no_answer" } : now)), [token]);
   useEffect(() => { if (cloudEnabled) void load(); }, [load]);
+  useTabTitle(state.kind === "ready" ? state.name : "");
 
   // Render the drawing ONCE per loaded layout — not on every zoom/pan/paper/busy
   // re-render (a big plate is a large SVG to build + encode). Shown via an <img>

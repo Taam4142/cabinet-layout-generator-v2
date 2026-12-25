@@ -10,6 +10,7 @@ import { newCustomPart } from "./model/confirm";
 import type { Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { cloudEnabled } from "./lib/supabaseClient";
+import { useTabTitle } from "./lib/tabTitle";
 import { why } from "./lib/why";
 import { projectLocal, snapshotOf } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
@@ -483,6 +484,8 @@ export default function App() {
       } else setStatus({ kind: "error", message: `"${name}" is in this layout, but not in the shared library: the server said no or didn't answer. Upload it again to share it.` });
     }
   }
+
+  useTabTitle(model.project.name);
 
   function showMistakes() {
     setPane("details");

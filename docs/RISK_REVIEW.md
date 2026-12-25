@@ -737,3 +737,11 @@ The engineer chose the order: lost work first. The theme: every function was rig
   library (a tap adds it).
 - **Guard:** `fingers.test.ts`; on the screen 37a-37g, 42a-42c, 43a of the real-use test, with touches as the browser sends them.
   **Not tested on a real phone.**
+
+## R6-26. Light texts, "Sign out", the name of the tab — ✅ FIXED (2026-12-25)
+- **What was wrong (39, 40, 44):** four greys for quiet texts, the lightest 1.9 : 1 on white. "Sign out" got its white letters from the
+  rule for the blue buttons beside it. Title and icon of the tab were those of the Vite template.
+- **Fix:** one grey for all quiet texts, `#5b6470` (5.2 : 1 or better on every ground in the app). Blue letters on a blue tint
+  are `#235fd1`. `lib/tabTitle.ts` names the tab; after signing out it names no layout.
+- **Guard:** a script of the real-use test measures every text on 30 screens (4.5 : 1, disabled things don't count). A new
+  light grey has to pass that.

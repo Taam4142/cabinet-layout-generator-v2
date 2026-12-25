@@ -10,6 +10,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — texts you could not read, and the browser tab
+- **All quiet texts are dark enough now:** "saved by …", hints, dates, "— empty —", the small ✎ and ✕ beside the parts. The
+  lightest had a contrast of 1.9 : 1, now none is below 4.5 : 1. "Sign out" was white on light grey (1.1 : 1).
+- **The browser tab shows the name of the layout and has its own icon.** It was called "web". With several layouts open
+  you see which tab is which.
+
 ### Fixed — smaller windows, tablet and phone
 - **The top bar has two rows and always the same height.** It had three rows on a laptop, and every message made it higher, so
   the drawing jumped. Buttons that have no room are in a menu: File, Export, More.

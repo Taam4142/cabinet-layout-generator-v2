@@ -11,11 +11,11 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 ### Brand / UI (App.css, auth.css)
 | Role | Hex | Notes |
 |---|---|---|
-| **Primary (action blue)** | `#2f6fed` | buttons, focus, selection, links; hover `#235fd1` |
+| **Primary (action blue)** | `#2f6fed` | buttons, focus, selection, links; hover, and letters on a blue tint `#235fd1` |
 | Primary focus ring | `rgba(47,111,237,.15)` | inputs (`:focus-within`) |
 | Soft-blue fills | `#eef3ff` `#f5f8ff` `#e9f0ff` `#dbe8ff` | hovers, drop-target, list hover |
 | Headings / strong text | `#1a1a1a` | body text `#444`, subheads `#374151` |
-| Muted text | `#6b7280` | fainter `#9aa3af`, placeholder `#b6bcc6`, badge text `#4b5563` |
+| Muted text | `#5b6470` | the only grey for quiet texts, also hints and placeholders; badge text `#4b5563`. Lighter ones can't be read |
 | Borders (grey ramp) | `#e3e3e3` `#ddd` `#eee` `#d6d6d6` `#cfd4dc` `#d0d5dd` `#cfd8e3` | pick the nearest existing one — don't add new greys |
 | Card / panel bg | `#fff`, `#fafafa` | page bg `#eef0f2`, stage bg `#e9ecef` |
 | Folder header | `#f0f3f8` (hover `#e7edf6`), count badge `#dbe3ee` | Open-dialog groups |
@@ -132,7 +132,7 @@ cabinet-layout-generator-v2/
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
-│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken · finds (search) · why (errors in words for people) ·
+│     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · tabTitle · shareToken · finds (search) · why (errors in words for people) ·
 │     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·
 │     │                            backupHealth (admin backup-age chip logic, tested)
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)
