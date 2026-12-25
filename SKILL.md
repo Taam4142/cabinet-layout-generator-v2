@@ -234,7 +234,7 @@ draft the engineer then edits — never required, never the final word.
   cloud projects (compare-and-set guard) + folders + revision history + nightly backups + audit log +
   shared/project-local library (durable Storage blocks) + fail-closed JWT-secured service + keep-alive
   cron. Plus the **drawing-output pipeline**: AMR title-block sheets (measured 1:1 from the real
-  template), the full BOM (CSV / PDF sheet / DXF layout tab), Thai-title support, and real device
+  template), the full BOM (Excel / CSV / PDF sheet / DXF layout tab), Thai-title support, and real device
   linework embedded in exports (define-once/`<use>` so big layouts stay light).
 - **Phase 3 — sharing & portability — DONE.** Revocable read-only **share link** (`?share=<token>` via a
   SECURITY DEFINER exact-token RPC; view + PDF/PNG, no login) + portable **bundle** ZIP (layout JSON +

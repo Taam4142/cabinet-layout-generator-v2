@@ -16,6 +16,7 @@ import { marks } from "../model/marks";
 import { rotatedFootprint } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
 import { stepTag } from "../model/tags";
+import { esc } from "../model/xml";
 import { groupLayout } from "../model/sets";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { ARIAL_CAP_PER_EM } from "../model/sheet";
@@ -53,9 +54,6 @@ export interface RenderOptions {
   /** px per mm for the viewBox scale. Default 1 (viewBox is in mm). */
   unitsPerMm?: number;
 }
-
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
  * The baseline that centres `h`-em capitals on `cy`. Worked out here because the PDF

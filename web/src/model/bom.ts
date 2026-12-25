@@ -21,6 +21,7 @@
 import type { LayoutModel, Library, LibItem } from "./types";
 import { BANDS } from "./library";
 import { collapseTags, tagsOf } from "./tags";
+import { xlsxFiles, type Column } from "./xlsx";
 import { sizeUnconfirmed } from "./confirm";
 
 export interface BomRow {
@@ -135,14 +136,19 @@ export function itemNo(row: BomRow): string {
 
 const dash = (s: string) => (s && s.trim() ? s : "-");
 
-/** The BOM as CSV (header + one row per part). Excel-friendly (CRLF, quoted cells). */
+const COLUMNS: Column[] = [
+  { head: "Item No", width: 20 }, { head: "Description", width: 60 }, { head: "Manufacturer", width: 18 },
+  { head: "Model", width: 26 }, { head: "Qty", width: 6 },
+];
+
+const table = (bom: Bom): (string | number)[][] =>
+  bom.rows.map((r) => [itemNo(r), dash(r.description), dash(r.manufacturer), dash(r.model), r.qty]);
+
+/** The BOM as an Excel file (see xlsx.ts). */
+export const bomToXlsx = (bom: Bom): Record<string, string> => xlsxFiles("BOM", COLUMNS, table(bom));
+
+/** The BOM as CSV for other programs (header + one row per part; CRLF, quoted cells). */
 export function bomToCsv(bom: Bom): string {
-  const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const lines = ["Item No,Description,Manufacturer,Model,Qty"];
-  for (const r of bom.rows) {
-    lines.push(
-      [esc(itemNo(r)), esc(dash(r.description)), esc(dash(r.manufacturer)), esc(dash(r.model)), String(r.qty)].join(","),
-    );
-  }
-  return lines.join("\r\n") + "\r\n";
+  const quoted = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
+  return [COLUMNS.map((c) => c.head), ...table(bom)].map((row) => row.map(quoted).join(",") + "\r\n").join("");
 }

@@ -540,3 +540,16 @@ The engineer chose the order: lost work first. The theme: every function was rig
   touch or keep exactly the distance would get a warning.
 - **Still not checked:** a tag with a letter at the end (K1A) that is used twice.
 - **Guard:** `tags.test.ts`, `overlap.test.ts`, `validate.test.ts`.
+
+## R6-12. Excel changed the parts list when it opened the CSV — ✅ FIXED (2026-12-25)
+- **Why:** a CSV can't say what a cell is, so Excel guesses. Tested with the real Excel (version 16): `1-12` → 01-Dec,
+  `SEP-2` → Sep-02, `00123` → 123, `6E10` → 6.00E+10. A wrong model number in an order is the expensive kind of mistake.
+  Without the UTF-8 mark at the start Thai text was unreadable too.
+- **Decision:** a real Excel file, `model/xlsx.ts` (six small files in a ZIP, no new package: `jszip` was there for the
+  bundle). Every cell says if it is text or a number. Not chosen: tricks inside the CSV such as `="1-12"`. They need a list
+  of everything that Excel might change, and other programs show the trick.
+- **The CSV keeps the plain values** for other programs and got the UTF-8 mark. Opened in Excel it still turns 1-12
+  into a date; the button's tooltip says so.
+- **`model/xml.ts`:** one `esc` for the SVG, the sheets and Excel. It also drops control characters (a text pasted from
+  Word can bring them): one of them made the SVG unreadable and stopped the PNG.
+- **Guard:** `xlsx.test.ts`. The file was opened with Excel 16 once by hand: all texts as typed, no repair message.

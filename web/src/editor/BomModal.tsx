@@ -2,14 +2,13 @@
  * BOM (Bill of Materials) dialog. The top table is the deterministic parts count
  * from the layout (model/bom.ts) — read-only. Below it, "manual BOM-only items"
  * (cabinet, name plates, lamp, fans, outlets) that aren't drawn on the plate but
- * belong on the sheet; those are editable and merge into the table + CSV. All BOM
+ * belong on the sheet; those are editable and merge into the table + exports. All BOM
  * data is human-entered — nothing invented (CLAUDE.md §0/§5).
  */
 import { useEffect, useMemo, useState } from "react";
 import type { LayoutModel, Library, BomExtra } from "../model/types";
-import { buildBom, bomToCsv, itemNo } from "../model/bom";
-import { downloadBomPdf } from "../export/inBrowser";
-import { fileStem } from "../model/filename";
+import { buildBom, itemNo } from "../model/bom";
+import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
 import type { Paper } from "../render/page";
 
 const dash = (s: string) => (s && s.trim() ? s : "-");
@@ -26,7 +25,7 @@ interface Props {
 
 export default function BomModal({ model, library, extras, paper, onChangeExtras, onClose }: Props) {
   const bom = useMemo(() => buildBom(model, library), [model, library]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // what is being made
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -40,28 +39,17 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
     onChangeExtras(extras.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const removeExtra = (id: string) => onChangeExtras(extras.filter((x) => x.id !== id));
 
-  const downloadCsv = () => {
-    const blob = new Blob([bomToCsv(bom)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${fileStem(model.project.name)}_BOM.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const downloadPdf = async () => {
-    setBusy(true);
+  const download = async (what: string, make: () => void | Promise<void>) => {
+    setBusy(what);
     try {
-      await downloadBomPdf(model, library, paper);
+      await make();
     } catch (e) {
-      alert(`BOM PDF failed: ${e instanceof Error ? e.message : e}`);
+      alert(`BOM ${what} failed: ${e instanceof Error ? e.message : e}`);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
+  const blocked = bom.rows.length === 0 || busy !== "";
 
   return (
     <div className="modal-overlay">
@@ -136,9 +124,12 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
 
         <div className="modal-actions">
           <button type="button" className="ghost" onClick={onClose}>Close</button>
-          <button type="button" className="ghost" disabled={bom.rows.length === 0} onClick={downloadCsv}>Download CSV</button>
-          <button type="button" disabled={bom.rows.length === 0 || busy} onClick={() => void downloadPdf()}>
-            {busy ? "Making PDF…" : `PDF sheet (${paper})`}
+          <button type="button" className="ghost" disabled={blocked} title="For other programs. Excel would turn 1-12 into a date."
+            onClick={() => void download("CSV", () => downloadBomCsv(model, library))}>CSV</button>
+          <button type="button" className="ghost" disabled={blocked}
+            onClick={() => void download("Excel file", () => downloadBomXlsx(model, library))}>Excel</button>
+          <button type="button" disabled={blocked} onClick={() => void download("PDF", () => downloadBomPdf(model, library, paper))}>
+            {busy === "PDF" ? "Making PDF…" : `PDF sheet (${paper})`}
           </button>
         </div>
       </div>

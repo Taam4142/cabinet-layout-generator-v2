@@ -14,6 +14,7 @@ import { renderPlateBody, contentHeight, contentWidth } from "./toSvg";
 import { sheetSpec, SHEET, type SheetLine, type SheetText } from "../model/sheet";
 import { bomSheetPages } from "../model/bomsheet";
 import { buildBom } from "../model/bom";
+import { esc } from "../model/xml";
 
 export type Paper = "A4" | "A3";
 
@@ -34,9 +35,6 @@ export interface PageResult {
   scaleN: number;
   titleLine: string;
 }
-
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 interface Fit {
   pageW: number;

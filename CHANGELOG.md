@@ -122,6 +122,13 @@ The Validation list now also warns when
 
 A set has the field **First tag** on the right, so you can change its tags without adding it again.
 
+### Fixed — the parts list in Excel
+- **The BOM window has a button "Excel"** that gives a real Excel file (.xlsx). Everything arrives as you typed
+  it. In a CSV Excel guesses: the tags `1-12` became 01-Dec, the model `00123` became 123.
+- **CSV** stays for other programs. Thai text in it is readable in Excel now.
+- PNG and SVG also work when a text contains an invisible character, as a paste from Word can bring. PNG said
+  "Failed to rasterise SVG".
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

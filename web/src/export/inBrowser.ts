@@ -8,8 +8,10 @@
  */
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
+import JSZip from "jszip";
 import type { LayoutModel, Library } from "../model/types";
 import { fileStem } from "../model/filename";
+import { bomToCsv, bomToXlsx, buildBom } from "../model/bom";
 import { renderToSvg } from "../render/toSvg";
 import { composePageSvg, composeBomPagesSvg, type Paper } from "../render/page";
 import { pdfFont } from "./pdfFont";
@@ -128,4 +130,17 @@ export async function downloadBomPdf(model: LayoutModel, library: Library, paper
     await svgIntoPdf(pdf, svg, pageW, pageH);
   }
   pdf.save(`${safeName(model)}_BOM.pdf`);
+}
+
+/** The BOM for Excel. */
+export async function downloadBomXlsx(model: LayoutModel, library: Library): Promise<void> {
+  const zip = new JSZip();
+  for (const [name, text] of Object.entries(bomToXlsx(buildBom(model, library)))) zip.file(name, text, { createFolders: false });
+  const mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  downloadBlob(await zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType }), `${safeName(model)}_BOM.xlsx`);
+}
+
+/** The BOM for other programs. It starts with the UTF-8 mark: without it Excel can't read Thai in a CSV. */
+export function downloadBomCsv(model: LayoutModel, library: Library): void {
+  downloadBlob(new Blob(["\uFEFF", bomToCsv(buildBom(model, library))], { type: "text/csv;charset=utf-8" }), `${safeName(model)}_BOM.csv`);
 }
