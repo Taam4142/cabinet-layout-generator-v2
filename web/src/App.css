@@ -133,7 +133,7 @@
   height: 200px; border: 1px solid #e3e3e3; border-radius: 6px; background: #fafafa;
   display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 8px;
 }
-.upload-preview svg { max-width: 100%; max-height: 100%; }
+.upload-preview img { max-width: 100%; max-height: 100%; }
 .measured { font-size: 14px; margin: 12px 0 4px; }
 .warn-units { font-size: 13px; line-height: 1.4; color: #7a5200; margin: 4px 0 8px; }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid #eee; }

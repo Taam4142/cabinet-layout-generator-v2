@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { BANDS } from "../model/library";
 import type { UploadResult } from "../service/dxfClient";
+import { partSvg, svgUrl } from "../render/embedSvg";
 import { why } from "../lib/why";
 import { DRAWN_IN, sizeIn, type Upload } from "./partFiles";
 import Modal from "./Modal";
@@ -88,7 +89,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
           {busy ? "Converting to mm…" : canShare && shared ? "Add to shared library" : "Add to this project"}
         </button>
       </>}>
-      <div className="upload-preview" dangerouslySetInnerHTML={{ __html: result.svg }} />
+      <div className="upload-preview"><img alt="The part as it will be drawn" src={svgUrl(partSvg(result.svg, 800) ?? result.svg)} /></div>
 
       <p className="measured">
         Measured <strong>{toMm === null ? "?" : sizeIn(result, toMm)}</strong>

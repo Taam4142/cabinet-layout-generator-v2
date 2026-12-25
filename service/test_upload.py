@@ -6,6 +6,7 @@ such a file must not stay in the store. Also: a store that doesn't answer is not
 from __future__ import annotations
 
 import io
+import re
 import tempfile
 from pathlib import Path
 
@@ -63,6 +64,50 @@ assert r.status_code == 200 and r.json()["width_mm"] == 20, r.text
 good_id = r.json()["block_ref"]
 assert store.path(good_id).read_bytes() == GOOD, "the store keeps the file as it came"
 print("OK: a real part is measured and kept")
+
+# the picture is drawn on white paper: letters in the usual colour 7 are black, a mask is white, white stays white
+def _colours(d):
+    pin = d.blocks.new("PIN")
+    pin.add_circle((0, 0), 2, dxfattribs={"true_color": 0x00FF00})
+    pin.add_wipeout([(-1, -1), (1, 1)])
+    m = d.modelspace()
+    m.add_lwpolyline([(0, 0), (60, 0), (60, 80), (0, 80)], close=True)
+    m.add_text("L1", height=6, dxfattribs={"color": 7}).set_placement((4, 68))
+    m.add_wipeout([(20, 8), (40, 16)])
+    m.add_hatch(dxfattribs={"true_color": 0xFFFFFF}).paths.add_polyline_path([(4, 24), (18, 24), (18, 31)], is_closed=True)
+    m.add_line((0, 50), (60, 50), dxfattribs={"true_color": 0xFF0000})
+    m.add_blockref("PIN", (30, 60)).add_attrib("NO", "1", (30, 60), dxfattribs={"color": 3})
+    m.add_mline([(4, 36), (56, 36)], dxfattribs={"scale_factor": 2})
+
+
+coloured = _send(_dxf(_colours)).json()
+svg = coloured["svg"]
+assert '<rect fill="#ffffff" x="0" y="0"' in svg, svg[:600]
+_classes = dict(re.findall(r"\.(C\d+) \{([^}]*)\}", svg))
+_paths = [_classes[c] for c in re.findall(r'<path d="[^"]*" class="(C\d+)"', svg)]
+assert "stroke: #000000" in _paths[0], _paths
+_filled = sorted(re.search(r"fill: (#\w+)", c)[1] for c in _paths if "stroke: none" in c)
+assert _filled == ["#000000", "#00ff00", "#ffffff", "#ffffff", "#ffffff"], _filled  # L1, the "1" of the pin, two masks, white
+print("OK: letters are black on white, a mask is white")
+
+# in the DXF everything is black, also what has an RGB colour; only the white area stays white
+out = dxf_build.assemble(
+    {"project": {"name": "x"}, "plate": {"origin": "top_left", "width_mm": 400, "height_mm": 300}, "ducts": [], "groups": [], "labels": [],
+     "elements": [{"id": "e1", "lib_key": "c", "tag": "", "x_mm": 50, "y_mm": 100, "rot_deg": 0}]},
+    {"c": {"lib_key": "c", "name": "C", "source": "dxf", "width_mm": 60, "height_mm": 80, "block_ref": coloured["block_ref"]}}, 1.0)
+_all = [a for b in ("EQ_c", "PIN") for e in out.blocks.get(b) for a in (e, *getattr(e, "attribs", ()))]
+assert all(e.dxf.color == dxf_build.MONO for e in _all), _all
+assert [e.dxftype() for e in _all if e.dxf.hasattr("true_color")] == ["HATCH"], [(e.dxftype(), e.dxf.get("true_color")) for e in _all]
+print("OK: the DXF is black, also what had an RGB colour")
+
+# ... and nothing is missing: masks too, also inside a block, and a double line as its two lines
+_kinds = [e.dxftype() for e in _all]
+assert _kinds == ["LWPOLYLINE", "TEXT", "WIPEOUT", "HATCH", "LINE", "INSERT", "ATTRIB", "LINE", "LINE", "CIRCLE", "WIPEOUT"], _kinds
+_mask = next(e for e in _all if e.dxftype() == "WIPEOUT")
+_box = bbox.extents([_mask], fast=False)
+assert (_box.extmin.round(6), _box.extmax.round(6)) == ((20, 8, 0), (40, 16, 0)), _box
+assert not out.audit().errors
+print("OK: masks and double lines are in the DXF")
 
 # a drawing in inches: flagged, and converted only when the engineer says so
 def _inch(d):

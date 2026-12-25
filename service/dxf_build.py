@@ -25,7 +25,8 @@ from typing import Any
 
 import ezdxf
 from ezdxf import bbox
-from ezdxf.addons.importer import Importer
+from ezdxf.addons.importer import IMPORT_ENTITIES, Importer
+from ezdxf.protocols import SupportsVirtualEntities, virtual_entities
 
 import store
 
@@ -277,6 +278,19 @@ def insert_point_for(part_w: float, part_h: float, rot_deg: float,
 
 # --------------------------- the assembler ---------------------------
 
+class _Importer(Importer):
+    """Without this, masks (WIPEOUT) and what is made of other things (double lines, leaders,
+    tables) would be missing in the DXF without a word: ezdxf's importer passes over them."""
+
+    def import_entity(self, entity: Any, target_layout: Any = None) -> None:
+        if entity.dxftype() == "WIPEOUT":
+            target_layout.add_wipeout(entity.boundary_path_wcs())
+        elif entity.dxftype() not in IMPORT_ENTITIES and isinstance(entity, SupportsVirtualEntities):
+            self.import_entities(virtual_entities(entity), target_layout)
+        else:
+            super().import_entity(entity, target_layout)
+
+
 class DxfAssembler:
     def __init__(self, model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
                  bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
@@ -375,7 +389,7 @@ class DxfAssembler:
         ext = bbox.extents(src.modelspace(), fast=False)
         block_name = f"EQ_{lib_key}"
         block = self.doc.blocks.new(name=block_name)
-        importer = Importer(src, self.doc)
+        importer = _Importer(src, self.doc)
         for e in src.modelspace():
             importer.import_entity(e, block)
         importer.finalize()
@@ -389,10 +403,14 @@ class DxfAssembler:
         """Force the re-embedded geometry to mono colour so it prints black too, also in the
         blocks inside it (a part that was converted to mm is one block)."""
         for ent in block:
-            try:
-                ent.dxf.color = MONO
-            except (AttributeError, ValueError):
-                pass
+            for e in (ent, *getattr(ent, "attribs", ())):
+                try:
+                    e.dxf.color = MONO
+                    # an RGB colour would win over it. A white area covers something: it stays white, as in the PDF
+                    if not (e.dxftype() in ("HATCH", "SOLID") and e.dxf.get("true_color") == 0xFFFFFF):
+                        e.dxf.discard("true_color")
+                except (AttributeError, ValueError):
+                    pass
             if ent.dxftype() == "INSERT" and ent.dxf.name not in done:
                 done.add(ent.dxf.name)
                 self._mono(self.doc.blocks.get(ent.dxf.name) or (), done)

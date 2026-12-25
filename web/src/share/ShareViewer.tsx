@@ -15,6 +15,7 @@ import NoAnswer from "../lib/NoAnswer";
 import { why } from "../lib/why";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
+import { svgUrl } from "../render/embedSvg";
 import { marks } from "../model/marks";
 import { downloadPdf, downloadPng, downloadBomPdf } from "../export/inBrowser";
 import type { Paper } from "../render/page";
@@ -51,7 +52,7 @@ export default function ShareViewer({ token }: { token: string }) {
     if (state.kind !== "ready") return null;
     const { model, library } = state;
     return {
-      src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderToSvg(model, library, { unitsPerMm: 1 }))}`,
+      src: svgUrl(renderToSvg(model, library, { unitsPerMm: 1 })),
       content: { w: contentWidth(model), h: contentHeight(model, library) },
       incomplete: marks(model, library).length > 0,
     };

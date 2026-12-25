@@ -683,3 +683,19 @@ The engineer chose the order: lost work first. The theme: every function was rig
   fine; every other error stops the queue with one message that names all files.
 - **Windows:** `Modal` has three zones, and only the middle scrolls. New windows pass `actions` and `problem`.
 - **Guard:** `test_upload.py` (inches to mm to export), `partFiles.test.ts`; on the screen 34a-34c, 35a-35c.
+
+## R6-23. Letters, masks and colours inside part drawings — ✅ FIXED (2026-12-25)
+- **What was wrong (50, 52; found while fixing 41):** the service drew the picture of a part on the dark ground of a CAD
+  screen. There letters in colour 7 are *white areas*, and `embedSvg` kept every white area white, because it took them for
+  masks. The real masks have the colour of the ground, and those became black. In the DXF, ezdxf's `Importer` passes over the kinds
+  it doesn't know without a word (WIPEOUT, MLINE, MULTILEADER, tables), and an RGB colour wins over colour 7.
+- **Fix:** `dxf_upload` draws on white (`BackgroundPolicy.WHITE`), so black, white and mask are what they are on paper.
+  `embedSvg` reads the ground from the picture: what has its colour is a mask. In the pictures from before, white can be a
+  letter or a cover and nobody can tell, so it is white with a thin black outline: readable, and never a black area.
+  `dxf_build._Importer` takes masks over, and what is made of other things as its lines; `_mono` drops RGB colours,
+  except on white areas.
+- **The service and the web are deployed on their own:** every pair of old and new works (a white ground was always allowed).
+- **Known, left:** solids and regions (ACIS), pictures and tolerances still don't come along. ezdxf can't draw most of them either, so
+  they are missing in the upload window too, where the engineer sees it. A colour code inside an MTEXT stays coloured in
+  the DXF. A mask inside a block was not tried in GstarCAD; the mask under a label plate, made in the same way, is in use.
+- **Guard:** `embedSvg.test.ts`; `test_upload.py` (picture, colours, and the list of what must arrive in the DXF).

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPartDef, placePartUse } from "./embedSvg";
+import { buildPartDef, partSvg, placePartUse } from "./embedSvg";
 import { renderPlateBody } from "./toSvg";
 import { newModel } from "../model/factory";
 import type { Library, LayoutModel } from "../model/types";
@@ -10,6 +10,7 @@ const EZ = `<?xml version='1.0' encoding='utf-8'?>
   `<defs><style>.C1 {stroke: #ffffff; stroke-width: 167; fill: none;}</style>` +
   `<style>.C2 {stroke: none; fill: #ffffff;}</style>` +
   `<style>.C3 {stroke: none; fill: #ff0000;}</style>` +
+  `<style>.C4 {stroke: none; stroke-width: none; fill: #212830; fill-opacity: 1.000;}</style>` +
   `<clipPath id="clip0"><rect x="0" y="0" width="7000" height="10000"/></clipPath></defs>` +
   `<rect fill="#212830" x="0" y="0" width="7000" height="10000" fill-opacity="1.0" />` +
   `<g clip-path="url(#clip0)"><path class="C1" d="M0 0 L7000 10000"/>` +
@@ -29,14 +30,34 @@ describe("buildPartDef", () => {
     expect([d.minx, d.miny, d.vbw, d.vbh]).toEqual([0, 0, 7000, 10000]);
   });
 
-  it("plots monochrome: strokes black, coloured fills black, white fills stay (masks)", () => {
+  it("plots monochrome: strokes black, coloured fills black, what has the colour of the ground (masks) white", () => {
     const d = buildPartDef(EZ, "pt0")!;
-    expect(d.def).toContain("stroke: #111111");            // .C1 white stroke → black
-    expect(d.def).toContain("fill: #ffffff");              // .C2 white fill stays (mask)
+    expect(d.def).toContain(".pt0-C1 {stroke: #111111;");  // white stroke → black
+    expect(d.def).toContain(".pt0-C4 {stroke: none; stroke-width: none; fill: #ffffff;"); // a mask
     expect(d.def).not.toContain("#ff0000");                // .C3 red fill → black
     expect(d.def).toContain(`stroke="#111111"`);           // attr form too
     expect(d.def).toContain(`fill="#111111"`);
     expect(d.def).not.toContain("#0000ff");
+  });
+
+  it("keeps white letters of a dark drawing in sight: white with a thin black outline", () => {
+    expect(buildPartDef(EZ, "pt0")!.def).toContain(".pt0-C2 {stroke: #111111; stroke-width: 167; fill: #ffffff;}");
+    // without any line in the drawing: a thin one for its size
+    expect(buildPartDef(EZ.replace("stroke-width: 167; ", ""), "pt0")!.def).toContain(".pt0-C2 {stroke: #111111; stroke-width: 25; fill: #ffffff;}");
+  });
+
+  it("on white ground (uploads since 2026-12-25) black letters are black, and white really is white", () => {
+    const d = buildPartDef(EZ.replaceAll("#212830", "#ffffff").replace("fill: #ff0000", "fill: #000000"), "pt0")!;
+    expect(d.def).toContain(".pt0-C2 {stroke: none; fill: #ffffff;}");
+    expect(d.def).toContain(".pt0-C3 {stroke: none; fill: #111111;}");
+    expect(d.def).not.toContain(`width="7000" height="10000" fill-opacity`);
+  });
+
+  it("gives the same drawing as a file for the canvas", () => {
+    const svg = partSvg(EZ, 500)!;
+    expect(svg).toMatch(/^<svg [^>]*width="350" height="500" viewBox="0 0 7000 10000" preserveAspectRatio="none"><g id="p">/);
+    expect(svg).not.toContain("#212830");
+    expect(partSvg("<svg></svg>", 500)).toBeNull();
   });
 
   it("namespaces classes and ids so two defined parts can't collide", () => {

@@ -19,6 +19,7 @@ import ezdxf
 from ezdxf import bbox
 from ezdxf.addons.drawing import RenderContext, Frontend, layout as dlayout
 from ezdxf.addons.drawing import svg as ezsvg
+from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 
 import store
 
@@ -93,10 +94,11 @@ def process_upload(data: bytes, to_mm: float = 1.0) -> dict[str, Any]:
     rail_from_origin = (ext.extmin.y - margin) <= 0 <= (ext.extmax.y + margin)
     rail_offset_mm = round(max(0.0, ext.extmax.y), 3) if rail_from_origin else None
 
-    # render a clean SVG for the editor (native backend, no matplotlib)
+    # render a clean SVG for the editor (native backend, no matplotlib). On white, like paper: there colour 7 is black and a
+    # mask (WIPEOUT) is white. On the dark screen of CAD letters are white, and later nobody can tell them from a mask
     ctx = RenderContext(doc)
     backend = ezsvg.SVGBackend()
-    Frontend(ctx, backend).draw_layout(msp)
+    Frontend(ctx, backend, Configuration(background_policy=BackgroundPolicy.WHITE)).draw_layout(msp)
     page = dlayout.Page(0, 0, dlayout.Units.mm, margins=dlayout.Margins.all(0))
     # a part of "1.4 × 3.5" (inches) would be all line: draw it big enough to be recognised
     big = 1.0 if insunits == 4 else max(1.0, 50 / max(width_mm, height_mm))

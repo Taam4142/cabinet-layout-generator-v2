@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — letters, masks and colours inside part drawings
+- **Letters inside an uploaded part are on the paper now.** In the PDF, the PNG and the SVG, letters in the usual CAD colour
+  (7, white on the screen) were white on white paper, so nobody saw them, and a mask (WIPEOUT) became a black box. In parts
+  that are uploaded from now on, such letters are black. In parts that are in the library already they have a thin
+  outline; upload the DXF again if you want them full black.
+- **In the DXF, nothing inside a part is lost any more without a word:** masks, double lines (MLINE), leaders and tables come along.
+  Lines with an RGB colour are black now like everything else; they printed in colour.
+- The upload window shows the part as it will be drawn, black on white.
+
 ### Fixed — uploading parts
 - **A part that is drawn in inches (or cm, or m) can be used now.** The window shows the size for each unit, you choose the
   right one, and the part is kept in real mm. Before, the only choice was "1.42 × 3.54 mm" or Cancel. Nothing is converted
