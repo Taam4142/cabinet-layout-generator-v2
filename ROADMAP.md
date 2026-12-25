@@ -69,6 +69,22 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 
 ## Backlog (deferred, in rough priority order)
 
+### What the real-use test found (2026-12-25) — 21 of 45 fixed, 24 wait
+Fixed: 1–20 and 32 ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) Round 6). **Paused by the engineer ("stop here for
+now"); trigger: their yes.** The numbers are those of the engineer's report, which has the steps and the causes.
+- **Daily work:** 21 a number field can't be emptied (X 70, then 150, gives 7150) · 22 "Gap before" does nothing until
+  Pack, **decided: the parts move at once** (`model/reflow.ts` is ready) · 23 new parts land on each other · 24 ducts
+  don't follow a new plate size, **decided: ask each time** · 25 Undo goes letter by letter · 26 Ctrl+S doesn't save ·
+  27 Open has no search and no Escape · 28 Sign out doesn't ask about unsaved work · 29 Save after a colleague deleted
+  the layout makes a new one without a word · 30 messages in developer language · 31 messages that are cut off, or
+  missing (welcome name) · 33 long names run over the title block, PDF and DXF · 34 a DXF in inches can't be
+  converted · 35 of several dropped DXF files only the first is taken.
+- **Phone, keyboard, looks:** 36 a refresh starts with an empty layout · 37 no room for the drawing on a phone ·
+  38 names and focus for keyboard and screen reader · 39, 40 texts that are too light · 41 parts are black in the
+  editor, white everywhere else · 42 top bar in 3 rows, plate cut off after opening · 43 small buttons on the share
+  page · 44 the browser tab is called "web" · 45 "Its 1 layout are kept".
+- **Not counted:** the nightly backup and the shared parts list read at most 1,000 rows of a table.
+
 ### 1. Audit log / activity trail — ✅ DONE (2026-07-21)
 `project_events` (append-only; `project_id` → null on delete so deletes stay auditable, name
 snapshotted) + RLS (members read, insert own, no update/delete). Client logs create/save/duplicate/
