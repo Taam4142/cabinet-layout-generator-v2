@@ -10,6 +10,7 @@ import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
 import type { UploadResult } from "../service/dxfClient";
 import type { SharedParts } from "../store/sharedParts";
+import NoAnswer from "../lib/NoAnswer";
 import PartSelect from "./PartSelect";
 
 export type Upload =
@@ -30,7 +31,7 @@ interface Props {
   library: Library;
   /** are the shared parts here? */
   sharedState: SharedParts["state"];
-  onRetryShared: () => void;
+  onRetryShared: () => Promise<unknown>;
   upload: Upload;
   svcOffline: boolean;
   onUploadFile: (f: File) => void;
@@ -93,11 +94,7 @@ export default function LibrarySidebar({
       )}
 
       {sharedState === "loading" && <p className="muted small">Loading the shared parts…</p>}
-      {sharedState === "failed" && (
-        <p className="upload-err" role="alert">
-          The shared parts didn't load. The app keeps trying. <button type="button" onClick={onRetryShared}>Try now</button>
-        </p>
-      )}
+      {sharedState === "failed" && <NoAnswer onRetry={onRetryShared}>The shared parts didn't load.</NoAnswer>}
 
       {BANDS.map((band) => {
         const items = Object.values(library).filter((it) => it.band === band.band).sort(byName);

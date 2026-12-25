@@ -6,10 +6,15 @@
  */
 import type { ProjectSummary, Folder } from "../store/projectStore";
 import { timeAgo } from "../lib/timeAgo";
+import NoAnswer from "../lib/NoAnswer";
 
 interface Props {
-  projectList: ProjectSummary[];
-  folders: Folder[];
+  /** null = not here yet */
+  projectList: ProjectSummary[] | null;
+  folders: Folder[] | null;
+  /** the last try brought no answer for one of them */
+  listsFailed: boolean;
+  onRetryLists: () => Promise<void>;
   collapsedFolders: Set<string>;
   cloudBusy: boolean;
   /** why the last thing in here didn't work */
@@ -27,7 +32,7 @@ interface Props {
 }
 
 export default function OpenDialog({
-  projectList, folders, collapsedFolders, cloudBusy, problem,
+  projectList, folders, listsFailed, onRetryLists, collapsedFolders, cloudBusy, problem,
   onClose, onOpen, onNewFolder, onRenameFolder, onDeleteFolder,
   onMove, onToggleFolder, onHistory, onDuplicate, onDelete,
 }: Props) {
@@ -39,16 +44,28 @@ export default function OpenDialog({
           <button type="button" className="ghost" disabled={cloudBusy} onClick={onNewFolder}>+ New folder</button>
         </div>
         {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
-        {projectList.length === 0 && folders.length === 0 ? (
+        {listsFailed && (
+          <NoAnswer onRetry={onRetryLists}>
+            {!projectList ? "The layouts didn't load."
+              : !folders ? "The folders didn't load, so all layouts are in one list."
+                : "This list may be old: the server didn't answer."}
+          </NoAnswer>
+        )}
+        {!projectList ? (
+          !listsFailed && <p className="muted small">Loading the layouts…</p>
+        ) : projectList.length === 0 && !folders?.length ? (
           <p className="muted small">No saved layouts yet — Save one first.</p>
         ) : (() => {
-          // group by folder; a group's "activity" = its newest layout (folders empty → own updated_at)
+          // group by folder; a group's "activity" = its newest layout (folders empty → own updated_at).
+          // A layout in a folder that isn't in the list must not disappear: it counts as unfiled.
+          const known = new Set(folders?.map((f) => f.id));
           const byFolder = new Map<string | null, ProjectSummary[]>();
           for (const p of projectList) {
-            const arr = byFolder.get(p.folder_id) ?? [];
-            arr.push(p); byFolder.set(p.folder_id, arr);
+            const key = p.folder_id && known.has(p.folder_id) ? p.folder_id : null;
+            const arr = byFolder.get(key) ?? [];
+            arr.push(p); byFolder.set(key, arr);
           }
-          const groups = folders.map((f) => {
+          const groups = (folders ?? []).map((f) => {
             const ps = byFolder.get(f.id) ?? [];
             return { key: f.id, folder: f, projects: ps,
               activity: ps.length ? +new Date(ps[0].updated_at) : +new Date(f.updated_at) };
@@ -63,10 +80,11 @@ export default function OpenDialog({
                 <span className="pn">{p.name || "Untitled"}</span>
                 <span className="pm" title={new Date(p.updated_at).toLocaleString()}>saved by {p.updated_by_name ?? p.owner_name ?? "—"} · {timeAgo(p.updated_at)}</span>
               </button>
-              <select className="plist-move" value={p.folder_id ?? ""} disabled={cloudBusy}
+              <select className="plist-move" value={p.folder_id ?? ""} disabled={cloudBusy || !folders}
                 title="Move to folder" onChange={(e) => onMove(p.id, e.target.value || null)}>
                 <option value="">Unfiled</option>
-                {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {p.folder_id && !known.has(p.folder_id) && <option value={p.folder_id}>?</option>}
+                {folders?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
               <button type="button" className="dup" disabled={cloudBusy} title="History — restore an earlier save" onClick={() => onHistory(p)}>⟲</button>
               <button type="button" className="dup" disabled={cloudBusy} title="Duplicate into a new project" onClick={() => onDuplicate(p)}>⧉</button>
@@ -83,7 +101,7 @@ export default function OpenDialog({
                     <div className="folder-head">
                       <button type="button" className="folder-toggle" onClick={() => onToggleFolder(g.key)}>
                         <span className="caret">{collapsed ? "▸" : "▾"}</span>
-                        {g.folder ? g.folder.name : "Unfiled"}
+                        {g.folder ? g.folder.name : folders ? "Unfiled" : "All layouts"}
                         <span className="folder-count">{g.projects.length}</span>
                       </button>
                       {g.folder && (

@@ -2,10 +2,12 @@
  * Share-link dialog for the OPEN cloud project: create the link (generates the
  * token), copy it, or revoke it (clears the token — the link dies instantly).
  * The link shows the latest SAVED version, read-only (share/ShareViewer.tsx).
+ * A link that exists is never replaced: somebody outside may use it.
  */
-import { useEffect, useState } from "react";
-import { getShareToken, setShareToken } from "../store/projectStore";
+import { useCallback, useEffect, useState } from "react";
+import { getShareToken, shareProject, unshareProject, type Answer } from "../store/projectStore";
 import { newShareToken, shareUrl } from "../lib/shareToken";
+import NoAnswer from "../lib/NoAnswer";
 
 interface Props {
   projectId: string;
@@ -14,15 +16,14 @@ interface Props {
 }
 
 export default function ShareModal({ projectId, projectName, onClose }: Props) {
-  const [token, setToken] = useState<string | null | "loading">("loading");
+  const [link, setLink] = useState<Answer<string | null> | "loading">("loading");
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    getShareToken(projectId).then((t) => { if (alive) setToken(t); });
-    return () => { alive = false; };
-  }, [projectId]);
+  const load = useCallback(() => getShareToken(projectId).then((answer) =>
+    setLink((now) => answer ?? (now === "loading" ? null : now))), [projectId]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -32,29 +33,37 @@ export default function ShareModal({ projectId, projectName, onClose }: Props) {
 
   async function create() {
     setBusy(true);
-    const t = newShareToken();
-    const ok = await setShareToken(projectId, t);
+    const now = await shareProject(projectId, newShareToken());
     setBusy(false);
-    if (ok) setToken(t);
+    setProblem(now ? null : "Couldn't create the link. Try again.");
+    if (now) setLink(now);
   }
   async function revoke() {
     if (!window.confirm("Revoke this link? Anyone holding it loses access immediately.")) return;
     setBusy(true);
-    const ok = await setShareToken(projectId, null);
+    const ok = await unshareProject(projectId);
     setBusy(false);
-    if (ok) { setToken(null); setCopied(false); }
+    setProblem(ok ? null : "Couldn't revoke the link, so it may still work. Try again.");
+    if (ok) { setLink({ value: null }); setCopied(false); }
   }
   async function copy(t: string) {
     await navigator.clipboard.writeText(shareUrl(t));
     setCopied(true);
   }
 
+  const token = link !== "loading" && link?.value;
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h3>Share “{projectName || "Untitled"}”</h3>
-        {token === "loading" ? (
+        {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
+        {link === "loading" ? (
           <p className="muted small">Checking…</p>
+        ) : !link ? (
+          <>
+            <NoAnswer onRetry={load}>Couldn't check if this layout has a link already.</NoAnswer>
+            <div className="modal-actions"><button type="button" onClick={onClose}>Close</button></div>
+          </>
         ) : token ? (
           <>
             <p className="muted small">

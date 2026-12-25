@@ -10,7 +10,8 @@ import type { RevisionSummary, ProjectEvent, EventAction } from "../store/projec
 interface Props {
   projectName: string;
   revisions: RevisionSummary[];
-  events: ProjectEvent[];
+  /** null = didn't load */
+  events: ProjectEvent[] | null;
   busy: boolean;
   /** why the last thing in here didn't work */
   problem: string | null;
@@ -55,7 +56,9 @@ export default function RevisionsModal({ projectName, revisions, events, busy, p
         )}
 
         <p className="bom-fields-head">Activity <span>(who did what — read-only)</span></p>
-        {events.length === 0 ? (
+        {!events ? (
+          <p className="bom-empty" role="alert">The activity didn't load. Close this window and open it again.</p>
+        ) : events.length === 0 ? (
           <p className="bom-empty">No activity recorded yet.</p>
         ) : (
           <ul className="activity">

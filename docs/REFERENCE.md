@@ -110,9 +110,11 @@ cabinet-layout-generator-v2/
 │     │                            useCloudProjects (open/save/dup/folders/history hook) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
 │     │                            draft + useDraft (safety copy) · localFile (JSON) ·
-│     │                            backupStatus (backup heartbeat read + useBackupHealth hook)
-│     ├─ auth/                     SignInGate · AuthProvider/Context · auth.css
+│     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
+│     │                            testDb (small Supabase for the store tests)
+│     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
 │     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken ·
+│     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·
 │     │                            backupHealth (admin backup-age chip logic, tested)
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)
 │     └─ App.tsx + App.css         the shell (~500 lines: state + wiring; views extracted)

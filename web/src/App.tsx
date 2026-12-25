@@ -55,7 +55,7 @@ export default function App() {
   const { model, parts } = doc;
   const auth = useAuth();
   const ready = auth.status === "ready"; // signed in + allow-listed
-  const catalog = useSharedParts(ready); // the shared parts (library_items)
+  const catalog = useSharedParts(auth); // the shared parts (library_items)
   const sharedLib = catalog.lib;
   const library = useMemo<Library>(() => ({ ...sharedLib, ...parts }), [sharedLib, parts]);
   /** Edit the drawing: one Undo step. */
@@ -436,7 +436,7 @@ export default function App() {
       />
 
       <LibrarySidebar
-        library={library} sharedState={catalog.state} onRetryShared={catalog.store.retry}
+        library={library} sharedState={catalog.state} onRetryShared={catalog.retry}
         upload={upload} svcOffline={svc === "offline"}
         onUploadFile={handleFile}
         onUploadError={(message) => setUpload({ status: "error", message })}
@@ -510,6 +510,7 @@ export default function App() {
       {cloud.projectsOpen && (
         <OpenDialog
           projectList={cloud.projectList} folders={cloud.folders}
+          listsFailed={cloud.listsFailed} onRetryLists={cloud.loadLists}
           collapsedFolders={cloud.collapsedFolders} cloudBusy={cloud.cloudBusy} problem={problem}
           onClose={() => cloud.setProjectsOpen(false)}
           onOpen={cloud.doOpenCloud} onNewFolder={cloud.doNewFolder}

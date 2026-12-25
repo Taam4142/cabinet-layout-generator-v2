@@ -9,6 +9,10 @@ import { SEED_LIBRARY } from "../model/library";
 import { usedKeys } from "../model/resolve";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
 
+/** What a read brings when "there is none" is possible too. null = no answer from the server, and then
+ *  nobody may say "there is none". (Lists do the same: null is no answer, [] is an empty list.) */
+export type Answer<T> = { value: T } | null;
+
 /**
  * The library items a project must carry itself: everything that's neither in the
  * static seed nor in the shared catalog (i.e. custom parts + project-local uploads).
@@ -89,25 +93,25 @@ interface RawSummary {
   updater: Embed;
 }
 
-/** List the team's saved layouts (shared), newest first. */
-export async function listProjects(): Promise<ProjectSummary[]> {
+/** The team's saved layouts (shared), newest first. null = no answer. */
+export async function listProjects(): Promise<ProjectSummary[] | null> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("projects")
     .select("id,name,panel_tag,rev,updated_at,folder_id,owner:profiles!projects_owner_fkey(display_name),updater:profiles!projects_updated_by_fkey(display_name)")
     .order("updated_at", { ascending: false });
-  if (error || !data) return [];
+  if (error || !data) return null;
   return (data as unknown as RawSummary[]).map((r) => ({
     id: r.id, name: r.name, panel_tag: r.panel_tag, rev: r.rev, updated_at: r.updated_at,
     folder_id: r.folder_id ?? null, owner_name: embedName(r.owner), updated_by_name: embedName(r.updater),
   }));
 }
 
-/** The team's folders (shared). */
-export async function listFolders(): Promise<Folder[]> {
+/** The team's folders (shared). null = no answer. */
+export async function listFolders(): Promise<Folder[] | null> {
   if (!supabase) return [];
   const { data, error } = await supabase.from("folders").select("id,name,created_at,updated_at");
-  if (error || !data) return [];
+  if (error || !data) return null;
   return data as Folder[];
 }
 
@@ -255,8 +259,8 @@ async function logEvent(projectId: string | null, projectName: string, action: E
   }
 }
 
-/** A project's activity trail, newest first. */
-export async function listProjectEvents(projectId: string, limit = 50): Promise<ProjectEvent[]> {
+/** A project's activity trail, newest first. null = no answer. */
+export async function listProjectEvents(projectId: string, limit = 50): Promise<ProjectEvent[] | null> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("project_events")
@@ -264,7 +268,7 @@ export async function listProjectEvents(projectId: string, limit = 50): Promise<
     .eq("project_id", projectId)
     .order("at", { ascending: false })
     .limit(limit);
-  if (error || !data) return [];
+  if (error || !data) return null;
   return (data as unknown as Array<{ id: string; action: EventAction; detail: string | null; at: string; actor: Embed }>)
     .map((r) => ({ id: r.id, action: r.action, detail: r.detail, at: r.at, actor_name: embedName(r.actor) }));
 }
@@ -286,15 +290,15 @@ async function writeRevision(projectId: string, row: { name: string; layout: Lay
   });
 }
 
-/** A project's saved revisions, newest first. */
-export async function listRevisions(projectId: string): Promise<RevisionSummary[]> {
+/** A project's saved revisions, newest first. null = no answer. */
+export async function listRevisions(projectId: string): Promise<RevisionSummary[] | null> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("project_revisions")
     .select("id,name,saved_at,saver:profiles!project_revisions_saved_by_fkey(display_name)")
     .eq("project_id", projectId)
     .order("saved_at", { ascending: false });
-  if (error || !data) return [];
+  if (error || !data) return null;
   return (data as unknown as Array<{ id: string; name: string; saved_at: string; saver: Embed }>).map((r) => ({
     id: r.id, name: r.name, saved_at: r.saved_at, saved_by_name: embedName(r.saver),
   }));
@@ -328,42 +332,57 @@ export async function getProjectVersion(id: string): Promise<RowVersion | null> 
 
 // ── Phase 3: read-only share links ──────────────────────────────────────────
 
-/** The project's current share token (null = not shared). Members only (RLS). */
-export async function getShareToken(projectId: string): Promise<string | null> {
+/** The project's current share token; value null = not shared. Members only (RLS). */
+export async function getShareToken(projectId: string): Promise<Answer<string | null>> {
   if (!supabase) return null;
   const { data, error } = await supabase.from("projects").select("share_token").eq("id", projectId).single();
-  if (error || !data) return null;
-  return (data as { share_token: string | null }).share_token;
+  return error ? null : { value: (data as { share_token: string | null }).share_token };
 }
 
-/** Set (share) or clear (revoke) the token. Members only (RLS update policy). */
-export async function setShareToken(projectId: string, token: string | null): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase.from("projects").update({ share_token: token }).eq("id", projectId);
-  if (!error) {
-    const { data: cur } = await supabase.from("projects").select("name").eq("id", projectId).maybeSingle();
-    await logEvent(projectId, (cur as { name: string } | null)?.name ?? "Untitled", token ? "shared" : "unshared");
+/** Share a project: `fresh` becomes its token, unless it has one already. That one stays: somebody
+ *  outside may use its link. Answers with the token that counts now. */
+export async function shareProject(projectId: string, fresh: string): Promise<Answer<string>> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("projects").update({ share_token: fresh })
+    .eq("id", projectId).is("share_token", null).select("name").maybeSingle();
+  if (error) return null;
+  if (data) {
+    await logEvent(projectId, (data as { name: string }).name, "shared");
+    return { value: fresh };
   }
-  return !error;
+  const now = await getShareToken(projectId);
+  return now?.value ? { value: now.value } : null;
 }
+
+/** Take the link back: whoever has it can't open it any more. */
+export async function unshareProject(projectId: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("projects").update({ share_token: null })
+    .eq("id", projectId).select("name").maybeSingle();
+  if (error || !data) return false;
+  await logEvent(projectId, (data as { name: string }).name, "unshared");
+  return true;
+}
+
+export interface SharedProject { name: string; model: LayoutModel; library: Library; updatedAt: string }
 
 /** Anonymous exact-token fetch via the shared_project RPC (the ONLY open door).
- *  Returns null for an unknown/revoked token. `catalog` = the shared library_items
+ *  Value null = an unknown or revoked token. `catalog` = the shared library_items
  *  the layout references (viewers can't read the members-only catalog directly). */
-export async function loadSharedProject(token: string):
-  Promise<{ name: string; model: LayoutModel; library: Library; updatedAt: string } | null> {
+export async function loadSharedProject(token: string): Promise<Answer<SharedProject | null>> {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("shared_project", { token });
   const row = (Array.isArray(data) ? data[0] : data) as
     | { name: string; layout: LayoutModel; library: Library | null; catalog: Record<string, LibraryRow> | null; updated_at: string }
     | undefined;
-  if (error || !row?.layout) return null;
+  if (error) return null;
+  if (!row?.layout) return { value: null };
   const catalog: Library = Object.fromEntries(
     Object.entries(row.catalog ?? {}).map(([k, r]) => [k, rowToItem(r)]),
   );
-  return {
+  return { value: {
     name: row.name, model: row.layout,
     library: { ...catalog, ...(row.library ?? {}) },
     updatedAt: row.updated_at,
-  };
+  } };
 }

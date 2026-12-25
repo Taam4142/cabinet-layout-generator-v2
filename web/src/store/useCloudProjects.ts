@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
 import { unreadable } from "../model/validate";
+import { inOrder } from "../lib/inOrder";
 import type { SharedPartsStore } from "./sharedParts";
 import {
   listProjects, loadProject, saveProject, deleteProject,
@@ -27,7 +28,8 @@ export type Status =
 /** A layout on its way into the editor; `row` = its cloud row (null: a file, a new layout). */
 export interface Incoming { model: LayoutModel; library: Library; row: OpenRow | null }
 
-export interface HistoryTarget { id: string; folderId: string | null; name: string; revs: RevisionSummary[]; events: ProjectEvent[] }
+/** `events: null` = the activity didn't load. */
+export interface HistoryTarget { id: string; folderId: string | null; name: string; revs: RevisionSummary[]; events: ProjectEvent[] | null }
 
 interface Args {
   auth: ReturnType<typeof useAuth>;
@@ -55,8 +57,9 @@ export function useCloudProjects({
    *  can't get out of step. */
   const [row, setRow] = useState<OpenRow | null>(null);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
-  const [folders, setFolders] = useState<Folder[]>([]);
+  const [projectList, setProjectList] = useState<ProjectSummary[] | null>(null); // null = not here yet
+  const [folders, setFolders] = useState<Folder[] | null>(null);
+  const [listsFailed, setListsFailed] = useState(false); // the last try: what is shown may be old or not complete
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [cloudBusy, setCloudBusy] = useState(false);
   const [historyFor, setHistoryFor] = useState<HistoryTarget | null>(null);
@@ -111,11 +114,17 @@ export function useCloudProjects({
   async function openProjectsModal() {
     setStatus({ kind: "idle" }); // the window shows the last problem: an old one doesn't belong there
     setProjectsOpen(true);
-    const [projs, folds] = await Promise.all([listProjects(), listFolders()]);
-    setProjectList(projs);
-    setFolders(folds);
+    setListsFailed(false);
+    await loadLists();
   }
-  const refreshProjects = async () => setProjectList(await listProjects());
+
+  const [inTurn] = useState(inOrder);
+  /** The lists of the Open window. Without an answer they stay as they are, and the window says so. */
+  const loadLists = () => inTurn(Promise.all([listProjects(), listFolders()]), ([projs, folds]) => {
+    if (projs) setProjectList(projs);
+    if (folds) setFolders(folds);
+    setListsFailed(!projs || !folds);
+  });
 
   async function doOpenCloud(id: string) {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
@@ -200,12 +209,13 @@ export function useCloudProjects({
     });
     if (problem) { setStatus({ kind: "error", message: problem }); return; }
     setStatus({ kind: "done", label: "Copied" });
-    await refreshProjects(); // show the copy (newest first)
+    await loadLists(); // show the copy (newest first)
   }
 
   /** Open a project's history: restorable saves + the activity (audit) trail. */
   async function openHistory(p: ProjectSummary) {
     const [revs, events] = await busyWhile("Loading history", () => Promise.all([listRevisions(p.id), listProjectEvents(p.id)]));
+    if (!revs) { setStatus({ kind: "error", message: `The history of "${p.name}" didn't load. Try again.` }); return; }
     setHistoryFor({ id: p.id, folderId: p.folder_id, name: p.name, revs, events });
   }
 
@@ -230,7 +240,7 @@ export function useCloudProjects({
     const ok = await busyWhile("Deleting", () => deleteProject(id));
     if (!ok) { setStatus({ kind: "error", message: "Delete failed." }); return; }
     setRow((r) => (r?.id === id ? null : r));
-    await refreshProjects();
+    await loadLists();
   }
 
   // ── folders ──────────────────────────────────────────────────────────────
@@ -241,14 +251,14 @@ export function useCloudProjects({
     if (input == null || !input.trim()) return;
     const id = await busyWhile("Creating the folder", () => createFolder(input.trim(), me.id));
     if (!id) { setStatus({ kind: "error", message: "Couldn't create the folder." }); return; }
-    setFolders(await listFolders());
+    await loadLists();
   }
   async function doRenameFolder(f: Folder) {
     const input = window.prompt("Rename folder", f.name);
     if (input == null || !input.trim() || input.trim() === f.name) return;
     const ok = await busyWhile("Renaming", () => renameFolder(f.id, input.trim()));
     if (!ok) { setStatus({ kind: "error", message: "Rename failed." }); return; }
-    setFolders(await listFolders());
+    await loadLists();
   }
   async function doDeleteFolder(f: Folder, count: number) {
     if (!window.confirm(count > 0
@@ -256,15 +266,14 @@ export function useCloudProjects({
       : `Delete folder "${f.name}"?`)) return;
     const ok = await busyWhile("Deleting", () => deleteFolder(f.id));
     if (!ok) { setStatus({ kind: "error", message: "Delete failed (owner/admin only)." }); return; }
-    const [folds] = await Promise.all([listFolders(), refreshProjects()]);
-    setFolders(folds);
+    await loadLists();
   }
   /** Move a layout into a folder (or Unfiled with null); refresh the grouped list. */
   async function doMoveProject(id: string, folderId: string | null) {
     const ok = await busyWhile("Moving", () => moveProject(id, folderId));
     if (!ok) { setStatus({ kind: "error", message: "Move failed." }); return; }
     setRow((r) => (r?.id === id ? { ...r, folderId } : r)); // keep the open project in sync
-    await refreshProjects();
+    await loadLists();
   }
   const toggleFolder = (id: string) => setCollapsedFolders((s) => {
     const n = new Set(s);
@@ -273,7 +282,7 @@ export function useCloudProjects({
   });
 
   return {
-    row, projectsOpen, setProjectsOpen, projectList, folders,
+    row, projectsOpen, setProjectsOpen, projectList, folders, listsFailed, loadLists,
     collapsedFolders, cloudBusy, busyWhile, historyFor, setHistoryFor,
     open, openNew, openProjectsModal, doOpenCloud, doSaveCloud, doDuplicateCurrent,
     doDuplicateFromList, openHistory, doRestoreRevision, doDeleteCloud,

@@ -486,3 +486,22 @@ The engineer chose the order: lost work first. The theme: every function was rig
   yet: after their Save it is missing there, also with a red box. (3) Only the app checks. Somebody who
   deletes the row in the Supabase dashboard is not stopped.
 - **Guard:** `libraryStore.test.ts`.
+
+## R6-9. "No answer" looked like "there is nothing" in six more places — ✅ FIXED (2026-12-25)
+- **Why:** the cause of R6-6 again. A read that failed gave `null` or `[]`, the same as an honest "none", so the
+  app said something false and offered the wrong next step: not on the access list (and the editor closed), no
+  saved layouts, no versions, no share link (so "Create link" replaced the real one), link revoked.
+- **Rule, now in the types:** a read answers `null` for "no answer"; where "there is none" is possible too, it is
+  `Answer<T>` = `{ value } | null`. The compiler then asks every caller what to show.
+- **`auth/session.ts`** decides who may work here, as one pure function: without an answer nobody knows more than
+  before, so an open editor stays open. Only the server's "no profile" is "not on the access list", and only a real
+  sign-out is one: the first event of the library says "nobody" without internet too.
+- **`lib/NoAnswer.tsx`:** the only message for this, and the only place that keeps trying (every 15 s, and when the
+  internet or the tab comes back). "The app keeps trying" is true because the message itself does it.
+- **`lib/inOrder.ts`:** an older answer never replaces a newer one.
+- **`shareProject`** writes only where `share_token` is empty and otherwise answers with the link that is there.
+- **Working without the server** is the local mode that existed already. It ends by itself when the server answers.
+  If the server then says that the sign-in is over, the drawing is in the safety copy (R6-5).
+- **Still possible:** renewing an old sign-in is tried for up to 25 s by the library, so "Try now" can take that long.
+- **Guard:** `session.test.ts`, `inOrder.test.ts`, `projectStore.test.ts` ("no answer is not 'there is none'"). The
+  store tests share one small database, `store/testDb.ts`, that refuses and fails like the real one.

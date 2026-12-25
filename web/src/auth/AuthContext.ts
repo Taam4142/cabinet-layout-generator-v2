@@ -1,6 +1,7 @@
 /** Auth context + types + the useAuth hook (kept separate from the provider component
  *  so the provider file only exports a component — react-refresh friendly). */
 import { createContext, useContext } from "react";
+import type { AuthState } from "./session";
 
 export interface Profile {
   id: string;
@@ -9,13 +10,13 @@ export interface Profile {
   is_admin: boolean;
 }
 
-export type AuthStatus = "loading" | "offline" | "signed_out" | "no_access" | "ready";
 export type OAuthProvider = "github" | "google";
 
-export interface AuthValue {
-  status: AuthStatus;
-  email: string | null; // signed-in email (whatever the status)
-  profile: Profile | null; // non-null only when status === "ready"
+export interface AuthValue extends AuthState {
+  /** Ask the server again. */
+  retry: () => Promise<void>;
+  /** Use the editor without the server; it takes over by itself when it answers. */
+  workOffline: () => void;
   signIn: (provider: OAuthProvider) => Promise<void>;
   signOut: () => Promise<void>;
   setDisplayName: (name: string) => Promise<void>;

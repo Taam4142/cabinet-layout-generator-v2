@@ -180,7 +180,9 @@ export default function Toolbar({
             </span>
           ) : !cloudEnabled ? (
             <span className="acct mode" title="Cloud sign-in not configured — running locally">Local mode</span>
-          ) : null}
+          ) : (
+            <span className="acct mode" role="status" title="Saved layouts and shared parts come back by themselves when the server answers. Until then: ⬇ saves the layout as a file, ⬆ opens one.">No server</span>
+          )}
         </span>
       </div>
     </header>

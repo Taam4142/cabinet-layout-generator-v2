@@ -84,6 +84,21 @@ re-tagged here at the same commits so the whole story lives in one place._
   says so. It used to disappear from the screen until the next refresh.
 - **Undo after deleting a part** brings back a drawing that is complete: that layout keeps its own copy.
 
+### Fixed — "no answer" from the server looked like "there is nothing"
+- **Without internet the app said "This email isn't on the access list"** and closed the open layout. Now the
+  layout stays open. At the start the app says that the server doesn't answer and keeps trying, and you can
+  **work without the server**: open and download layout files, make PDFs. Saved layouts and shared parts
+  come back by themselves.
+- **Open… said "No saved layouts yet"** when the list didn't load, and for a moment on every slow connection.
+  If only the folders are missing, you now get all layouts in one list. Those inside a folder used to be left out.
+- **History** says when it didn't load. It used to say "No saved versions yet".
+- **Share never replaces a link that exists.** After one failed answer it offered "Create link", and that
+  killed the link your client already had. If creating or revoking a link fails, the app says so.
+- **The share page told your client that the link "was revoked"** when only the internet was away. Now it says
+  that the drawing didn't load, and tries again.
+- **Sign out** without internet says that you are still signed in. It used to show the sign-in page, but after a
+  refresh you were in again.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

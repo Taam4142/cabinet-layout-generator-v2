@@ -88,11 +88,11 @@ describe("shared parts: known, or not known yet", () => {
     const first = store.load();
     s.answer(null);
     await first;
-    store.retry();
+    const second = store.load();
     s.answer(lib("relay"));
-    await store.load();
+    await second;
     stop();
     store.change((l) => l);
-    expect(seen).toEqual(["failed", "loading", "ready"]);
+    expect(seen).toEqual(["failed", "ready"]);
   });
 });

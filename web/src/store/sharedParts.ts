@@ -33,8 +33,6 @@ export function sharedParts(ask: () => Promise<Library | null> = listLibraryItem
     get: () => now,
     watch(w: () => void) { watchers.add(w); return () => { watchers.delete(w); }; },
     load,
-    /** The "Try now" button. */
-    retry() { put({ ...now, state: "loading" }); void load(); },
     /** Before a layout opens: are its parts known? If it uses one that this page doesn't know, the server
      *  is asked again (a colleague may have added it since). false = no answer, so nobody can tell. */
     async knows(model: LayoutModel, parts: Library): Promise<boolean> {

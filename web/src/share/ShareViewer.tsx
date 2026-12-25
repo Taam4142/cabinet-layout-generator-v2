@@ -9,9 +9,9 @@
  * (DrawingViewport), so a large plate is readable down to its part tags and the
  * page works on phones (pinch / drag).
  */
-import { useEffect, useMemo, useState } from "react";
-import type { LayoutModel, Library } from "../model/types";
-import { loadSharedProject } from "../store/projectStore";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadSharedProject, type SharedProject } from "../store/projectStore";
+import NoAnswer from "../lib/NoAnswer";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
 import { marks } from "../model/marks";
@@ -22,8 +22,9 @@ import DrawingViewport from "./DrawingViewport";
 
 type State =
   | { kind: "loading" }
+  | { kind: "no_answer" }
   | { kind: "invalid" }
-  | { kind: "ready"; name: string; model: LayoutModel; library: Library; updatedAt: string };
+  | ({ kind: "ready" } & SharedProject);
 
 const font = "Arial, Helvetica, sans-serif";
 const message: React.CSSProperties = { maxWidth: 1100, margin: "0 auto", padding: "18px 22px", fontFamily: font };
@@ -34,15 +35,11 @@ export default function ShareViewer({ token }: { token: string }) {
   const [paper, setPaper] = useState<Paper>("A3");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    if (!cloudEnabled) return;
-    loadSharedProject(token).then((res) => {
-      if (!alive) return;
-      setState(res ? { kind: "ready", ...res } : { kind: "invalid" });
-    });
-    return () => { alive = false; };
-  }, [token]);
+  const load = useCallback(() => loadSharedProject(token).then((answer) => setState((now) =>
+    answer?.value ? { kind: "ready", ...answer.value }
+      : answer ? { kind: "invalid" }
+        : now.kind === "loading" ? { kind: "no_answer" } : now)), [token]);
+  useEffect(() => { if (cloudEnabled) void load(); }, [load]);
 
   // Render the drawing ONCE per loaded layout — not on every zoom/pan/paper/busy
   // re-render (a big plate is a large SVG to build + encode). Shown via an <img>
@@ -59,6 +56,14 @@ export default function ShareViewer({ token }: { token: string }) {
   }, [state]);
 
   if (state.kind === "loading") return <div style={message}><p>Loading shared layout…</p></div>;
+  if (state.kind === "no_answer") {
+    return (
+      <div style={message}>
+        <h2>The drawing didn't load</h2>
+        <NoAnswer onRetry={load}>The server didn't answer. Check your internet connection.</NoAnswer>
+      </div>
+    );
+  }
   if (state.kind === "invalid" || !drawing) {
     return (
       <div style={message}>
