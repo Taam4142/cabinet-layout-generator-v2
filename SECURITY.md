@@ -13,8 +13,9 @@ response within a few days. Please give a reasonable window to fix before any pu
 
 This is a manual-first drawing tool. A few properties are security-relevant:
 
-- **The ezdxf service is not an open endpoint.** It validates an auth token and restricts CORS to the
-  configured origins (`ALLOWED_ORIGINS`). It is stateless and is touched only on DXF upload/export.
+- **The ezdxf service is not an open endpoint.** It validates an auth token, asks the database if its owner is on the
+  access list, and restricts CORS to the configured origins (`ALLOWED_ORIGINS`). It is stateless and is touched only on
+  DXF upload/export.
 - **No secrets in the repo.** `.env` files are git-ignored; only `.env.example` is committed. Never
   commit API keys, service keys, or tokens. Configure `VITE_DXF_SERVICE_URL` (web) and
   `ALLOWED_ORIGINS` (service) through your host's environment settings.
@@ -25,6 +26,8 @@ This is a manual-first drawing tool. A few properties are security-relevant:
 
 ### Accepted design decisions (conscious, not oversights)
 
+- **The access list decides, every time.** Taking an email off `allowed_emails` locks its owner out at once (the ezdxf
+  service: within a minute). If the database doesn't answer, the service lets a valid token pass and says so in `/health`.
 - **Single-team shared workspace.** Any allow-listed member may read / edit / delete **any** project —
   this is the intended team model, not a horizontal-access bug. Deletes are owner-or-admin; shared
   library edits/deletes are admin-only; the append-only audit log (`project_events`) records who did

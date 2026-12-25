@@ -45,6 +45,9 @@ In Supabase **Authentication → Providers**, enable **GitHub** (quickest) and/o
     (Supabase shows the exact value on the provider page.) Paste the Client ID/Secret into Supabase.
 - **Google:** same idea via Google Cloud Console → OAuth client (Web). Use the same Supabase callback URL.
 
+Switch the **Email** provider off, the app doesn't use it. If it stays on, **Confirm email** has to be on too (it is, by default):
+the access list trusts that an email belongs to whoever signs in with it.
+
 In Supabase **Authentication → URL Configuration**, set **Site URL** to your Pages URL and add
 `http://localhost:5180` to **Redirect URLs** (for local dev).
 
@@ -206,21 +209,16 @@ unnoticed. Clicking it opens the **Nightly backup** workflow on GitHub. Members 
 
 ## Access list — one schema re-run (2026-12-25)
 
-A colleague who signed in **before** their email was on the list stayed locked out for good. The new schema lets them in as
-soon as the email is added, and once for everybody this has happened to already. It also narrows the own profile to the
-display name, and gives the app its rights on the tables itself, which a new Supabase project no longer does.
+Who is on the list gets in, nobody else, and a change counts at once. Before, somebody who signed in **before** their email was on
+the list stayed locked out for good, and somebody who was taken off it stayed in. The new schema also narrows the own profile
+to the display name, and gives the app its rights on the tables itself, which a new Supabase project no longer does.
 
-1. **Schema (once):** SQL Editor → run the full `supabase/schema.sql` again (idempotent). No layout, part or person is changed.
-2. **Look who is an admin.** Only people you know should be in the answer:
-   ```sql
-   select email, display_name from public.profiles where is_admin;
-   ```
-   Somebody who shouldn't be there: `update public.profiles set is_admin = false where email = '…';`
-3. **Verify:** add an email whose owner has seen "This email isn't on the access list". They press **Check again** on that
-   page, and the editor opens.
-
-> Taking an email off `allowed_emails` does **not** lock its owner out: the list is read when somebody gets access, not
-> later. See RISK_REVIEW R6-27.
+1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run** (idempotent). No layout or part is changed.
+2. **Look at the table below it.** Your own email has to say **yes** and **admin**. An admin who wasn't on the list has been put on it, only
+   this first time. Everybody else with **NO, not on the list** is locked out now.
+   - Somebody is missing, or shouldn't get in: [`supabase/README.md`](../supabase/README.md), "Who can get in".
+   - Somebody shouldn't be an admin: `update public.profiles set is_admin = false where email = '…';`
+3. **Verify:** open the app and press **Open…**: your layouts are there. Export a DXF, then `/health` of the service says `"access_list": true`.
 
 ## Security hardening (fail-closed service)
 
@@ -240,6 +238,3 @@ One env change on Render makes the service **fail closed** — a missing `SUPABA
    automatically by Cloudflare Pages). After a deploy, sanity-check a **preview** URL — sign-in, save,
    DXF export, and a **share link + its PDF download** should have no console CSP violations. Rationale
    + full matrix: [SECURITY_HARDENING.md](SECURITY_HARDENING.md).
-4. *(Optional, low-impact)* **Supabase → Authentication** → lower the **access-token (JWT) expiry** from
-   3600 → ~900 s to shrink the window a de-provisioned member's still-valid token works against the
-   service. Config-only; users aren't logged out (the SDK auto-refreshes).

@@ -50,6 +50,7 @@ const NO_SERVICE = /127\.0\.0\.1|localhost/.test(BASE)
 
 /** The service answered, and said no to just this file or drawing. (Else the next one would fail, too.) */
 export class Refused extends Plain {}
+const TO_THE_PERSON = [401, 403]; // it said no, but not to the file: not signed in, not on the access list
 
 /** What the service's "no" means for the person who asked. Its own texts are written for people when the request was
  *  the reason (4xx); a host in front of it may answer with a whole web page, and nobody wants to read that. */
@@ -76,7 +77,7 @@ async function ask(path: string, init: RequestInit): Promise<Response> {
   }
   if (!res.ok) {
     const words = refusal(res.status, await res.text().catch(() => ""));
-    throw res.status < 500 && res.status !== 401 ? new Refused(words) : new Plain(words);
+    throw res.status < 500 && !TO_THE_PERSON.includes(res.status) ? new Refused(words) : new Plain(words);
   }
   return res;
 }

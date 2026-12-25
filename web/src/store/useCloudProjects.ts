@@ -124,16 +124,24 @@ export function useCloudProjects({
 
   const [inTurn] = useState(inOrder);
   /** The lists of the Open window. Without an answer they stay as they are, and the window says so. */
-  const loadLists = () => inTurn(Promise.all([listProjects(), listFolders()]), ([projs, folds]) => {
+  const loadLists = () => inTurn(fetchLists(), ([projs, folds]) => {
     if (projs) setProjectList(projs);
     if (folds) setFolders(folds);
     setListsFailed(!projs || !folds);
   });
 
+  async function fetchLists() {
+    const lists = await Promise.all([listProjects(), listFolders()]);
+    if (lists[0]?.length === 0) await auth.retry(); // really none?
+    return lists;
+  }
+
   /** A saved layout, or why there is none. */
   async function fetchLayout(id: string): Promise<LoadedProject | string> {
     const answer = await loadProject(id);
-    return answer ? answer.value ?? "Somebody deleted this layout." : "The layout didn't load: the server didn't answer. Try again.";
+    if (!answer) return "The layout didn't load: the server didn't answer. Try again.";
+    if (!answer.value) await auth.retry(); // really deleted?
+    return answer.value ?? "Somebody deleted this layout.";
   }
 
   async function doOpenCloud(id: string) {
@@ -153,8 +161,11 @@ export function useCloudProjects({
     const me = auth.profile;
     if (!ready || !me) return;
     const mine = opened.current;
-    const r = await busyWhile("Saving", () => saveProject(doc.model, doc.parts, sharedKeys, me.id, row?.id ?? null, base));
-    if (opened.current !== mine) return; // another layout is open now: this answer isn't about it
+    const r = await busyWhile("Saving", async () => {
+      const s = await saveProject(doc.model, doc.parts, sharedKeys, me.id, row?.id ?? null, base);
+      return "deleted" in s && !(await auth.retry()) ? null : s; // null: it's still there, but not for this person
+    });
+    if (!r || opened.current !== mine) return; // another layout is open now: this answer isn't about it
     if ("error" in r) { setStatus({ kind: "error", message: `Not saved. ${r.error}` }); return; }
     if ("deleted" in r) { await saveAgain(me.id); return; }
     if ("conflict" in r) {
@@ -246,6 +257,7 @@ export function useCloudProjects({
   /** Open a project's history: restorable saves + the activity (audit) trail. */
   async function openHistory(p: ProjectSummary) {
     const [revs, events] = await busyWhile("Loading history", () => Promise.all([listRevisions(p.id), listProjectEvents(p.id)]));
+    if (revs?.length === 0) await auth.retry(); // really none?
     if (!revs) { setStatus({ kind: "error", message: `The history of "${p.name}" didn't load. Try again.` }); return; }
     setHistoryFor({ id: p.id, folderId: p.folder_id, name: p.name, revs, events });
   }

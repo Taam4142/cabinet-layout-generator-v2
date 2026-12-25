@@ -266,19 +266,16 @@ clean; a normal part svg keeps its `<path>/<circle>/<use>`.
 - [ ] **Confirm `ALLOWED_ORIGINS`** is the exact frontend origin (`https://…pages.dev` or the custom
       domain) — not `*`. (CORS isn't a CSRF vector here — the API is Bearer-header, not cookie — but keep
       it tight.)
-- [ ] **Supabase → Auth → Sessions:** consider lowering the **JWT expiry** from 3600s to ~900s (L1a) to
-      shrink the de-provisioned-member service-access window. Config-only, zero code.
+- [x] ~~Lower the JWT expiry (L1a)~~: not needed since 2026-12-25, the service asks the access list (see L1).
 - [ ] **After Commit 2 merges**, re-run the CSP matrix on the production URL once (sanity).
 
 ---
 
 ## §5 — Accepted, no action (documented so they're conscious decisions)
 
-- **L1 (de-provisioned member keeps *service* access until token `exp`).** `auth.py` authorizes on a
-  valid Supabase token (`sub`+sig+`aud`+`exp`), not live membership; RLS already cuts *data* access
-  immediately, but `/export`/`/block` accept any unexpired token (~≤1 h). Mitigation = §4 JWT-expiry
-  lowering. A code fix (per-request `profiles` membership check via the service key, cached) is possible
-  but adds latency/coupling — only if strict revocation becomes a requirement.
+- **L1 (de-provisioned member keeps access) — ✅ CLOSED (2026-12-25), no longer accepted.** It was worse than written here: RLS
+  did not cut the data access, and a token renews itself, so "≤1 h" was wrong for the service too. Now both ask the
+  access list, see RISK_REVIEW R6-30.
 - **L2 (Supabase JWT in `localStorage`, the SDK default).** Amplifies any XSS into token theft; mitigated
   by CSP (M3). Switching Supabase to cookie storage is a large change and not warranted for this model.
 - **Shared-tenancy (any member may read/edit/delete any project).** Intended single-team workspace, not
@@ -292,8 +289,7 @@ clean; a normal part svg keeps its `<path>/<circle>/<use>`.
 1. **Commit 1 (M1+M2)** — highest value, self-contained, fully unit-testable. Ship first.
 2. **§4 Render env** (`REQUIRE_AUTH=1`) right after Commit 1 deploys — otherwise M1 changes nothing in prod.
 3. **Commit 2 (M3 CSP)** — verify on a Cloudflare preview before merging (can't unit-test).
-4. **§4 Supabase JWT expiry** (L1a) — anytime.
-5. **Commit 3 (M4)** — optional; only if you want parser-grade depth beyond CSP.
+4. **Commit 3 (M4)** — optional; only if you want parser-grade depth beyond CSP.
 
 Each commit follows the house loop (WORKFLOW.md): build → verify all checks + harnesses → one coherent
 commit (what+why) → push → watch CI green → update CHANGELOG + mark the item ✅ in RISK_REVIEW Round 3.

@@ -22,6 +22,11 @@ re-tagged here at the same commits so the whole story lives in one place._
   is compared with the tables.
 
 ### Fixed — the access list (needs one re-run of `supabase/schema.sql`)
+- **Taking an email off the access list locks that person out at once**, also from their own layouts. Who had been in once stayed in
+  for good. What they made stays, and with the email back on the list everything is as it was. The DXF service asks the list too.
+- **The app says so:** "This email isn't on the access list any more", and unsaved work is offered again when they are back. It
+  would have said "Somebody deleted this layout".
+- **At its end `schema.sql` shows who can get in.** An admin who isn't on the list is put on it once, so nobody loses the only admin.
 - **Somebody who signed in before their email was on the access list gets in now**, as soon as it is added. They stayed locked
   out for good: access was given only at the very first sign-in. The page has a button "Check again", so nobody has to sign in twice.
 - **Of your own profile you can change the display name, nothing else.** The rule in the database now says so too.

@@ -28,6 +28,9 @@ export interface AuthCheck {
   profile?: Profile | null;
 }
 
+/** Did the server say no: nobody is signed in, or not on the access list (any more)? */
+export const saidNo = ({ user, profile }: AuthCheck) => user === null || profile === null;
+
 /** Without an answer nobody knows more than before: an open editor stays open. "Not on the list" is no longer sure. */
 export function nextAuth(now: AuthState, { user, profile }: AuthCheck): AuthState {
   if (user === null) return SIGNED_OUT;

@@ -11,11 +11,17 @@ The algorithm is read from the token header, so whichever the project uses just
 works. When the secret is unset (local dev) the endpoints stay open. Enforcement
 is gated on SUPABASE_JWT_SECRET so the cutover is controlled by when it's added on
 the host. (SKILL.md §7 invariant 8, CLAUDE.md §5.)
+
+A token only says who somebody is: anybody with a Google or GitHub account gets one, also after their
+email was taken off the access list. So the database is asked too, see `_on_the_list`.
 """
 from __future__ import annotations
 
+import logging
 import os
+import time
 
+import httpx
 from fastapi import Header, HTTPException
 
 try:
@@ -28,6 +34,40 @@ except ImportError:  # pragma: no cover - dependency missing only in a broken en
 # Supabase access tokens carry aud="authenticated" for a signed-in user.
 _AUDIENCE = "authenticated"
 _jwk_client: object | None = None  # cached PyJWKClient (lazy)
+
+log = logging.getLogger("uvicorn.error")
+
+# A bundle fetches the drawing of every part on its own: a "yes" counts for a minute. A "no" is asked again every time.
+_YES_COUNTS_S = 60
+_yes_at: dict[str, float] = {}  # user id -> when the database said it
+_list_answers: bool | None = None
+
+
+def access_list_answers() -> bool | None:
+    """Did the database answer the last question about the access list? None = not asked since the start. For /health:
+    without an answer everybody with a token gets in, and that must not go unnoticed."""
+    return _list_answers
+
+
+def _on_the_list(user: str, token: str) -> bool:
+    """May this person work here? The database decides, by the rule that protects the layouts too: `is_member` of
+    supabase/schema.sql, asked with the person's own token. Only its clear "no" counts. Without an answer the token alone
+    has to do: the whole team couldn't make a DXF otherwise, and nothing of the team can be listed or changed here."""
+    global _list_answers
+    url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (url and key) or time.monotonic() < _yes_at.get(user, float("-inf")) + _YES_COUNTS_S:
+        return True
+    try:
+        r = httpx.post(f"{url}/rest/v1/rpc/is_member", headers={"apikey": key, "Authorization": f"Bearer {token}"}, json={}, timeout=5)
+        answer = r.json() if r.status_code == 200 else f"status {r.status_code}"
+    except Exception as exc:  # whatever it is, it's no "no"
+        answer = type(exc).__name__
+    _list_answers = isinstance(answer, bool)
+    if answer is True:
+        _yes_at[user] = time.monotonic()
+    elif answer is not False:
+        log.warning("access list: no answer (%s), so the token alone counts", str(answer)[:80])
+    return answer is not False
 
 
 def auth_enabled() -> bool:
@@ -59,7 +99,8 @@ def _jwks():
 def require_user(authorization: str | None = Header(default=None)) -> str | None:
     """Return the user id (`sub`) from a valid Supabase JWT, or None when auth is
     not configured. Raises 401 with a SPECIFIC reason when configured but the
-    token is missing/invalid (so the cause is diagnosable from the client)."""
+    token is missing/invalid (so the cause is diagnosable from the client), and 403
+    for somebody who isn't on the access list (any more)."""
     secret = os.environ.get("SUPABASE_JWT_SECRET")
     if not secret:
         # Fail CLOSED where auth is declared required, so a dropped env var on
@@ -110,4 +151,6 @@ def require_user(authorization: str | None = Header(default=None)) -> str | None
     sub = payload.get("sub")
     if not sub:
         raise HTTPException(401, "Token has no subject")
+    if not _on_the_list(str(sub), token):
+        raise HTTPException(403, "Your email isn't on the access list. Ask the admin to add it.")
     return str(sub)

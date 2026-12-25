@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SIGN_IN_AGAIN } from "../lib/why";
 import type { Library } from "../model/types";
-import { refusal, withPartName } from "./dxfClient";
+import { Refused, refusal, uploadDxf, withPartName } from "./dxfClient";
 
 const detail = (text: string) => JSON.stringify({ detail: text });
 
@@ -14,6 +14,16 @@ describe("what the DXF service answers, in words for people", () => {
   it("sign-in: run out is for the person, everything else for the admin", () => {
     expect(refusal(401, detail("Token expired — sign out and back in, then retry."))).toBe(SIGN_IN_AGAIN);
     expect(refusal(401, detail("Token signature mismatch"))).toBe("The DXF service doesn't accept your sign-in. Show the admin this: Token signature mismatch");
+  });
+
+  describe("a 'no' to this file, or to the person", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    it.each([[422, true], [413, true], [401, false], [403, false], [503, false]])("%i", async (status, toTheFile) => {
+      vi.stubGlobal("fetch", async () => new Response(detail("Your email isn't on the access list."), { status }));
+      const e = await uploadDxf(new File([], "a.dxf")).catch((x: unknown) => x);
+      expect(e instanceof Refused).toBe(toTheFile); // then the next file is tried
+      if (status === 403) expect((e as Error).message).toBe("Your email isn't on the access list.");
+    });
   });
 
   it("a problem of the service: what to do, and its words for the admin", () => {

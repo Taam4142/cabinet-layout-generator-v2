@@ -1,9 +1,9 @@
 -- Cabinet Layout Generator — Phase 2 schema (Slice 1: auth allowlist + cloud-saved projects)
 -- Apply once in the Supabase SQL editor (or `supabase db` CLI). See supabase/README.md.
 --
--- Security model: only emails in `allowed_emails` ever get a `profiles` row (via triggers),
--- and RLS gates ALL data on "has a profile" — so a non-allow-listed user can sign in but reads
--- nothing. This is enforced at the database, not just the UI. test_schema.sql tries every rule (in CI).
+-- Security model: RLS gates ALL data on "this email is in `allowed_emails` now" (is_member) — so a
+-- non-allow-listed user can sign in but reads nothing, and who is taken off the list is out at once.
+-- This is enforced at the database, not just the UI. test_schema.sql tries every rule (in CI).
 
 -- ───────────────────────────── tables ─────────────────────────────
 
@@ -44,14 +44,28 @@ create index if not exists projects_updated_at_idx on public.projects (updated_a
 -- ──────────────────────── helper functions ────────────────────────
 -- SECURITY DEFINER so they read `profiles` WITHOUT triggering its RLS (avoids policy recursion).
 
+-- Once, in a project where is_member doesn't ask the list yet: an admin who isn't on it comes onto it, or the project could
+-- lose its only admin. Everybody else who isn't on it is out from now on.
+do $$ begin
+  if exists (select 1 from pg_proc where oid = to_regprocedure('public.is_member()') and prosrc not like '%allowed_emails%') then
+    insert into public.allowed_emails (email)
+    select u.email from public.profiles p join auth.users u on u.id = p.id
+    where p.is_admin and u.email is not null
+      and not exists (select 1 from public.allowed_emails a where lower(a.email) = lower(u.email));
+  end if;
+end $$;
+
+-- On the list now, not only at the first sign-in. The profile stays when an email is taken off (layouts and the log point to
+-- it), and is there again when it comes back.
 create or replace function public.is_member()
 returns boolean language sql security definer stable set search_path = public as $$
-  select exists (select 1 from public.profiles p where p.id = auth.uid());
+  select exists (select 1 from public.profiles p join auth.users u on u.id = p.id
+    join public.allowed_emails a on lower(a.email) = lower(u.email) where p.id = auth.uid());
 $$;
 
 create or replace function public.is_admin()
 returns boolean language sql security definer stable set search_path = public as $$
-  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin);
+  select public.is_member() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin);
 $$;
 
 -- On signup, create a profile ONLY if the email is allow-listed.
@@ -110,7 +124,7 @@ create policy "members read profiles" on public.profiles
   for select using (public.is_member());
 drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles
-  for update using (id = auth.uid()) with check (id = auth.uid());
+  for update using (public.is_member() and id = auth.uid()) with check (public.is_member() and id = auth.uid());
 revoke update on public.profiles from anon, authenticated; -- the policy is about rows, not about what is in them
 grant update (display_name) on public.profiles to authenticated;
 
@@ -126,7 +140,7 @@ create policy "members update projects" on public.projects
   for update using (public.is_member()) with check (public.is_member());
 drop policy if exists "owner or admin delete" on public.projects;
 create policy "owner or admin delete" on public.projects
-  for delete using (owner = auth.uid() or public.is_admin());
+  for delete using (public.is_member() and (owner = auth.uid() or public.is_admin()));
 
 -- ───────────────────────── Slice 2: shared equipment library ─────────────────────────
 -- Uploaded-DXF parts shared across all projects. The raw block lives in Supabase Storage
@@ -238,7 +252,7 @@ create policy "members update folders" on public.folders
   for update using (public.is_member()) with check (public.is_member());
 drop policy if exists "owner or admin delete folders" on public.folders;
 create policy "owner or admin delete folders" on public.folders
-  for delete using (owner = auth.uid() or public.is_admin());
+  for delete using (public.is_member() and (owner = auth.uid() or public.is_admin()));
 
 -- ── Phase 3: read-only share links ─────────────────────────────────────────
 -- A project with a share_token is viewable (read-only) by ANYONE holding the
@@ -327,3 +341,13 @@ grant select, insert, update, delete on
   public.folders, public.library_items, public.system_status
   to authenticated, service_role;
 grant select on public.profiles to authenticated, service_role; -- and update of display_name, see above
+
+-- ───────────────────────── who can get in now ─────────────────────────
+-- The answer you see after Run. To change it: supabase/README.md, "Who can get in".
+select coalesce(u.email, a.email) as email,
+  case when a.email is null then 'NO, not on the list' when u.id is null then 'yes, has not signed in yet' else 'yes' end as "can get in",
+  case when p.is_admin then 'admin' else '' end as admin
+from public.allowed_emails a
+  full join auth.users u on lower(u.email) = lower(a.email)
+  left join public.profiles p on p.id = u.id
+order by a.email is null, 1;

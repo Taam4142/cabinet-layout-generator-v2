@@ -21,7 +21,6 @@ isn't on the list, a visitor, the backup job. CI does it on every push. **A new 
      ('you@example.com'),
      ('teammate@example.com');
    ```
-   The same line adds a colleague later, also one who has tried to sign in already.
 4. Enable **Auth → Providers**: GitHub (quickest) and/or Google. Set the redirect/callback to your
    Cloudflare Pages URL **and** `http://localhost:5180` for local dev.
 5. **Bootstrap the first admin** (after that person signs in once so their profile exists):
@@ -29,7 +28,22 @@ isn't on the list, a visitor, the backup job. CI does it on every push. **A new 
    update public.profiles set is_admin = true where email = 'you@example.com';
    ```
 
-Then set the frontend env (`web/.env` locally, Cloudflare Pages env in prod):
+## Who can get in
+
+Who is on the list, and a change counts at once. In the SQL Editor (it always works, also when you have locked yourself out):
+```sql
+-- add somebody, also one who has tried to sign in already
+insert into public.allowed_emails (email) values ('teammate@example.com');
+-- lock somebody out
+delete from public.allowed_emails where lower(email) = lower('teammate@example.com');
+```
+- What they made stays. With the email back on the list everything is as it was, an admin is an admin again.
+- A share link is for everybody who has it. In the app: **Share** → **Revoke link**, for each layout they shouldn't see any more.
+- To see the list: run `schema.sql` again, it ends with it.
+
+## The frontend
+
+Set its env (`web/.env` locally, Cloudflare Pages env in prod):
 ```
 VITE_SUPABASE_URL=...        # Project URL
 VITE_SUPABASE_ANON_KEY=...   # anon/publishable key (safe in the browser)

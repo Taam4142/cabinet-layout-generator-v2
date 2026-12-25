@@ -21,7 +21,7 @@ from pydantic import BaseModel
 import dxf_build
 import dxf_upload
 import store
-from auth import require_user, auth_enabled, require_auth_configured
+from auth import require_user, access_list_answers, auth_enabled, require_auth_configured
 
 log = logging.getLogger("uvicorn.error")
 
@@ -58,6 +58,9 @@ def health() -> dict[str, Any]:
         # require_auth=true + auth=false means the service is FAILING CLOSED (503s)
         # because REQUIRE_AUTH is set but the secret is missing — a config alarm.
         "require_auth": require_auth_configured(),
+        # false = the database didn't say who is on the access list: every signed-in person gets in (auth.py).
+        # null = nobody has used the service since it started.
+        "access_list": access_list_answers(),
         # which build is live (Render sets this; the repo is public, so it's no secret):
         # a deploy can be confirmed instead of assumed. Empty when run locally.
         "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7],

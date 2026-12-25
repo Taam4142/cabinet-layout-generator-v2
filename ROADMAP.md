@@ -77,8 +77,8 @@ version (`5355c4f`): 23 of its 27 points were in the report already. 50–55 wer
   parts could not be seen on paper · 51 with real part drawings every change stopped the editor for 2 seconds · 52 masks and
   double lines inside parts were missing in the DXF · 53 a finger that dragged on an empty place made the drawing disappear · 54 a
   colleague could write more in their own profile than the display name · 55 the nightly backup and three lists ended at 1,000 rows.
-- **To do by the engineer:** run `supabase/schema.sql` once more, for 46 and 54 (docs/PHASE2_SETUP.md, "Access list").
-- **To decide:** should taking an email off the access list lock its owner out? It doesn't (RISK_REVIEW R6-27).
+- **Decided with it:** taking an email off the access list locks its owner out at once (RISK_REVIEW R6-30).
+- **To do by the engineer:** run `supabase/schema.sql` once more, for 46, 54 and the lock-out (docs/PHASE2_SETUP.md, "Access list").
 
 ### 1. Audit log / activity trail — ✅ DONE (2026-07-21)
 `project_events` (append-only; `project_id` → null on delete so deletes stay auditable, name
@@ -94,8 +94,7 @@ code/test/deploy) in [docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md); r
   `store.py` (close the `/export` path-traversal gap). Fully unit-testable.
 - **Commit 2 (M3):** add `web/public/_headers` CSP + security headers; verify on a Cloudflare preview.
 - **Commit 3 (M4, optional):** DOMPurify at the browser export entry points (belt-and-suspenders on CSP).
-- **Config (§4):** Render `REQUIRE_AUTH=1`; consider lowering the Supabase JWT expiry (L1); keep
-  `ALLOWED_ORIGINS` exact.
+- **Config (§4):** Render `REQUIRE_AUTH=1`; keep `ALLOWED_ORIGINS` exact.
 
 ### 3. Harden + custom domain
 - Settle the **final domain** before re-wiring OAuth (CLAUDE.md §6 — callbacks are per-domain).

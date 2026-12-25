@@ -247,8 +247,8 @@ exploitable today. **The actionable HOW (exact file/code/test/deploy) lives in
   connect-src/OAuth/share-viewer PDF still to verify on a Cloudflare preview.
 - **M4 — SVG sanitizer is regex-based and load-bearing** on the anon share-viewer PDF path (LOW–MED).
   Fix (OPTIONAL, after CSP): DOMPurify at the browser-only entry points; keep the regex baseline. → Commit 3.
-- **L1 — de-provisioned member keeps *service* access until token `exp`** (LOW). Mitigate by lowering the
-  Supabase JWT expiry (config). Accepted otherwise.
+- **L1 — de-provisioned member keeps *service* access until token `exp`** (LOW). ✅ Closed 2026-12-25 → R6-30 (it was
+  more than that: their access to the layouts too, and for good).
 - **L2 — Supabase JWT in `localStorage`** (LOW, SDK default). Mitigated by CSP (M3). Accepted.
 - **Shared-tenancy** (any member reads/edits/deletes any project) — by design, not a vuln. Recorded in
   SECURITY.md.
@@ -763,10 +763,7 @@ The engineer chose the order: lost work first. The theme: every function was rig
   The schema before this fix fails six of them. `t.visible()` reads **all** tables as a stranger and as a visitor, so a new
   table without rules fails too.
 - **Not tested:** the real project. PostgREST, the sign-in service and Storage are not part of the test.
-- **Open, a decision for the engineer:** taking an email off the list does **not** lock its owner out, `is_member()` asks only
-  for a profile. A user who has saved something can't be deleted in Supabase either (`projects.owner` and others point to the
-  profile). Asking the list every time would be a small change, but everybody who is in the project and not on the list
-  would be locked out by it, so look at that first.
+- **Decided by the engineer (2026-12-25):** taking an email off the list locks its owner out → R6-30.
 - **Accepted (team trust, see SECURITY.md):** a member may change every column of a layout, also `owner`.
 
 ## R6-28. A list longer than 1,000 rows was cut off without a word — ✅ FIXED (2026-12-25)
@@ -793,3 +790,21 @@ The engineer chose the order: lost work first. The theme: every function was rig
   The nightly backup made about nine every day in that week, with the service key. That wasn't enough either, or doesn't count.
 - **Now:** five requests a day with the anon key, and the red run says what to do. **Not proven to be enough**: the rule isn't public.
 - **What really prevents it:** people who use the app every day, the email a week before the pause (open the dashboard then), or a paid plan.
+
+## R6-30. Taking an email off the access list locked nobody out — ✅ FIXED (2026-12-25), needs one schema re-run
+- **What was wrong:** `is_member()` asked only for a profile, and a profile stays: layouts and the log point to it, so Supabase can't
+  even delete the user. The rules for "your own" (delete a layout or a folder, change the profile) didn't ask that either. The DXF
+  service took every valid token. L1 of SECURITY_HARDENING said "at most 1 h", but a sign-in renews itself for as long as its owner likes.
+- **Fix, database:** `is_member()` = has a profile **and** the email they sign in with (`auth.users`, not the copy in the profile) is on the
+  list now. Every rule asks it. For 1,000 rows that takes 38 ms, it was 20.
+- **Nobody is surprised:** the first run puts admins who aren't on the list on it, once, or a project could lose its only admin.
+  Everybody else who isn't on it is out from then on. The file ends with a table: who can get in.
+- **Fix, app:** who may not see something gets an empty answer, no error. So before it says "deleted" or "none" the app asks who is
+  there (`auth.retry()`), and the page "isn't on the access list any more" comes. **A new message of that kind has to ask too.**
+  Unsaved work stays in the browser and is offered after "Check again".
+- **Fix, DXF service:** `auth.py` asks `is_member` with the person's own token, a "yes" counts for a minute. Without a clear answer the token
+  alone has to do, or one hiccup would stop DXF for the whole team. `/health` says `"access_list": false` then.
+- **Not locked out by it:** share links, they are for everybody who has one (Share → Revoke link), and files that were downloaded.
+- **Guard:** `test_schema.sql` (31 rules now, the file before this fix fails three), `test_auth.py`, `session.test.ts`, `dxfClient.test.ts`. Once, by
+  hand: updates from all ten older versions of the file, `auth.py` with a real PostgREST, the app in a browser.
+- **Not tested:** the real project.

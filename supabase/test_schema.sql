@@ -55,7 +55,9 @@ create function t.be(who uuid) returns text language sql as $$
       || set_config('role', case when who is null then 'anon' else 'authenticated' end, false) $$;
 
 -- ═══ a new project ═══
+\o /dev/null
 \ir schema.sql
+\o
 
 insert into public.allowed_emails (email) values ('Anna@example.com'), ('boss@example.com');
 select t.sign_in('anna@example.com') as anna \gset
@@ -122,6 +124,24 @@ select t.ok((select count(*) from public.shared_project('token-2')) = 0 and (sel
 select t.ok((select name = 'RTU-07' and catalog ? 'up_1' and not catalog ? 'up_2' from public.shared_project('token-1')),
   'the right one shows that layout with its own parts');
 
+-- ═══ taken off the list ═══
+reset role;
+delete from public.allowed_emails where lower(email) in ('anna@example.com', 'boss@example.com');
+select t.be(:'anna') as x \gset
+select t.ok(not public.is_member() and t.visible() = 0, 'taken off the list: sees nothing any more');
+select t.ok(t.changed(format('insert into public.projects (owner, layout) values (%L, ''{}'')', :'anna')) = 0
+  and t.changed('update public.projects set rev = ''X''') = 0 and t.changed('delete from public.projects') = 0
+  and t.changed('delete from public.folders') = 0 and t.changed('update public.profiles set display_name = ''X''') = 0,
+  '… and changes nothing, not even the own layouts');
+select t.be(:'boss') as x \gset
+select t.ok(not public.is_admin() and t.visible() = 0
+  and t.changed('insert into public.allowed_emails (email) values (''boss@example.com'')') = 0, 'an admin too, and can''t come back alone');
+reset role;
+insert into public.allowed_emails (email) values ('anna@example.com'), ('Boss@example.com');
+select t.be(:'anna') as x \gset
+select t.ok((select count(*) from public.projects where owner = :'anna') = 1
+  and (select display_name from public.profiles where id = :'anna') = 'Anna K.', 'back on the list: everything is as it was');
+
 -- ═══ an admin ═══
 select t.be(:'boss') as x \gset
 select t.ok(t.changed('update public.library_items set name = ''Relay 24V'' where lib_key = ''up_2''') = 1
@@ -140,9 +160,25 @@ reset role;
 
 -- ═══ the file runs again, as after each change of it ═══
 delete from public.profiles where id = :'early'; -- locked out, as before the trigger existed
+-- … and before the list was asked every time: whoever had a profile was in
+create or replace function public.is_member() returns boolean language sql security definer stable set search_path = public as
+  $$ select exists (select 1 from public.profiles p where p.id = auth.uid()) $$;
+delete from public.allowed_emails where lower(email) in ('anna@example.com', 'boss@example.com');
+insert into public.allowed_emails (email) values ('new@example.com');
+\o who.txt
 \ir schema.sql
+\o
 select t.ok(exists (select 1 from public.profiles where id = :'early'), 'running it again lets in who was locked out');
 select t.ok((select is_admin and display_name = 'Boss' from public.profiles where id = :'boss'), '… and leaves the others as they are');
+\set who `cat who.txt; rm who.txt`
+select t.ok(:'who' = E'boss@example.com|yes|admin\nearly@example.com|yes|\nnew@example.com|yes, has not signed in yet|\n'
+  'stranger@example.com|yes|\ntypo@example.com|yes|\nanna@example.com|NO, not on the list|',
+  'its answer says who can get in: an admin is put on the list, whoever else was taken off it is out');
+delete from public.allowed_emails where email = 'boss@example.com';
+\o /dev/null
+\ir schema.sql
+\o
+select t.ok(not exists (select 1 from public.allowed_emails where email = 'boss@example.com'), 'once: an admin who is taken off later stays out');
 select t.ok((select bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'),
   'every table has its rules switched on');
 \echo all rules hold

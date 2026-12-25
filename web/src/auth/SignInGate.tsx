@@ -24,7 +24,9 @@ function CheckAgain({ check }: { check: () => Promise<unknown> }) {
 }
 
 export function SignInGate({ children }: { children: ReactNode }) {
-  const { status, email, signIn, signOut, retry, workOffline } = useAuth();
+  const { status, userId, email, signIn, signOut, retry, workOffline } = useAuth();
+  const [wasIn, setWasIn] = useState<string | null>(null); // who had the editor open before
+  if (status === "ready" && wasIn !== userId) setWasIn(userId);
 
   // editor is usable when ready (allow-listed) or offline (no cloud configured, or chosen below)
   if (status === "offline" || status === "ready") return <>{children}</>;
@@ -63,7 +65,9 @@ export function SignInGate({ children }: { children: ReactNode }) {
           <h1 className="auth-title">Cabinet Layout Generator</h1>
           <p className="auth-sub">Signed in as <strong>{email}</strong></p>
           <p className="auth-warn">
-            This email isn't on the access list. Ask the admin to add it, then press "Check again".
+            {wasIn === userId
+              ? "This email isn't on the access list any more. If that is a mistake, ask the admin to add it, then press \"Check again\". Unsaved work stays on this computer, and the app offers it to you then."
+              : "This email isn't on the access list. Ask the admin to add it, then press \"Check again\"."}
           </p>
           <CheckAgain check={retry} />
           <button type="button" className="auth-btn ghost" onClick={signOut}>Sign out</button>

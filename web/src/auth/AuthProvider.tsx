@@ -11,7 +11,7 @@ import { supabase, cloudEnabled } from "../lib/supabaseClient";
 import { inOrder } from "../lib/inOrder";
 import { changed } from "../store/changed";
 import { AuthCtx, type AuthValue, type Profile } from "./AuthContext";
-import { nextAuth, type AuthCheck, type AuthState } from "./session";
+import { nextAuth, saidNo, type AuthCheck, type AuthState } from "./session";
 
 /** `user`: who is signed in, if that is known already. */
 async function ask(sb: NonNullable<typeof supabase>, user?: User | null): Promise<AuthCheck> {
@@ -36,9 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [inTurn] = useState(inOrder);
   const check = useCallback(async (user?: User | null) => {
-    if (!supabase) return;
+    if (!supabase) return true;
     const answer = ask(supabase, user).catch((): AuthCheck => ({ user: undefined })); // whatever went wrong: no answer
     await inTurn(answer, (a) => setState((now) => nextAuth(now, a)));
+    return !saidNo(await answer);
   }, [inTurn]);
 
   useEffect(() => {

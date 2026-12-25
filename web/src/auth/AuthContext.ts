@@ -13,8 +13,9 @@ export interface Profile {
 export type OAuthProvider = "github" | "google";
 
 export interface AuthValue extends AuthState {
-  /** Ask the server again. */
-  retry: () => Promise<void>;
+  /** Ask the server again. false = it says that this person may not work here (any more); the page that tells them is on the
+   *  screen then. Ask before you say "there is none": who was taken off the access list is shown nothing, without an error. */
+  retry: () => Promise<boolean>;
   /** Use the editor without the server; it takes over by itself when it answers. */
   workOffline: () => void;
   signIn: (provider: OAuthProvider) => Promise<void>;

@@ -5,7 +5,8 @@ Python (FastAPI + ezdxf) service that does the DXF jobs the browser can't:
 **export** (layout model + library → assembled `.dxf` with plot-ready "A3 SHEET"
 + "BOM" layout tabs, for GstarCAD), and **block** (serve a retained DXF for the
 portable bundle). Stateless w.r.t. layouts; touched only on DXF up/download. When
-`SUPABASE_JWT_SECRET` is set the endpoints require a valid token, and with
+`SUPABASE_JWT_SECRET` is set the endpoints require a valid token of somebody who is
+on the access list (asked in the database, see `auth.py`), and with
 `REQUIRE_AUTH=1` a missing secret **fails closed** (503). See `../SKILL.md §3.3`
 and `../docs/SECURITY_HARDENING.md`.
 
@@ -16,7 +17,8 @@ py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m uvicorn app:app --reload --port 8000
 ```
-- `GET  /health` — liveness + ezdxf version + `{storage, auth, require_auth}` config booleans
+- `GET  /health` — liveness + ezdxf version + `{storage, auth, require_auth}` config booleans,
+  `access_list` (`false`: the database gave no answer, so every signed-in person gets in; `null`: not asked since the start), `commit`
 - `POST /upload` — multipart `file=<dxf>` (≤20 MB), optional `to_mm=25.4` (one unit of the drawing in mm; it is kept in mm then) → `{ block_ref, width_mm, height_mm, rail_offset_mm, units, svg, confirm_message }`
 - `POST /export` — JSON `{ model, library, scale, bom }` (scale 1.0=1:1, 0.01=1:100) → `.dxf` download
 - `GET  /block/{id}` — a retained equipment DXF by block ref (bundle export; id regex-validated)
@@ -24,7 +26,7 @@ py -m venv .venv
 ## Verify (the harnesses CI runs on every push)
 ```
 .venv\Scripts\python test_build.py       # synthetic sample DXF: assembler, blocks, sheet + BOM tabs, cap-height
-.venv\Scripts\python test_auth.py        # JWT verify (HS256/JWKS) + REQUIRE_AUTH fail-closed
+.venv\Scripts\python test_auth.py        # JWT verify (HS256/JWKS) + REQUIRE_AUTH fail-closed + the access list
 .venv\Scripts\python test_upload_rail.py # rail datum from the DXF origin
 .venv\Scripts\python test_block.py       # /block download + block-id validation (traversal blocked)
 .venv\Scripts\python test_upload.py      # what a wrong file is told; a store that doesn't answer

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextAuth, SIGNED_OUT, type AuthState } from "./session";
+import { nextAuth, saidNo, SIGNED_OUT, type AuthState } from "./session";
 
 const START: AuthState = { status: "loading", userId: null, email: null, profile: null };
 const anna = { id: "a", email: "anna@example.com" }, ben = { id: "b", email: "ben@example.com" };
@@ -47,5 +47,10 @@ describe("signing in, with and without an answer from the server", () => {
     expect(nextAuth(READY, { user: anna, profile: null }).status).toBe("no_access");
     expect(nextAuth(READY, { user: null })).toEqual(SIGNED_OUT);
     expect(nextAuth(READY, { user: ben })).toEqual({ status: "no_answer", userId: "b", email: "ben@example.com", profile: null });
+  });
+
+  it("an empty list is asked about first: only a clear 'no' means that this person is out", () => {
+    expect([{ user: anna, profile: null }, { user: null }].map(saidNo)).toEqual([true, true]);
+    expect([{ user: anna, profile }, { user: anna }, { user: undefined }].map(saidNo)).toEqual([false, false, false]);
   });
 });
