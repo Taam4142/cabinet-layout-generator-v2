@@ -16,7 +16,7 @@ import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { useDraft } from "./store/useDraft";
 import { useSharedParts } from "./store/useSharedParts";
-import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing } from "./store/libraryStore";
+import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing, type PartFields } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
 import { mistakes, validate } from "./model/validate";
 import { listed, placesOf } from "./model/places";
@@ -57,7 +57,9 @@ export default function App() {
   const ready = auth.status === "ready"; // signed in + allow-listed
   const catalog = useSharedParts(auth); // the shared parts (library_items)
   const sharedLib = catalog.lib;
-  const library = useMemo<Library>(() => ({ ...sharedLib, ...parts }), [sharedLib, parts]);
+  // a shared part comes from the catalog, also when a file brought a copy: Save doesn't store that copy
+  const library = useMemo<Library>(() => ({ ...parts, ...sharedLib }), [sharedLib, parts]);
+  const isAdmin = auth.profile?.is_admin === true;
   /** Edit the drawing: one Undo step. */
   const set = useCallback((next: LayoutModel | ((m: LayoutModel) => LayoutModel)) => commit((d) => {
     const m = typeof next === "function" ? next(d.model) : next;
@@ -76,7 +78,7 @@ export default function App() {
 
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
-  const backup = useBackupHealth(ready && auth.profile?.is_admin === true);
+  const backup = useBackupHealth(ready && isAdmin);
   const [nameDraft, setNameDraft] = useState("");
 
   // ── unsaved-changes guard (RISK_REVIEW R2) ──────────────────────────────────
@@ -300,23 +302,21 @@ export default function App() {
     });
   }
 
-  /** Change fields of a library part. A part only this layout has: one Undo step. A shared
-   *  part: also in the catalog (admin RLS), for everyone, so Undo can't take it back. */
-  async function savePartFields(libKey: string, fields: Parameters<typeof updateLibraryItem>[1]) {
-    if (!sharedLib[libKey]) { editPart(libKey, (i) => ({ ...i, ...fields })); return; }
-    catalog.store.change((s) => ({ ...s, [libKey]: { ...s[libKey], ...fields } }));
-    // a copy in this layout (e.g. from an opened file) must not hide the change
-    rewrite((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: { ...d.parts[libKey], ...fields } } } : d));
-    if (!(await updateLibraryItem(libKey, fields)))
-      setStatus({ kind: "error", message: "Saved locally, but the shared-library update was rejected (admin only)." });
+  /** Change fields of a library part. A part only this layout has: one Undo step. A shared part: in the
+   *  catalog, for everyone and at once, so Undo can't take it back. Only admins get here with one. */
+  async function savePartFields(libKey: string, fields: PartFields) {
+    const old = sharedLib[libKey];
+    if (!old) { editPart(libKey, (i) => ({ ...i, ...fields })); return; }
+    const show = (f: PartFields) => catalog.store.change((s) => (s[libKey] ? { ...s, [libKey]: { ...s[libKey], ...f } } : s));
+    show(fields);
+    if (await updateLibraryItem(libKey, fields)) { setStatus({ kind: "done", label: "Changed for everyone" }); return; }
+    show(Object.fromEntries(Object.keys(fields).map((k) => [k, old[k as keyof PartFields]])));
+    setStatus({ kind: "error", message: `"${old.name}" was not changed: the server said no or didn't answer.` });
   }
 
-  /** Edit a part in this layout only: one Undo step. */
+  /** Edit a part that only this layout has: one Undo step. */
   function editPart(libKey: string, f: (i: LibItem) => LibItem) {
-    commit((d) => {
-      const item = d.parts[libKey] ?? sharedLib[libKey];
-      return item ? { ...d, parts: { ...d.parts, [libKey]: f(item) } } : d;
-    });
+    commit((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: f(d.parts[libKey]) } } : d));
   }
   /** Place a part made for this layout (custom part, label plate): drawing + part in one Undo step. */
   function setWithPart(m: LayoutModel, item: LibItem) {
@@ -338,7 +338,7 @@ export default function App() {
       if (window.confirm(`Delete ${name} from the library?`)) commit((d) => ({ ...d, parts: withoutKey(d.parts, libKey) }));
       return;
     }
-    if (!auth.profile?.is_admin) { window.alert(`${name} is a shared part. Only an admin can delete it.`); return; }
+    if (!isAdmin) { window.alert(`${name} is a shared part. Only an admin can delete it.`); return; }
 
     const users = await cloud.busyWhile("Checking the saved layouts", () => layoutsUsing(libKey));
     if (!users) {
@@ -470,7 +470,7 @@ export default function App() {
         model={model} library={library} issues={issues} set={set} editPart={editPart} setWithPart={setWithPart}
         selections={selections} setSelections={setSelections}
         rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight}
-        deleteSelected={deleteSelected} setLibBomField={savePartFields}
+        deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
         onInsertFor={setInsertFor}
       />
 
@@ -487,7 +487,7 @@ export default function App() {
       )}
 
       {editKey && library[editKey] && (
-        <EditPartModal item={library[editKey]} shared={!!sharedLib[editKey]}
+        <EditPartModal item={library[editKey]} shared={sharedKeys.has(editKey)} isAdmin={isAdmin}
           onSave={(p) => saveLibraryPart(editKey, p)} onCancel={() => setEditKey(null)} />
       )}
 

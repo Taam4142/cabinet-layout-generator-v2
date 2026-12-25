@@ -194,7 +194,7 @@
     <section id="parts">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Adding parts</h2>
       <ul>
-        <li><b>From the Library:</b> parts are grouped into categories (Power, Control, Relays, Terminals, Stoppers, Accessories…). <b>Click</b> a part to drop it in, or <b>drag</b> it onto the plate where you want it. The <kbd>✎</kbd> beside a part edits its name, category, DIN-rail offset and BOM details; <kbd>✕</kbd> deletes it, but not while it is on the plate. A <b>shared</b> part can only be deleted by an admin, and only when no saved layout uses it: the app names the layouts that still do.</li>
+        <li><b>From the Library:</b> parts are grouped into categories (Power, Control, Relays, Terminals, Stoppers, Accessories…). <b>Click</b> a part to drop it in, or <b>drag</b> it onto the plate where you want it. The <kbd>✎</kbd> beside a part edits its name, category, DIN-rail offset and BOM details; <kbd>✕</kbd> deletes it, but not while it is on the plate. A <b>shared</b> part can only be changed or deleted by an <b>admin</b>, because that counts for everyone (for others the fields are locked). It can't be deleted while a saved layout uses it: the app names those layouts.</li>
         <li><b>Your own equipment:</b> drag a <code>.dxf</code> file onto the <b>Upload</b> box (top of the Library). The tool measures it, reads the <b>DIN-rail line from the DXF origin</b>, and asks you to confirm size + name + category + BOM fields (manufacturer/model/description) — and whether to share it with the team.</li>
       </ul>
       <div class="note warn"><div class="t">Remember</div>A part marked with <code>*</code> has an unconfirmed size estimate — replace it with a real datasheet/DXF size before the drawing goes to the shop.</div>
@@ -330,7 +330,7 @@
     <section id="save">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Saving &amp; working as a team</h2>
       <ul>
-        <li><b>Save</b> stores the layout in the shared cloud — teammates see it in <b>Open…</b>, grouped into <b>folders</b> you can create, rename and move layouts between. The top bar shows <i>saved by who / when</i>.</li>
+        <li><b>Save</b> stores the layout in the shared cloud — teammates see it in <b>Open…</b>, grouped into <b>folders</b> you can create, rename and move layouts between. A layout or folder can be deleted by the person who made it, or by an admin. The top bar shows <i>saved by who / when</i>.</li>
         <li><b>● unsaved</b> in the toolbar means you have changes that aren't saved. The tool also keeps a crash-safe <b>draft</b> for each tab on this computer: if the browser closes, it offers to restore your unsaved work on the next launch.</li>
         <li><b>Every Save keeps a revision</b> (last ~20). In Open…, a row's <kbd>⟲</kbd> lists them; restoring loads that version into the editor as unsaved work — nothing on the server changes until you Save.</li>
         <li>If someone saved the same project after you opened it, Save <b>warns before overwriting</b> — you choose to overwrite or keep editing.</li>

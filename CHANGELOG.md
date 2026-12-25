@@ -99,6 +99,19 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **Sign out** without internet says that you are still signed in. It used to show the sign-in page, but after a
   refresh you were in again.
 
+### Fixed — changes that were never stored
+- **Shared parts: only admins can change them, and now you see that.** For everybody else Manufacturer, Model,
+  Description and Rail offset are locked, on the right and in the ✎ window, and the app says why. You could
+  type there and Save said "✓ Saved", but after a refresh the old text was back.
+- **"Rail offset" on the right is stored for shared parts too.** It was never stored, not even for an admin.
+- An admin's change to a shared part counts when you press Enter or leave the field, for everyone. If the
+  server refuses it, the old text comes back and the app says so.
+- **✕ next to a layout or folder of a colleague** says who can delete it: the person who made it, or an admin.
+  It used to do nothing, without a word, while the activity log said "deleted".
+- Renaming a folder or moving a layout says so when it didn't work, for example because a colleague deleted
+  the folder.
+- A layout file with an old copy of a shared part shows the shared part as it is now. Save never stored that copy.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

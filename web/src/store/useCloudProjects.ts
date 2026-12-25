@@ -235,11 +235,20 @@ export function useCloudProjects({
     }
   }
 
-  async function doDeleteCloud(id: string) {
-    if (!window.confirm("Delete this layout for everyone? Its saved history is deleted with it.")) return;
-    const ok = await busyWhile("Deleting", () => deleteProject(id));
-    if (!ok) { setStatus({ kind: "error", message: "Delete failed." }); return; }
-    setRow((r) => (r?.id === id ? null : r));
+  /** The access rules of the database say the same; asking them alone brings no reason. */
+  const mayDelete = (owner: string | null) => !!auth.profile && (auth.profile.is_admin || auth.profile.id === owner);
+  const refused = (what: string) => ({ kind: "error", message: `${what}: the server said no or didn't answer.` }) as const;
+
+  async function doDeleteCloud(p: ProjectSummary) {
+    const name = `"${p.name || "Untitled"}"`;
+    if (!mayDelete(p.owner_id)) {
+      window.alert(`Only ${p.owner_name || "the person who made it"} or an admin can delete ${name}.`);
+      return;
+    }
+    if (!window.confirm(`Delete ${name} for everyone? Its saved history is deleted with it.`)) return;
+    const ok = await busyWhile("Deleting", () => deleteProject(p.id));
+    if (ok) setRow((r) => (r?.id === p.id ? null : r));
+    setStatus(ok ? { kind: "done", label: "Deleted" } : refused(`${name} was not deleted`));
     await loadLists();
   }
 
@@ -257,22 +266,27 @@ export function useCloudProjects({
     const input = window.prompt("Rename folder", f.name);
     if (input == null || !input.trim() || input.trim() === f.name) return;
     const ok = await busyWhile("Renaming", () => renameFolder(f.id, input.trim()));
-    if (!ok) { setStatus({ kind: "error", message: "Rename failed." }); return; }
+    if (!ok) setStatus(refused(`"${f.name}" was not renamed`));
     await loadLists();
   }
   async function doDeleteFolder(f: Folder, count: number) {
+    if (!mayDelete(f.owner)) {
+      window.alert(`Only the person who made the folder "${f.name}" or an admin can delete it.`);
+      return;
+    }
     if (!window.confirm(count > 0
       ? `Delete folder "${f.name}"? Its ${count} layout${count > 1 ? "s" : ""} are kept and moved to Unfiled.`
       : `Delete folder "${f.name}"?`)) return;
     const ok = await busyWhile("Deleting", () => deleteFolder(f.id));
-    if (!ok) { setStatus({ kind: "error", message: "Delete failed (owner/admin only)." }); return; }
+    if (ok) setRow((r) => (r?.folderId === f.id ? { ...r, folderId: null } : r));
+    else setStatus(refused(`"${f.name}" was not deleted`));
     await loadLists();
   }
   /** Move a layout into a folder (or Unfiled with null); refresh the grouped list. */
   async function doMoveProject(id: string, folderId: string | null) {
     const ok = await busyWhile("Moving", () => moveProject(id, folderId));
-    if (!ok) { setStatus({ kind: "error", message: "Move failed." }); return; }
-    setRow((r) => (r?.id === id ? { ...r, folderId } : r)); // keep the open project in sync
+    if (ok) setRow((r) => (r?.id === id ? { ...r, folderId } : r)); // keep the open project in sync
+    else setStatus(refused("The layout was not moved"));
     await loadLists();
   }
   const toggleFolder = (id: string) => setCollapsedFolders((s) => {

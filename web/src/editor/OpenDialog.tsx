@@ -28,7 +28,7 @@ interface Props {
   onToggleFolder: (key: string) => void;
   onHistory: (p: ProjectSummary) => void;
   onDuplicate: (p: ProjectSummary) => void;
-  onDelete: (id: string) => void;
+  onDelete: (p: ProjectSummary) => void;
 }
 
 export default function OpenDialog({
@@ -88,7 +88,7 @@ export default function OpenDialog({
               </select>
               <button type="button" className="dup" disabled={cloudBusy} title="History — restore an earlier save" onClick={() => onHistory(p)}>⟲</button>
               <button type="button" className="dup" disabled={cloudBusy} title="Duplicate into a new project" onClick={() => onDuplicate(p)}>⧉</button>
-              <button type="button" className="danger" disabled={cloudBusy} title="Delete" onClick={() => onDelete(p.id)}>✕</button>
+              <button type="button" className="danger" disabled={cloudBusy} title="Delete" onClick={() => onDelete(p)}>✕</button>
             </li>
           );
 

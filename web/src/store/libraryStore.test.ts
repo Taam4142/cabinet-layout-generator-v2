@@ -5,7 +5,7 @@ vi.mock("../lib/supabaseClient", async () => (await import("./testDb")).supabase
 import { addElement, addSet } from "../model/edit";
 import { newModel } from "../model/factory";
 import type { LayoutModel } from "../model/types";
-import { deleteLibraryItem, layoutsUsing } from "./libraryStore";
+import { deleteLibraryItem, layoutsUsing, updateLibraryItem } from "./libraryStore";
 
 const saved = (name: string, layout: LayoutModel) => ({ id: `id-${name}`, name, layout });
 const loose = (...keys: string[]) => keys.reduce((m, k) => addElement(m, k, {}).model, newModel("T"));
@@ -32,12 +32,18 @@ describe("who still uses a shared part", () => {
   });
 });
 
-describe("deleting a shared part", () => {
-  it("counts only when the server really deleted it", async () => {
+describe("changing and deleting a shared part count only when the server really did it", () => {
+  it("done", async () => {
+    expect(await updateLibraryItem("relay", { model: "RJ2S", rail_offset_mm: 45 })).toBe(true);
+    expect(db.tables.library_items[0]).toEqual({ lib_key: "relay", model: "RJ2S", rail_offset_mm: 45 });
     expect(await deleteLibraryItem("relay")).toBe(true);
     expect(db.tables.library_items).toEqual([{ lib_key: "relay_2" }]);
-    db.may = () => false; // not an admin: refused without an error
-    expect(await deleteLibraryItem("relay_2")).toBe(false);
-    expect(db.tables.library_items).toHaveLength(1);
+  });
+
+  it("not an admin: refused, and that is no error for the server", async () => {
+    db.may = () => false;
+    expect(await updateLibraryItem("relay", { model: "RJ2S" })).toBe(false);
+    expect(await deleteLibraryItem("relay")).toBe(false);
+    expect(db.tables.library_items).toEqual([{ lib_key: "relay" }, { lib_key: "relay_2" }]);
   });
 });

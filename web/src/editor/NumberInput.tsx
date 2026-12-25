@@ -1,10 +1,8 @@
 /**
- * A number that counts when you press Enter or leave the field, not on every letter: typing 250
- * passes through 2 and 25. The arrow keys and the small spinner buttons count at once, Escape puts
- * the old number back. It also counts when the field disappears while you type (a click on a part
- * swaps the panel before the browser tells the field that you left it).
+ * A number that counts when you press Enter or leave the field, not on every letter (see useTyped):
+ * typing 250 passes through 2 and 25. The arrow keys and the small spinner buttons count at once.
  */
-import { useEffect, useRef, useState } from "react";
+import { useTyped } from "./useTyped";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type" | "onChange" | "onBlur" | "onKeyDown"> & {
   value: number;
@@ -21,31 +19,22 @@ const isTyping = (e: Event) => {
 };
 
 export default function NumberInput({ value, onCommit, onDone, ...rest }: Props) {
-  const [text, setText] = useState<string | null>(null); // null = show `value`
-  const typed = useRef<string | null>(null); // the same, for the moment the field disappears
-  const put = (t: string | null) => { typed.current = t; setText(t); };
-
-  const finish = () => {
-    const v = parseFloat(typed.current ?? "");
-    put(null);
+  const typed = useTyped(String(value), (t) => {
+    const v = parseFloat(t);
     if (Number.isFinite(v) && v !== value) onCommit(v);
-  };
-  const latest = useRef(finish);
-  useEffect(() => { latest.current = finish; });
-  useEffect(() => () => { if (typed.current !== null) latest.current(); }, []);
-
+  });
   return (
-    <input {...rest} type="number" value={text ?? value}
+    <input {...rest} type="number" value={typed.value}
       onChange={(e) => {
-        put(e.target.value);
-        if (!isTyping(e.nativeEvent)) finish();
+        typed.put(e.target.value);
+        if (!isTyping(e.nativeEvent)) typed.finish();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") finish();
-        else if (e.key === "Escape") put(null);
+        if (e.key === "Enter") typed.finish();
+        else if (e.key === "Escape") typed.put(null);
         else return;
         onDone?.();
       }}
-      onBlur={() => { finish(); onDone?.(); }} />
+      onBlur={() => { typed.finish(); onDone?.(); }} />
   );
 }

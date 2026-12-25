@@ -4,8 +4,8 @@ vi.mock("../lib/supabaseClient", async () => (await import("./testDb")).supabase
 
 import { newModel } from "../model/factory";
 import {
-  getProjectVersion, getShareToken, listFolders, listProjectEvents, listProjects, listRevisions, loadSharedProject,
-  saveProject, shareProject, unshareProject, type RowVersion,
+  deleteFolder, deleteProject, getProjectVersion, getShareToken, listFolders, listProjectEvents, listProjects, listRevisions, loadSharedProject,
+  moveProject, renameFolder, saveProject, shareProject, unshareProject, type RowVersion,
 } from "./projectStore";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -98,5 +98,47 @@ describe("a share link that somebody uses stays alive", () => {
     expect(await shareProject(ID, "first")).toBeNull();
     expect(await unshareProject(ID)).toBe(false);
     expect(events()).toEqual([]);
+  });
+});
+
+describe("a change counts only when the server really made it", () => {
+  const folder = { id: "f1", name: "Job 1", owner: "ben" };
+  const changes = {
+    "delete a layout": () => deleteProject(ID), "move a layout": () => moveProject(ID, "f1"),
+    "rename a folder": () => renameFolder("f1", "Job 2"), "delete a folder": () => deleteFolder("f1"),
+  };
+  beforeEach(() => { db.tables.folders = [{ ...folder }]; });
+
+  it.each(Object.entries(changes))("%s: done", async (_name, change) => {
+    expect(await change()).toBe(true);
+  });
+
+  it.each(Object.entries(changes))("%s: refused, no answer, or already gone", async (_name, change) => {
+    const before = structuredClone(db.tables);
+    db.may = () => false; // the access rules refuse it: no error for the server
+    expect(await change()).toBe(false);
+    db.may = () => true;
+    db.down = () => true;
+    expect(await change()).toBe(false);
+    expect(db.tables).toEqual(before);
+    db.down = () => false;
+    db.tables = { projects: [], folders: [] };
+    expect(await change()).toBe(false);
+  });
+
+  it("the activity says 'deleted' only after it happened", async () => {
+    db.may = () => false;
+    await deleteProject(ID);
+    expect(events()).toEqual([]);
+    db.may = () => true;
+    await deleteProject(ID);
+    expect(events()).toEqual(["deleted saved"]);
+    expect(db.tables.project_events[0].project_id).toBeNull(); // the layout is gone, its name stays
+  });
+
+  it("the lists say who may delete", async () => {
+    db.tables.projects[0].owner = { id: "ben", display_name: "Ben" };
+    expect((await listProjects())![0]).toMatchObject({ owner_id: "ben", owner_name: "Ben" });
+    expect((await listFolders())![0].owner).toBe("ben");
   });
 });

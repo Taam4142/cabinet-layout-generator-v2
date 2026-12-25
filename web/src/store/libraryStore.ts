@@ -6,6 +6,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { byName } from "../model/library";
 import type { DxfLibItem, Library } from "../model/types";
+import { changed } from "./changed";
 
 export interface LibraryRow {
   lib_key: string;
@@ -62,14 +63,13 @@ export async function addLibraryItem(item: DxfLibItem, userId: string): Promise<
   return !error;
 }
 
-/** Rename / recategorise / edit BOM fields of a shared part (admin-only, RLS). */
-export async function updateLibraryItem(
-  libKey: string,
-  patch: { name?: string; band?: number; manufacturer?: string; model?: string; description?: string; rail_offset_mm?: number },
-): Promise<boolean> {
+/** What can be changed on a part; its size and drawing come from the DXF. */
+export type PartFields = Partial<Pick<DxfLibItem, "name" | "band" | "manufacturer" | "model" | "description" | "rail_offset_mm">>;
+
+/** Change a shared part, for everyone. Only an admin may (RLS); false = nothing was changed. */
+export async function updateLibraryItem(libKey: string, fields: PartFields): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("library_items").update(patch).eq("lib_key", libKey);
-  return !error;
+  return changed(supabase.from("library_items").update(fields).eq("lib_key", libKey).select("lib_key"));
 }
 
 /** The saved layouts that use a shared part: loose, in a set, or as a set's cap. null = no answer, which
@@ -88,10 +88,8 @@ export async function layoutsUsing(libKey: string): Promise<{ id: string; name: 
   return [...new Map(found.map((p) => [p.id, p])).values()].sort(byName);
 }
 
-/** Remove a shared part. false = it is still there. Only an admin may (RLS), and a refused delete is no
- *  error for the server: it just deletes nothing, so the deleted rows are what counts. */
+/** Remove a shared part. Only an admin may (RLS); false = it is still there. */
 export async function deleteLibraryItem(libKey: string): Promise<boolean> {
   if (!supabase) return false;
-  const { data, error } = await supabase.from("library_items").delete().eq("lib_key", libKey).select("lib_key");
-  return !error && data.length > 0;
+  return changed(supabase.from("library_items").delete().eq("lib_key", libKey).select("lib_key"));
 }

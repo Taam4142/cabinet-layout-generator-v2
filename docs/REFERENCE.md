@@ -103,6 +103,7 @@ cabinet-layout-generator-v2/
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect · OpenDialog ·
+│     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            modals: Upload / EditPart / Insert / Bom / Revisions(+Activity) / Share
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
@@ -111,7 +112,7 @@ cabinet-layout-generator-v2/
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
 │     │                            draft + useDraft (safety copy) · localFile (JSON) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
-│     │                            testDb (small Supabase for the store tests)
+│     │                            changed (did a write touch a row?) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
 │     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken ·
 │     │                            NoAnswer (the one message for "no answer", keeps trying) · inOrder ·

@@ -20,7 +20,9 @@ import {
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
+import type { PartFields } from "../store/libraryStore";
 import NumberInput from "./NumberInput";
+import TextInput from "./TextInput";
 import PartSelect from "./PartSelect";
 
 export interface InsertTarget { kind: "element" | "group"; id: string; name: string }
@@ -41,13 +43,16 @@ interface Props {
   setRowMode: (m: RowResizeMode) => void;
   onRowHeight: (index: number, height: number) => void;
   deleteSelected: () => void;
-  setLibBomField: (libKey: string, patch: { manufacturer?: string; model?: string; description?: string }) => void;
+  sharedKeys: ReadonlySet<string>;
+  isAdmin: boolean;
+  /** Change a library part: here, or for everyone when it is shared. */
+  savePart: (libKey: string, fields: PartFields) => void;
   onInsertFor: (t: InsertTarget) => void;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, deleteSelected, setLibBomField, onInsertFor,
+  rowMode, setRowMode, onRowHeight, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor,
 }: Props) {
   const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
   const panel = useRef<HTMLElement>(null);
@@ -137,18 +142,10 @@ export default function PropertiesPanel({
           <Num label="Y (mm)" value={selEl.y_mm} onChange={(v) => set(updateElement(model, selEl.id, { y_mm: v }))} />
           <Num label="Gap before (mm)" value={selEl.gap_before_mm} step={0.1} onChange={(v) => set(updateElement(model, selEl.id, { gap_before_mm: v }))} />
           <Num label="Duct clearance (mm)" value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v) => set(updateElement(model, selEl.id, { clearance_to_duct_mm: v }))} />
-          {selItem && (
-            <Num label="Rail offset (mm)" step={0.5} value={selItem.rail_offset_mm ?? selItem.height_mm / 2}
-              onChange={(v) => editPart(selEl.lib_key, (i) => ({ ...i, rail_offset_mm: v }))} />
-          )}
           <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
-          {selItem && !selIsLabel && (
-            <>
-              <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
-              <Field label="Manufacturer" value={selItem.manufacturer ?? ""} onChange={(v) => setLibBomField(selEl.lib_key, { manufacturer: v })} />
-              <Field label="Model" value={selItem.model ?? ""} onChange={(v) => setLibBomField(selEl.lib_key, { model: v })} />
-              <Field label="Description" value={selItem.description ?? ""} onChange={(v) => setLibBomField(selEl.lib_key, { description: v })} />
-            </>
+          {selItem && (
+            <PartFieldset key={selEl.lib_key} item={selItem} bom={!selIsLabel} shared={sharedKeys.has(selEl.lib_key)}
+              isAdmin={isAdmin} onChange={(f) => savePart(selEl.lib_key, f)} />
           )}
           <div className="panel-actions">
             {selItem && (
@@ -319,6 +316,30 @@ function BadPart({ model, library, libKey, set }: Pick<Props, "model" | "library
         <PartSelect library={library} value="" none="— choose a part —" label="Use instead" onChange={(k) => k && set(replacePart(model, libKey, k))} />
       </Row>
     </>
+  );
+}
+
+/** What belongs to the part itself, not to this one place. `key` must be the part: a field that is still
+ *  being typed in belongs to the part it was opened for. */
+function PartFieldset({ item, bom, shared, isAdmin, onChange }:
+  { item: LibItem; bom: boolean; shared: boolean; isAdmin: boolean; onChange: (f: PartFields) => void }) {
+  return (
+    <fieldset className="part-fields" disabled={shared && !isAdmin}>
+      <Row label="Rail offset (mm)">
+        <NumberInput step={0.5} value={item.rail_offset_mm ?? item.height_mm / 2} aria-label="Rail offset (mm)" onCommit={(v) => onChange({ rail_offset_mm: v })} />
+      </Row>
+      {bom && (
+        <>
+          <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
+          <Row label="Manufacturer"><TextInput value={item.manufacturer ?? ""} onCommit={(v) => onChange({ manufacturer: v })} /></Row>
+          <Row label="Model"><TextInput value={item.model ?? ""} onCommit={(v) => onChange({ model: v })} /></Row>
+          <Row label="Description"><TextInput value={item.description ?? ""} onCommit={(v) => onChange({ description: v })} /></Row>
+        </>
+      )}
+      {shared && <p className="rail-note">{isAdmin
+        ? "Shared part: a change here is for everyone, at once. Undo doesn't take it back."
+        : "Shared part: only an admin can change these fields."}</p>}
+    </fieldset>
   );
 }
 

@@ -477,8 +477,8 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Fix, `layoutsUsing` in `libraryStore.ts`:** four searches inside the saved `layout` JSON (`contains`, no
   schema change): loose, in a set, start cap, end cap. The layouts are not downloaded. One search without an
   answer means "unknown", and then nothing is deleted.
-- **`deleteLibraryItem` counts the deleted rows.** A delete that the access rules refuse is no error for the
-  server, it just deletes nothing. The part leaves the screen only after it is really gone.
+- **`deleteLibraryItem` counts the deleted rows** (since R6-10 every change does). The part leaves the screen
+  only after it is really gone.
 - **Undo:** steps that still have the part on the plate get a copy of it into the layout, so the drawing is
   complete and Save stores the copy with it.
 - **Still possible:** (1) History versions may use a deleted part. The question says so, and such a version
@@ -505,3 +505,23 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Still possible:** renewing an old sign-in is tried for up to 25 s by the library, so "Try now" can take that long.
 - **Guard:** `session.test.ts`, `inOrder.test.ts`, `projectStore.test.ts` ("no answer is not 'there is none'"). The
   store tests share one small database, `store/testDb.ts`, that refuses and fails like the real one.
+
+## R6-10. A change that the access rules refused looked stored — ✅ FIXED (2026-12-25)
+- **Why:** for the server a refused UPDATE or DELETE is no error. It just touches no row. The app only looked at
+  the error, so it showed and logged changes that never happened: a member's edit of a shared part, a deleted
+  layout or folder of a colleague. "Rail offset" on the right went into the layout's own copy of the part, which
+  Save drops for shared parts.
+- **Decision (engineer, 2026-12-25):** only admins change shared parts, as the database rules already say. For
+  everybody else the fields are locked, with the reason.
+- **Rule, `store/changed.ts`:** every change asks for the rows it touched (`.select()`) and counts them. Zero is
+  "not done". The activity log gets "deleted" after the delete, not before.
+- **The app also asks first who may do it** (`mayDelete`, `isAdmin`). That is for the reason on the screen; the
+  database rules stay the real protection. Change both together.
+- **`library = { ...parts, ...sharedLib }`:** a shared part always comes from the catalog, because Save never
+  stores a layout's copy of it. So the screen shows what will be there after a refresh.
+- **`editor/useTyped.ts`:** text fields that write for everyone send one request at the end, not one for each
+  letter: with several on their way, an older one could win. The fields have the part as `key`, so text that is
+  still being typed when you click another part goes to the part it was typed for.
+- **Still possible:** a part from a file that you change while working without the server (R6-9) shows the shared
+  data again when the server answers, if it is a shared part.
+- **Guard:** `libraryStore.test.ts`, `projectStore.test.ts` ("a change counts only when the server really made it").

@@ -4,6 +4,7 @@
  * isn't configured — callers fall back to the local-file path (localFile.ts).
  */
 import { supabase } from "../lib/supabaseClient";
+import { changed } from "./changed";
 import { rowToItem, type LibraryRow } from "./libraryStore";
 import { SEED_LIBRARY } from "../model/library";
 import { usedKeys } from "../model/resolve";
@@ -50,6 +51,7 @@ export interface ProjectSummary {
   panel_tag: string;
   rev: string;
   updated_at: string;
+  owner_id: string | null; // who made it: only they or an admin may delete it
   owner_name: string | null;
   updated_by_name: string | null; // who saved it last (multi-user safety)
   folder_id: string | null;       // grouping folder (null = Unfiled)
@@ -58,6 +60,7 @@ export interface ProjectSummary {
 export interface Folder {
   id: string;
   name: string;
+  owner: string; // who made it: only they or an admin may delete it
   created_at: string;
   updated_at: string;
 }
@@ -79,8 +82,10 @@ export interface OpenRow {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A PostgREST embed can come back as an object or a 1-element array; flatten it. */
-type Embed = { display_name: string | null } | { display_name: string | null }[] | null;
-const embedName = (e: Embed): string | null => (Array.isArray(e) ? e[0] : e)?.display_name ?? null;
+type Person = { id?: string; display_name: string | null };
+type Embed = Person | Person[] | null;
+const person = (e: Embed): Person | null | undefined => (Array.isArray(e) ? e[0] : e);
+const embedName = (e: Embed): string | null => person(e)?.display_name ?? null;
 
 interface RawSummary {
   id: string;
@@ -98,19 +103,19 @@ export async function listProjects(): Promise<ProjectSummary[] | null> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("projects")
-    .select("id,name,panel_tag,rev,updated_at,folder_id,owner:profiles!projects_owner_fkey(display_name),updater:profiles!projects_updated_by_fkey(display_name)")
+    .select("id,name,panel_tag,rev,updated_at,folder_id,owner:profiles!projects_owner_fkey(id,display_name),updater:profiles!projects_updated_by_fkey(display_name)")
     .order("updated_at", { ascending: false });
   if (error || !data) return null;
   return (data as unknown as RawSummary[]).map((r) => ({
     id: r.id, name: r.name, panel_tag: r.panel_tag, rev: r.rev, updated_at: r.updated_at,
-    folder_id: r.folder_id ?? null, owner_name: embedName(r.owner), updated_by_name: embedName(r.updater),
+    folder_id: r.folder_id ?? null, owner_id: person(r.owner)?.id ?? null, owner_name: embedName(r.owner), updated_by_name: embedName(r.updater),
   }));
 }
 
 /** The team's folders (shared). null = no answer. */
 export async function listFolders(): Promise<Folder[] | null> {
   if (!supabase) return [];
-  const { data, error } = await supabase.from("folders").select("id,name,created_at,updated_at");
+  const { data, error } = await supabase.from("folders").select("id,name,owner,created_at,updated_at");
   if (error || !data) return null;
   return data as Folder[];
 }
@@ -124,22 +129,19 @@ export async function createFolder(name: string, userId: string): Promise<string
 
 export async function renameFolder(id: string, name: string): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("folders").update({ name, updated_at: new Date().toISOString() }).eq("id", id);
-  return !error;
+  return changed(supabase.from("folders").update({ name, updated_at: new Date().toISOString() }).eq("id", id).select("id"));
 }
 
-/** Delete a folder — its layouts are un-filed (folder_id → null via ON DELETE SET NULL). */
+/** Delete a folder — its layouts are un-filed (folder_id → null via ON DELETE SET NULL). Owner or admin only. */
 export async function deleteFolder(id: string): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("folders").delete().eq("id", id);
-  return !error;
+  return changed(supabase.from("folders").delete().eq("id", id).select("id"));
 }
 
 /** Move a layout into a folder (or out to Unfiled with null). */
 export async function moveProject(projectId: string, folderId: string | null): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("projects").update({ folder_id: folderId }).eq("id", projectId);
-  return !error;
+  return changed(supabase.from("projects").update({ folder_id: folderId }).eq("id", projectId).select("id"));
 }
 
 export interface LoadedProject {
@@ -220,15 +222,14 @@ export async function saveProject(
   return { id: newId, updatedAt: now };
 }
 
+/** Delete a layout with its history. Owner or admin only (RLS); false = it is still there. */
 export async function deleteProject(id: string): Promise<boolean> {
   if (!supabase) return false;
-  // snapshot the name + log BEFORE the delete: the FK on-delete-set-null then nulls
-  // the event's project_id, so the delete stays auditable with the name intact.
-  const { data: cur } = await supabase.from("projects").select("name").eq("id", id).maybeSingle();
-  const name = (cur as { name: string } | null)?.name ?? "Untitled";
-  await logEvent(id, name, "deleted");
-  const { error } = await supabase.from("projects").delete().eq("id", id);
-  return !error;
+  const { data, error } = await supabase.from("projects").delete().eq("id", id).select("name").maybeSingle();
+  if (error || !data) return false;
+  // only now it is true; the layout is gone, so the event has its name but no project id
+  await logEvent(null, (data as { name: string }).name, "deleted");
+  return true;
 }
 
 // ── audit log: who did what, when (append-only project_events) ──────────────
