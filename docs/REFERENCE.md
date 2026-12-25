@@ -99,7 +99,9 @@ cabinet-layout-generator-v2/
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
-│     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap · reflow · history (undo) · numberRule (+ *.test.ts)
+│     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap ·
+│     │   gap ("Gap before") · spot (a free place for a new part) · plate (size, ducts follow) ·
+│     │   history (undo) · numberRule (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
@@ -107,7 +109,7 @@ cabinet-layout-generator-v2/
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect · OpenDialog ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
-│     │                            modals: Upload / EditPart / Insert / Bom / Revisions(+Activity) / Share
+│     │                            modals: Upload / EditPart / Insert / Plate / Bom / Revisions(+Activity) / Share
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·

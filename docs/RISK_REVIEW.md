@@ -602,3 +602,15 @@ The engineer chose the order: lost work first. The theme: every function was rig
   drawing as it is then, not as it was (`set` takes a function). (2) Leaving the page or saving while you type:
   `finishTyping` lets the field count first.
 - **Guard:** `history.test.ts`, `numberRule.test.ts`; the behaviour on the screen is in the real-use test (21a-25e).
+
+## R6-17. A new part, a gap or a plate size left the work half done — ✅ FIXED (2026-12-25)
+- **New parts** all went to one fixed point. `model/spot.ts` finds the next free place. In a row it is behind the selected
+  part or the last one of its kind, on its rail line, with the gap and the duct clearance of the layout.
+- **"Gap before"** was only read by Pack, and `reflow.ts`, written for it in Phase 1, was never connected. It is
+  replaced by `model/gap.ts`: the field shows the measured distance, not the stored one (after a drag the stored one is
+  wrong), and changing it shifts the part and what is right of it, up to the next vertical duct. **Decision (engineer):
+  the parts move at once.** Guard: other rows, parts on the left, locked parts and pairs are in `gap.test.ts`.
+- **Plate size:** the ducts stayed at the old edge. **Decision (engineer): ask each time** (`PlateModal`), only when a
+  duct touches the edge that moves. `model/plate.ts` moves ducts, never parts.
+- **To check when the rule for "same row" changes:** `gap.ts`, `insert.ts` and "Select row" share it (`selectRow`: rail
+  lines at most 60 mm apart).

@@ -41,7 +41,10 @@ import BomModal from "./editor/BomModal";
 import EditPartModal, { type PartEdit } from "./editor/EditPartModal";
 import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
+import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
+import { toFreeSpot } from "./model/spot";
+import { resizePlate, resizePlateWithDucts } from "./model/plate";
 import { exportDxf, uploadDxf, ping, type DxfScale } from "./service/dxfClient";
 import { downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
 import { downloadBundle } from "./export/bundle";
@@ -77,6 +80,7 @@ export default function App() {
   const [upload, setUpload] = useState<Upload>({ status: "idle" });
   const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
+  const [plateAsk, setPlateAsk] = useState<LayoutModel["plate"] | null>(null); // the new size, while it asks about the ducts
 
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
@@ -201,13 +205,24 @@ export default function App() {
       cap_start_key: spec.capStart || null,
       cap_end_key: spec.capEnd || null,
     });
-    set(m2);
-    setSelections([{ id, kind: "group" }]);
+    set(settle(m2, { id, kind: "group" }));
+  }
+  /** Something new was added: put it on a free place and select it. */
+  function settle(m: LayoutModel, added: Selection, lib = library): LayoutModel {
+    const free = toFreeSpot(m, lib, added.id, selections.length === 1 ? selections[0].id : null);
+    if (!free) setStatus({ kind: "error", message: "No free place on the plate for this. It is at the top left now, on top of other things." });
+    setSelections([added]);
+    return free ?? m;
   }
   function doAddDuct(orientation: "horizontal" | "vertical") {
     const { model: m2, id } = addDuct(model, orientation);
     set(m2);
     setSelections([{ id, kind: "duct" }]);
+  }
+  /** A new plate size. It asks first if ducts touch the edge that moves. */
+  function resizeThePlate(size: Partial<LayoutModel["plate"]>) {
+    if (resizePlateWithDucts(model, size)) setPlateAsk({ ...model.plate, ...size });
+    else set((m) => resizePlate(m, size));
   }
   function dropPart(libKey: string, x: number, y: number) {
     const { model: m2, id } = addElement(model, libKey, library, x, y);
@@ -293,8 +308,7 @@ export default function App() {
 
   function addPart(libKey: string) {
     const { model: m2, id } = addElement(model, libKey, library);
-    set(m2);
-    setSelections([{ id, kind: "element" }]);
+    set(settle(m2, { id, kind: "element" }));
   }
 
   /** Save edits to a library part — name, category, and BOM fields (the same fields
@@ -381,8 +395,7 @@ export default function App() {
     const key = `custom_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const item = newCustomPart(key);
     const { model: m2, id } = addElement(model, key, { [key]: item });
-    setWithPart(m2, item);
-    setSelections([{ id, kind: "element" }]);
+    setWithPart(settle(m2, { id, kind: "element" }, { ...library, [key]: item }), item);
   }
 
   async function handleFile(file: File) {
@@ -475,7 +488,7 @@ export default function App() {
       <PropertiesPanel
         model={model} library={library} issues={issues} set={set} editPart={editPart} setWithPart={setWithPart}
         selections={selections} setSelections={setSelections}
-        rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight}
+        rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
         deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
         onInsertFor={setInsertFor}
       />
@@ -497,6 +510,13 @@ export default function App() {
           onSave={(p) => saveLibraryPart(editKey, p)} onCancel={() => setEditKey(null)} />
       )}
 
+      {plateAsk && (
+        <PlateModal from={model.plate} to={plateAsk} onCancel={() => setPlateAsk(null)}
+          onAnswer={(ductsFollow) => {
+            set((m) => (ductsFollow && resizePlateWithDucts(m, plateAsk)) || resizePlate(m, plateAsk));
+            setPlateAsk(null);
+          }} />
+      )}
       {insertFor && (
         <InsertModal library={library} anchorName={insertFor.name}
           onInsert={doInsertBeside} onCancel={() => setInsertFor(null)} />

@@ -15,6 +15,7 @@ import { allPlaces, placesOf, type Place } from "../model/places";
 import { drawable } from "../model/resolve";
 import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
+import { gapBefore, setGapBefore } from "../model/gap";
 import {
   updateElement, updateDuct, updateGroup, updateLabel, moveEntity,
   setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate, replacePart,
@@ -46,6 +47,7 @@ interface Props {
   rowMode: RowResizeMode;
   setRowMode: (m: RowResizeMode) => void;
   onRowHeight: (index: number, height: number, again: boolean) => void;
+  onPlateSize: (size: Partial<LayoutModel["plate"]>) => void;
   deleteSelected: () => void;
   sharedKeys: ReadonlySet<string>;
   isAdmin: boolean;
@@ -56,7 +58,7 @@ interface Props {
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor,
+  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor,
 }: Props) {
   const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
   const panel = useRef<HTMLElement>(null);
@@ -67,6 +69,7 @@ export default function PropertiesPanel({
   const multi = selections.length > 1;
   const selEl = single?.kind === "element" ? model.elements.find((e) => e.id === single.id) ?? null : null;
   const selItem = selEl ? library[selEl.lib_key] : undefined;
+  const gap = selEl && gapBefore(model, library, selEl.id); // null: it can't be drawn
   const selIsLabel = selItem?.source === "rect" && selItem.label_plate === true;
   const selDuct = single?.kind === "duct" ? model.ducts.find((d) => d.id === single.id) ?? null : null;
   const selGroup = single?.kind === "group" ? model.groups.find((g) => g.id === single.id) ?? null : null;
@@ -85,7 +88,6 @@ export default function PropertiesPanel({
     const e = m.elements.find((x) => x.id === id);
     return e ? moveEntity(m, "element", id, to.x ?? e.x_mm, to.y ?? e.y_mm) : m;
   }, again);
-  const patchPlate = (p: Partial<LayoutModel["plate"]>) => set((m) => ({ ...m, plate: { ...m.plate, ...p } }));
   const patchProject = (p: Partial<LayoutModel["project"]>) => set((m) => ({ ...m, project: { ...m.project, ...p } }));
 
   function rotateSelected() {
@@ -157,7 +159,10 @@ export default function PropertiesPanel({
           <Field label="Tag" value={selEl.tag} onChange={(v) => patchEl(selEl.id, { tag: v })} />
           <Num label="X (mm)" value={selEl.x_mm} onChange={(x, again) => moveEl(selEl.id, { x }, again)} />
           <Num label="Y (mm)" value={selEl.y_mm} onChange={(y, again) => moveEl(selEl.id, { y }, again)} />
-          <Num label="Gap before (mm)" min={0} value={selEl.gap_before_mm} step={0.1} onChange={(v, again) => patchEl(selEl.id, { gap_before_mm: v }, again)} />
+          {gap !== null && (
+            <Num label="Gap before (mm)" min={0} value={gap} step={0.1} title="Free space on its left. A new number moves this part and everything right of it in this row."
+              onChange={(v, again) => set((m) => setGapBefore(m, library, selEl.id, v), again)} />
+          )}
           <Num label="Duct clearance (mm)" min={0} value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v, again) => patchEl(selEl.id, { clearance_to_duct_mm: v }, again)} />
           <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {selItem && (
@@ -242,8 +247,8 @@ export default function PropertiesPanel({
       ) : (
         <Fragment key="plate">
           <h3>Plate</h3>
-          <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => patchPlate({ width_mm: v })} />
-          <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => patchPlate({ height_mm: v })} />
+          <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => onPlateSize({ width_mm: v })} />
+          <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => onPlateSize({ height_mm: v })} />
           <p className="muted small">Adjust the mounting-plate size, then press <strong>Fit</strong> to recenter the view. Select an item to edit it, or click/drag a library part to add one.</p>
 
           <h3 className="mt">Title block</h3>
@@ -359,8 +364,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return <Row label={label}><TextInput aria-label={label} value={value} onCommit={onChange} /></Row>;
 }
-function Num({ label, value, step = 1, lazy, onChange, ...rule }: NumberRule & {
-  label: string; value: number; step?: number; lazy?: boolean; onChange: (v: number, again: boolean) => void;
+function Num({ label, value, step = 1, lazy, title, onChange, ...rule }: NumberRule & {
+  label: string; value: number; step?: number; lazy?: boolean; title?: string; onChange: (v: number, again: boolean) => void;
 }) {
   const [refused, setRefused] = useState<string | null>(null);
   const use = (v: number, again: boolean) => {
@@ -370,7 +375,7 @@ function Num({ label, value, step = 1, lazy, onChange, ...rule }: NumberRule & {
   };
   return (
     <>
-      <Row label={label}><NumberInput aria-label={label} step={step} lazy={lazy} value={value} onInput={() => setRefused(null)} onCommit={use} /></Row>
+      <Row label={label}><NumberInput aria-label={label} title={title} step={step} lazy={lazy} value={value} onInput={() => setRefused(null)} onCommit={use} /></Row>
       {refused && <p className="refused" role="alert">{refused}</p>}
     </>
   );

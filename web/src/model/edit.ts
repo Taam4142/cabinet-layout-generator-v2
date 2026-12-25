@@ -191,8 +191,8 @@ export function snapDuctThickness(v: number): number {
   return [30, 40, 60].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 }
 
-/** A duct can't be dragged shorter than this: at 0 nothing would be left to grab. */
-const MIN_DUCT_MM = 10;
+/** A duct never gets shorter than this by dragging or with the plate: at 0 nothing would be left to grab. */
+export const MIN_DUCT_MM = 10;
 
 /**
  * Convert a resized duct's box (from an edge drag) to length + thickness.

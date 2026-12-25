@@ -179,8 +179,8 @@ interface RowDev {
   id: string;
   w: number;          // footprint width (sets: total span)
   railOff: number;    // rail offset within footprint
-  clearance: number;  // clearance to the duct (first device uses this)
-  gap: number;        // gap before this device (equipment gap)
+  clearance: number;  // clearance to the duct
+  gap: number;        // gap before this device (equipment gap, or the one that was typed)
   curX: number;       // current x (for ordering)
 }
 
@@ -230,9 +230,12 @@ function rowDevices(model: LayoutModel, library: Library, row: Row): RowDev[] {
   return out.sort((a, b) => a.curX - b.curX);
 }
 
+/** The first device keeps its clearance to the left duct, or more when a larger gap was typed. */
+const firstGap = (d: RowDev): number => Math.max(d.clearance, d.gap);
+
 function neededWidth(devs: RowDev[]): number {
   if (devs.length === 0) return 0;
-  let w = devs[0].clearance; // first device's clearance from the left duct
+  let w = firstGap(devs[0]);
   devs.forEach((d, i) => { w += (i > 0 ? d.gap : 0) + d.w; });
   return w;
 }
@@ -267,7 +270,7 @@ export function packRow(model: LayoutModel, library: Library, rowIndex: number):
 
   const nx: Record<string, number> = {};
   const ny: Record<string, number> = {};
-  let x = leftEdge + devs[0].clearance;
+  let x = leftEdge + firstGap(devs[0]);
   devs.forEach((d, i) => {
     if (i > 0) x += d.gap;
     nx[d.id] = +x.toFixed(2);

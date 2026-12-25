@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — adding and moving parts
+- **New parts don't land on each other any more.** Every part from the list went to the same place at the top left. Now
+  it goes to the next free place: behind the selected part, or behind the last one of its kind, on the same rail line.
+  The same for custom parts and sets. When the plate is full, the app says so.
+- **"Gap before" works.** It shows the real distance to what stands on the left. A new number moves this part and
+  everything right of it in that row, at once. Other rows stay. Before, the number did nothing until you pressed Pack.
+- Pack keeps a typed gap of the first part in a row too.
+
+### Changed — another plate size
+- After a new width or height the app asks: **"Should the wire ducts follow?"** The ducts at the edge then move with it,
+  and the ones between them get longer or shorter. Parts stay. "Only the plate" does what it did before.
+
 ### Fixed — typing in a field
 - **A number field can be emptied.** Deleting the 70 in "X (mm)" and typing 150 gave 7150, and a minus was ignored.
   Every number and text now counts when you press Enter or leave the field; Esc puts the old one back. The same for
