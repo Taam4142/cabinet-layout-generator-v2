@@ -20,15 +20,15 @@ export default function WelcomeModal({ onSave, onLater }: Props) {
   }
 
   return (
-    <Modal title="Welcome 👋" className="namep" onClose={onLater}>
-      <p>Pick a display name your teammates will see on shared layouts.</p>
-      {state === "failed" && <p className="modal-problem" role="alert">✗ Your name was not saved: the server didn't answer. Try again, or go on without it.</p>}
-      <input data-focus aria-label="Display name" value={name} maxLength={60} placeholder="e.g. Natchanon K."
-        onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} />
-      <div className="modal-actions">
+    <Modal title="Welcome 👋" className="namep" onClose={onLater}
+      problem={state === "failed" ? "Your name was not saved: the server didn't answer. Try again, or go on without it." : null}
+      actions={<>
         {state === "failed" && <button type="button" className="ghost" onClick={onLater}>Not now</button>}
         <button type="button" disabled={!name.trim() || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>
-      </div>
+      </>}>
+      <p>Pick a display name your teammates will see on shared layouts.</p>
+      <input data-focus aria-label="Display name" value={name} maxLength={60} placeholder="e.g. Natchanon K."
+        onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} />
     </Modal>
   );
 }

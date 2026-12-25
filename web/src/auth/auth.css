@@ -93,7 +93,7 @@
 .plist .dup:disabled { opacity: 0.5; cursor: default; }
 
 /* folders in the Open dialog */
-.projects-modal { width: 560px; max-width: 94vw; max-height: 82vh; overflow: auto; }
+.projects-modal { width: 560px; max-width: 94vw; }
 .plist-search { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #555; }
 .plist-search input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid #8a94a3; border-radius: 6px; }
 .plist.folders { margin-top: 10px; }
@@ -111,7 +111,7 @@
 /* upload modal: "add to shared library" choice + the category select */
 .share-opt { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: 12px; color: #444; cursor: pointer; line-height: 1.4; }
 .share-opt input { margin-top: 2px; flex: none; }
-.modal .prow select { width: 170px; font-size: 13px; padding: 4px; }
+.modal .prow select { width: 210px; font-size: 13px; padding: 4px; }
 
 /* empty library category placeholder in the sidebar */
 .band-empty { margin: 2px 0 0; font-size: 11px; color: #b6bcc6; font-style: italic; }

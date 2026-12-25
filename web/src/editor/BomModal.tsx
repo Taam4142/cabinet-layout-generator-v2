@@ -52,7 +52,17 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
   const blocked = bom.rows.length === 0 || busy !== "";
 
   return (
-    <Modal title="Bill of Materials" className="bom-modal" onClose={onClose}>
+    <Modal title="Bill of Materials" className="bom-modal" onClose={onClose} problem={problem}
+      actions={<>
+        <button type="button" className="ghost" onClick={onClose}>Close</button>
+        <button type="button" className="ghost" disabled={blocked} title="For other programs. Excel would turn 1-12 into a date."
+          onClick={() => void download("CSV", () => downloadBomCsv(model, library))}>CSV</button>
+        <button type="button" className="ghost" disabled={blocked}
+          onClick={() => void download("Excel file", () => downloadBomXlsx(model, library))}>Excel</button>
+        <button type="button" disabled={blocked} onClick={() => void download("PDF", () => downloadBomPdf(model, library, paper))}>
+          {busy === "PDF" ? "Making PDF…" : `PDF sheet (${paper})`}
+        </button>
+      </>}>
       {bom.rows.length === 0 ? (
         <p className="bom-empty">Nothing yet — place equipment on the plate, or add a manual item below.</p>
       ) : (
@@ -118,18 +128,6 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
         Device rows are counted from the plate. "-" = not entered (fill it in on the part). * = unconfirmed
         size estimate — verify against the datasheet before ordering.
       </p>
-
-      {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
-      <div className="modal-actions">
-        <button type="button" className="ghost" onClick={onClose}>Close</button>
-        <button type="button" className="ghost" disabled={blocked} title="For other programs. Excel would turn 1-12 into a date."
-          onClick={() => void download("CSV", () => downloadBomCsv(model, library))}>CSV</button>
-        <button type="button" className="ghost" disabled={blocked}
-          onClick={() => void download("Excel file", () => downloadBomXlsx(model, library))}>Excel</button>
-        <button type="button" disabled={blocked} onClick={() => void download("PDF", () => downloadBomPdf(model, library, paper))}>
-          {busy === "PDF" ? "Making PDF…" : `PDF sheet (${paper})`}
-        </button>
-      </div>
     </Modal>
   );
 }

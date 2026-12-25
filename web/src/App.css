@@ -106,21 +106,23 @@
 .upload-btn:disabled { opacity: 0.6; cursor: default; }
 .upload-btn.dragover { background: #dbe8ff; border-style: solid; border-width: 2px; }
 .upload-err { font-size: 12px; line-height: 1.4; color: #b42318; margin: 0 0 10px; overflow-wrap: anywhere; }
-.upload-err button { font-size: 12px; margin-left: 4px; }
+.upload-err p { margin: 0 0 6px; }
+.upload-err button { font-size: 12px; }
 .upload-hint { font-size: 12px; color: #7a5200; margin: -4px 0 10px; line-height: 1.4; }
 
 /* windows (editor/Modal.tsx): a <dialog>, the browser puts it in the middle */
 .modal {
-  background: #fff; color: inherit; border: 0; border-radius: 8px; padding: 18px 20px; width: 380px;
-  max-width: 92vw; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-  max-height: calc(100dvh - 60px); overflow: auto; /* a long window scrolls; its title and buttons stay reachable */
+  background: #fff; color: inherit; border: 0; border-radius: 8px; padding: 0; width: 380px;
+  max-width: 92vw; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25); max-height: calc(100dvh - 60px); overflow: hidden;
 }
+.modal[open] { display: flex; flex-direction: column; } /* only the middle scrolls: title and buttons stay in sight */
+.modal-body { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 20px 16px; }
 .modal::backdrop { background: rgba(0, 0, 0, 0.4); }
 .modal:focus { outline: none; } /* the window itself has the focus only at the start */
-.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px 12px; }
 .modal-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .modal-head button { flex: none; font-size: 12px; padding: 5px 10px; border: 1px solid #2f6fed; background: #fff; color: #2f6fed; border-radius: 6px; cursor: pointer; }
-.modal-problem { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: #c00; }
+.modal-problem { flex: 1 0 100%; margin: 0; font-size: 13px; line-height: 1.4; color: #b42318; }
 /* the server didn't answer (lib/NoAnswer) */
 .no-answer {
   margin: 10px 0; padding: 8px 10px; font-size: 13px; line-height: 1.6;
@@ -133,10 +135,10 @@
 }
 .upload-preview svg { max-width: 100%; max-height: 100%; }
 .measured { font-size: 14px; margin: 12px 0 4px; }
-.warn-units { font-size: 12px; color: #9a6700; margin: 4px 0; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.warn-units { font-size: 13px; line-height: 1.4; color: #7a5200; margin: 4px 0 8px; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid #eee; }
 .modal-actions button {
-  font-size: 13px; padding: 7px 14px; border-radius: 5px; cursor: pointer;
+  font-size: 13px; padding: 7px 14px; white-space: nowrap; border-radius: 5px; cursor: pointer;
   border: 1px solid #2f6fed; background: #2f6fed; color: #fff;
 }
 .modal-actions button.danger { background: #fff; color: #c00; border-color: #c00; }
@@ -144,7 +146,7 @@
 .modal-actions button:disabled { opacity: 0.5; cursor: default; }
 
 /* BOM (bill of materials) modal */
-.bom-modal { width: 760px; max-height: 82vh; overflow: auto; }
+.bom-modal { width: 760px; }
 .bom-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 2px; }
 .bom-table th, .bom-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
 .bom-table thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; border-bottom: 1px solid #d6d6d6; }

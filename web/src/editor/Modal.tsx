@@ -2,6 +2,8 @@
  * A window in front of the app, made with the browser's own <dialog>: Tab stays inside, the page behind can't be reached,
  * Escape closes only the window on top, and afterwards the focus is back where it was. Every window uses this one.
  *
+ * Three zones: the title, what is in it (this scrolls when it is long), and the buttons, which are always in sight.
+ *
  * It starts at the element with `data-focus`, else at the window itself, so that a screen reader begins with the title.
  */
 import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
@@ -10,6 +12,10 @@ interface Props {
   title: string;
   /** beside the title */
   action?: ReactNode;
+  /** the buttons at the end */
+  actions?: ReactNode;
+  /** what didn't work; stands above the buttons */
+  problem?: string | null;
   className?: string;
   onClose: () => void;
   /** A click beside the window closes it too. Not where people type: a wrong click would lose that. */
@@ -17,7 +23,7 @@ interface Props {
   children: ReactNode;
 }
 
-export default function Modal({ title, action, className = "", onClose, closeOutside, children }: Props) {
+export default function Modal({ title, action, actions, problem, className = "", onClose, closeOutside, children }: Props) {
   const id = useId();
   const box = useRef<HTMLDialogElement>(null);
 
@@ -29,7 +35,7 @@ export default function Modal({ title, action, className = "", onClose, closeOut
     // on a phone a focused field brings up the keyboard, in front of the window
     const typing = first?.matches("input, textarea") && window.matchMedia("(pointer: coarse)").matches;
     (first && !typing ? first : d).focus({ preventScroll: true });
-    d.scrollTop = 0;
+    d.querySelector(".modal-body")!.scrollTop = 0;
     return () => d.close();
   }, []);
 
@@ -46,7 +52,13 @@ export default function Modal({ title, action, className = "", onClose, closeOut
       onMouseDown={(e) => { pressedOutside.current = isOutside(e); }}
       onClick={(e) => { if (closeOutside && pressedOutside.current && isOutside(e)) onClose(); }}>
       <div className="modal-head"><h3 id={id}>{title}</h3>{action}</div>
-      {children}
+      <div className="modal-body">{children}</div>
+      {(actions || problem) && (
+        <div className="modal-actions">
+          {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
+          {actions}
+        </div>
+      )}
     </dialog>
   );
 }

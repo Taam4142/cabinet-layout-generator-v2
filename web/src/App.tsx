@@ -34,11 +34,11 @@ import { useHistory } from "./editor/useHistory";
 import { finishTyping } from "./editor/finishTyping";
 import FabricStage, { type Selection } from "./editor/FabricStage";
 import Toolbar from "./editor/Toolbar";
-import LibrarySidebar, { type Upload, type SetSpec } from "./editor/LibrarySidebar";
+import LibrarySidebar, { type SetSpec } from "./editor/LibrarySidebar";
 import PropertiesPanel, { type InsertTarget, type SetModel } from "./editor/PropertiesPanel";
 import NumberInput from "./editor/NumberInput";
 import OpenDialog from "./editor/OpenDialog";
-import UploadModal, { type BomMeta } from "./editor/UploadModal";
+import UploadModal, { type PartForm } from "./editor/UploadModal";
 import BomModal from "./editor/BomModal";
 import EditPartModal, { type PartEdit } from "./editor/EditPartModal";
 import InsertModal from "./editor/InsertModal";
@@ -48,7 +48,8 @@ import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
 import { toFreeSpot } from "./model/spot";
 import { resizePlate, resizePlateWithDucts } from "./model/plate";
-import { exportDxf, uploadDxf, ping, type DxfScale } from "./service/dxfClient";
+import { exportDxf, uploadDxf, ping, Refused, type DxfScale } from "./service/dxfClient";
+import { NO_UPLOAD, next, notAdded, queue, stop, type Upload } from "./editor/partFiles";
 import { downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
 import { downloadBundle } from "./export/bundle";
 import type { Paper } from "./render/page";
@@ -90,7 +91,7 @@ export default function App() {
   const [fitNonce, setFitNonce] = useState(0);
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
   const [paper, setPaper] = useState<Paper>("A3");
-  const [upload, setUpload] = useState<Upload>({ status: "idle" });
+  const [upload, setUpload] = useState<Upload>(NO_UPLOAD);
   const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
   const [plateAsk, setPlateAsk] = useState<LayoutModel["plate"] | null>(null); // the new size, while it asks about the ducts
@@ -437,17 +438,25 @@ export default function App() {
     settle(m2, { id, kind: "element" }, (m) => setWithPart(m, item), { ...library, [key]: item });
   }
 
-  async function handleFile(file: File) {
-    setUpload({ status: "uploading" });
-    try {
-      const result = await uploadDxf(file);
-      setUpload({ status: "confirm", result, name: file.name.replace(/\.dxf$/i, "") });
-    } catch (e) {
-      setUpload({ status: "error", message: `"${file.name}" was not added. ${why(e)}` });
-    }
-  }
-  async function confirmUpload(name: string, shared: boolean, band: number, meta: BomMeta, railOffsetMm: number) {
-    if (upload.status !== "confirm") return;
+  // send the drawing whose turn it is. One that can't be used is noted, and the one behind it comes
+  const partNow = upload.now;
+  const partOpen = useRef(partNow);
+  useEffect(() => {
+    partOpen.current = partNow;
+    if (!partNow || partNow.result) return;
+    const { file } = partNow;
+    const then = (change: (u: Upload) => Upload) => setUpload((u) => (u.now === partNow ? change(u) : u));
+    uploadDxf(file).then(
+      (result) => then((u) => ({ ...u, now: { file, result } })),
+      (e: unknown) => then((u) => (e instanceof Refused
+        ? next({ ...u, problems: [...u.problems, `${notAdded([file])} ${why(e)}`] })
+        : stop(u, why(e)))));
+  }, [partNow]);
+
+  async function confirmUpload({ name, shared, band, meta, railOffsetMm, toMm }: PartForm) {
+    if (!partNow?.result) return;
+    const part = toMm === 1 ? partNow.result : await uploadDxf(partNow.file, toMm);
+    if (partOpen.current !== partNow) return; // the window was closed meanwhile
     const key = `up_${Date.now().toString(36)}`;
     const item: DxfLibItem = {
       lib_key: key, name, source: "dxf", band,
@@ -455,12 +464,12 @@ export default function App() {
       ...(meta.manufacturer ? { manufacturer: meta.manufacturer } : {}),
       ...(meta.model ? { model: meta.model } : {}),
       ...(meta.description ? { description: meta.description } : {}),
-      width_mm: upload.result.width_mm, height_mm: upload.result.height_mm,
-      block_ref: upload.result.block_ref, svg_ref: upload.result.svg,
+      width_mm: part.width_mm, height_mm: part.height_mm,
+      block_ref: part.block_ref, svg_ref: part.svg,
     };
     // available in this project immediately, and not an edit: Undo must not lose the upload
     rewrite((d) => ({ ...d, parts: { ...d.parts, [key]: item } }));
-    setUpload({ status: "idle" });
+    setUpload((u) => next({ ...u, like: { band, shared, manufacturer: meta.manufacturer } }));
     if (shared && ready && auth.profile) {
       const ok = await addLibraryItem(item, auth.profile.id);
       if (ok) {
@@ -496,9 +505,8 @@ export default function App() {
       <LibrarySidebar
         library={library} sharedState={catalog.state} onRetryShared={catalog.retry}
         upload={upload} svc={svc}
-        onUploadFile={handleFile}
-        onUploadError={(message) => setUpload({ status: "error", message })}
-        onDismissUploadError={() => setUpload({ status: "idle" })}
+        onUpload={(files, problems) => setUpload((u) => queue(u, files, problems))}
+        onCloseProblems={() => setUpload((u) => ({ ...u, problems: [] }))}
         onAddPart={addPart} onEditPart={setEditKey} onDeletePart={deleteLibraryPart}
         onAddDuct={doAddDuct} onAddCustomPart={addCustomPart} onAddSet={doAddSet}
       />
@@ -532,9 +540,10 @@ export default function App() {
         onInsertFor={setInsertFor}
       />
 
-      {upload.status === "confirm" && (
-        <UploadModal result={upload.result} defaultName={upload.name} canShare={ready}
-          onConfirm={confirmUpload} onCancel={() => setUpload({ status: "idle" })} />
+      {partNow?.result && (
+        <UploadModal key={upload.of - upload.rest.length} result={partNow.result} defaultName={partNow.file.name.replace(/\.dxf$/i, "")}
+          position={upload.of > 1 ? `${upload.of - upload.rest.length} of ${upload.of}` : ""} waiting={upload.rest.length} like={upload.like}
+          canShare={ready} onConfirm={confirmUpload} onCancel={() => setUpload((u) => stop(u))} onSkip={() => setUpload(next)} />
       )}
 
       {showBom && (

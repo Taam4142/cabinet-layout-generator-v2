@@ -667,3 +667,19 @@ The engineer chose the order: lost work first. The theme: every function was rig
   can read is flagged instead (`TITLE_SMALL`, under 0.8 mm on A3).
 - **Guard:** `model/fitCell.cases.json` is read by `sheet.test.ts` and by `service/test_build.py`: both must give the same
   lines and heights.
+
+## R6-22. A part drawn in inches had no way in, and of several files only the first was taken — ✅ FIXED (2026-12-25)
+- **Units:** `$INSUNITS` is only a hint. AutoCAD's own start drawing says inches, and people draw mm in it. So the service
+  measures and says what the header says; the engineer picks the size that is right (`UploadModal`); nothing is chosen for
+  them when the header says another unit than mm. With no unit at all, mm is chosen and a line asks to check it.
+- **Converting:** the file is sent a second time with `to_mm`. `_in_mm` puts the whole drawing into a block and inserts it
+  that many times as big, about 0,0, so the rail line stays right. Scaling each thing by itself would drop the kinds
+  that ezdxf can't scale. What the store keeps is a normal DXF in mm: export, bundle and the shared library need to know
+  nothing about units. The first copy stays in the store unused, as after every Cancel.
+- **A new web with the old service** (they are deployed on their own) can't store a wrong size: `uploadDxf` refuses an
+  answer that isn't in mm.
+- **Several files:** `Upload` (`editor/partFiles.ts`) is a queue, and `next` / `queue` / `stop` are its only changes. Files
+  that are dropped while one is being sent wait behind it; before, the name of one part could meet the size of the other. `Refused` = this file is the problem, the next one may be
+  fine; every other error stops the queue with one message that names all files.
+- **Windows:** `Modal` has three zones, and only the middle scrolls. New windows pass `actions` and `problem`.
+- **Guard:** `test_upload.py` (inches to mm to export), `partFiles.test.ts`; on the screen 34a-34c, 35a-35c.

@@ -26,12 +26,12 @@ const ACTION_LABEL: Record<EventAction, string> = {
 
 export default function RevisionsModal({ projectName, revisions, events, busy, problem, onRestore, onClose }: Props) {
   return (
-    <Modal title={`History — ${projectName || "Untitled"}`} onClose={onClose}>
+    <Modal title={`History — ${projectName || "Untitled"}`} onClose={onClose}
+      problem={problem} actions={<button type="button" className="ghost" onClick={onClose}>Close</button>}>
       <p className="bom-note">
         Every Save keeps a copy here (the last 20). Restore loads that version into the editor as
         <strong> unsaved</strong> work — press Save afterwards to make it the live version.
       </p>
-      {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
       {revisions.length === 0 ? (
         <p className="bom-empty">No saved versions yet — it starts recording from the next Save.</p>
       ) : (
@@ -64,10 +64,6 @@ export default function RevisionsModal({ projectName, revisions, events, busy, p
           ))}
         </ul>
       )}
-
-      <div className="modal-actions">
-        <button type="button" className="ghost" onClick={onClose}>Close</button>
-      </div>
     </Modal>
   );
 }

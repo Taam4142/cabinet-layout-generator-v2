@@ -111,7 +111,7 @@ cabinet-layout-generator-v2/
 │     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
-│     │                            Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
+│     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
@@ -128,7 +128,7 @@ cabinet-layout-generator-v2/
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)
 │     └─ App.tsx + App.css         the shell (~500 lines: state + wiring; views extracted)
 └─ service/                        FastAPI + ezdxf 1.4.4, deployed on Render
-   ├─ app.py                       /health {storage,auth,require_auth} · /upload (20MB) · /export (JWT) · /block (bundle)
+   ├─ app.py                       /health {storage,auth,require_auth} · /upload (20MB, to_mm) · /export (JWT) · /block (bundle)
    ├─ dxf_build.py                 deterministic assembler — the ONE top-left↔bottom-left flip; AMR sheet + BOM tabs
    ├─ dxf_upload.py                measure bbox + rail datum from DXF origin + SVG preview
    ├─ store.py · auth.py           Storage block store (block-id validated) · JWT verify (HS256 + JWKS, fail-closed)

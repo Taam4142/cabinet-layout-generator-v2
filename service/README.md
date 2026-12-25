@@ -17,7 +17,7 @@ py -m venv .venv
 .venv\Scripts\python -m uvicorn app:app --reload --port 8000
 ```
 - `GET  /health` — liveness + ezdxf version + `{storage, auth, require_auth}` config booleans
-- `POST /upload` — multipart `file=<dxf>` (≤20 MB) → `{ block_ref, width_mm, height_mm, rail_offset_mm, units, svg, confirm_message }`
+- `POST /upload` — multipart `file=<dxf>` (≤20 MB), optional `to_mm=25.4` (one unit of the drawing in mm; it is kept in mm then) → `{ block_ref, width_mm, height_mm, rail_offset_mm, units, svg, confirm_message }`
 - `POST /export` — JSON `{ model, library, scale, bom }` (scale 1.0=1:1, 0.01=1:100) → `.dxf` download
 - `GET  /block/{id}` — a retained equipment DXF by block ref (bundle export; id regex-validated)
 

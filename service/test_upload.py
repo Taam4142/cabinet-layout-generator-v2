@@ -11,8 +11,10 @@ from pathlib import Path
 
 import ezdxf
 import httpx
+from ezdxf import bbox
 from fastapi.testclient import TestClient
 
+import dxf_build
 import store
 from app import STORE_AWAY, app
 
@@ -61,6 +63,45 @@ assert r.status_code == 200 and r.json()["width_mm"] == 20, r.text
 good_id = r.json()["block_ref"]
 assert store.path(good_id).read_bytes() == GOOD, "the store keeps the file as it came"
 print("OK: a real part is measured and kept")
+
+# a drawing in inches: flagged, and converted only when the engineer says so
+def _inch(d):
+    d.header["$INSUNITS"] = 1
+    sub = d.blocks.new("SCREW")
+    sub.add_circle((0, 0), 0.1, dxfattribs={"color": 2})
+    m = d.modelspace()
+    m.add_lwpolyline([(0, -1), (1.42, -1), (1.42, 2.54), (0, 2.54)], close=True, dxfattribs={"color": 1})
+    m.add_blockref("SCREW", (0.5, 0.5))
+    m.add_text("24V", height=0.2, dxfattribs={"color": 3}).set_placement((0.2, 1))
+
+
+INCH = _dxf(_inch)
+r = _send(INCH).json()
+assert (r["width_mm"], r["height_mm"], r["units"], r["units_confirmed"]) == (1.42, 3.54, "inches", False), r
+assert store.path(r["block_ref"]).read_bytes() == INCH, "nothing is converted by itself"
+r = client.post("/upload", files={"file": ("part.dxf", INCH)}, data={"to_mm": "25.4"}).json()
+assert (r["width_mm"], r["height_mm"], r["units"], r["units_confirmed"]) == (36.068, 89.916, "mm", True), r
+assert abs(r["rail_offset_mm"] - 2.54 * 25.4) < 1e-6 and r["rail_from_origin"], "the rail line (0,0) is still the rail line"
+_mm = ezdxf.readfile(store.path(r["block_ref"]))
+assert _mm.header["$INSUNITS"] == 4 and not _mm.audit().errors
+again = client.post("/upload", files={"file": ("part.dxf", store.path(r["block_ref"]).read_bytes())}, data={"to_mm": "10"}).json()
+assert again["width_mm"] == 360.68, "a converted file can be converted again"
+assert client.post("/upload", files={"file": ("part.dxf", INCH)}, data={"to_mm": "0"}).status_code == 422
+print("OK: a drawing in inches is flagged, and becomes mm when the engineer says so")
+
+# ... and the export draws it in its real size, all of it black
+_lib = {"p": {"lib_key": "p", "name": "PLC", "source": "dxf", "width_mm": r["width_mm"], "height_mm": r["height_mm"], "block_ref": r["block_ref"]}}
+_model = {"project": {"name": "x"}, "plate": {"origin": "top_left", "width_mm": 400, "height_mm": 300}, "ducts": [], "groups": [], "labels": [],
+          "elements": [{"id": "e1", "lib_key": "p", "tag": "", "x_mm": 50, "y_mm": 100, "rot_deg": 0}]}
+out = dxf_build.assemble(_model, _lib, 1.0)
+_box = bbox.extents([e for e in out.modelspace() if e.dxftype() == "INSERT"], fast=False)
+assert all(abs(a - b) < 0.01 for a, b in zip((_box.extmin.x, _box.extmin.y, _box.size.x, _box.size.y), (50, 300 - 100 - 89.916, 36.068, 89.916))), _box
+assert len([b for b in out.blocks if b.name.startswith(("PART_", "SCREW"))]) == 2, "both blocks came along"
+for b in out.blocks:
+    if b.name.startswith(("EQ_", "PART_", "SCREW")):
+        assert all(e.dxf.color == dxf_build.MONO for e in b), (b.name, [(e.dxftype(), e.dxf.color) for e in b])
+assert not out.audit().errors
+print("OK: the export draws it in real mm, at its place, black in every block")
 
 # Storage as the deployed service has it, played by a stand-in
 answer = {"status": 200, "body": b"", "down": False}

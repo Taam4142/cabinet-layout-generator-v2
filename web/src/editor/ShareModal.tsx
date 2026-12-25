@@ -55,15 +55,18 @@ export default function ShareModal({ projectId, projectName, onClose }: Props) {
 
   const token = link !== "loading" && link?.value;
   return (
-    <Modal title={`Share “${projectName || "Untitled"}”`} onClose={onClose} closeOutside>
-      {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
+    <Modal title={`Share “${projectName || "Untitled"}”`} onClose={onClose} closeOutside problem={problem}
+      actions={link === "loading" ? null : token ? <>
+        <button type="button" className="danger" disabled={busy} onClick={revoke}>Revoke link</button>
+        <button type="button" onClick={onClose}>Close</button>
+      </> : link ? <>
+        <button type="button" className="ghost" onClick={onClose}>Cancel</button>
+        <button type="button" disabled={busy} onClick={create}>Create link</button>
+      </> : <button type="button" onClick={onClose}>Close</button>}>
       {link === "loading" ? (
         <p className="muted small">Checking…</p>
       ) : !link ? (
-        <>
-          <NoAnswer onRetry={load}>Couldn't check if this layout has a link already.</NoAnswer>
-          <div className="modal-actions"><button type="button" onClick={onClose}>Close</button></div>
-        </>
+        <NoAnswer onRetry={load}>Couldn't check if this layout has a link already.</NoAnswer>
       ) : token ? (
         <>
           <p className="muted small">
@@ -74,22 +77,12 @@ export default function ShareModal({ projectId, projectName, onClose }: Props) {
             <input ref={field} readOnly aria-label="Read-only link" value={shareUrl(token)} style={{ flex: 1 }} onFocus={(e) => e.target.select()} />
             <button type="button" onClick={() => copy(token)}>{copied ? "✓ Copied" : "Copy"}</button>
           </div>
-          <div className="modal-actions">
-            <button type="button" className="danger" disabled={busy} onClick={revoke}>Revoke link</button>
-            <button type="button" onClick={onClose}>Close</button>
-          </div>
         </>
       ) : (
-        <>
-          <p className="muted small">
-            Create a read-only link for people outside the team (client, boss, panel shop): they see
-            the latest saved version and can download the PDF/PNG sheets — nothing else.
-          </p>
-          <div className="modal-actions">
-            <button type="button" className="ghost" onClick={onClose}>Cancel</button>
-            <button type="button" disabled={busy} onClick={create}>Create link</button>
-          </div>
-        </>
+        <p className="muted small">
+          Create a read-only link for people outside the team (client, boss, panel shop): they see
+          the latest saved version and can download the PDF/PNG sheets — nothing else.
+        </p>
       )}
     </Modal>
   );

@@ -4,21 +4,15 @@
  * from App.tsx (ROADMAP #8). The add-set form's own field state lives here; the
  * library itself and the upload lifecycle stay in App.
  */
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BANDS, byName } from "../model/library";
 import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
-import type { UploadResult } from "../service/dxfClient";
 import type { SharedParts } from "../store/sharedParts";
 import NoAnswer from "../lib/NoAnswer";
 import NumberInput from "./NumberInput";
 import PartSelect from "./PartSelect";
-
-export type Upload =
-  | { status: "idle" }
-  | { status: "uploading" }
-  | { status: "confirm"; result: UploadResult; name: string }
-  | { status: "error"; message: string };
+import { onlyDxf, type Upload } from "./partFiles";
 
 export interface SetSpec {
   libKey: string;
@@ -36,9 +30,9 @@ interface Props {
   upload: Upload;
   /** the DXF service */
   svc: "checking" | "online" | "offline";
-  onUploadFile: (f: File) => void;
-  onUploadError: (message: string) => void;
-  onDismissUploadError: () => void;
+  /** the drawings to send, and what was refused already */
+  onUpload: (files: File[], problems: string[]) => void;
+  onCloseProblems: () => void;
   onAddPart: (libKey: string) => void;
   onEditPart: (libKey: string) => void;
   onDeletePart: (libKey: string) => void;
@@ -49,7 +43,7 @@ interface Props {
 
 export default function LibrarySidebar({
   library, sharedState, onRetryShared, upload, svc,
-  onUploadFile, onUploadError, onDismissUploadError,
+  onUpload, onCloseProblems,
   onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet,
 }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -67,32 +61,59 @@ export default function LibrarySidebar({
     libKey: known(setLibKey), count: setCount, tagStart: setTagStart, capStart: known(setCapStart), capEnd: known(setCapEnd),
   };
 
-  function acceptDroppedFile(files: FileList) {
-    const f = [...files].find((file) => file.name.toLowerCase().endsWith(".dxf"));
-    if (f) onUploadFile(f);
-    else if ([...files].some((file) => file.name.toLowerCase().endsWith(".dwg"))) onUploadError("A .dwg can't be read. Save it as DXF in your CAD program, then drop that file here.");
-    else onUploadError("Only .dxf files can be dropped here.");
-  }
+  const { now, of, rest } = upload;
+  const take = useCallback((files: FileList | null) => {
+    if (!files?.length) return;
+    const { dxf, problems } = onlyDxf([...files]);
+    onUpload(dxf, problems);
+  }, [onUpload]);
+
+  // files can be dropped anywhere: beside the box the browser opened them in a new tab, on the drawing nothing happened
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      const other = !now && !!document.querySelector("dialog[open]"); // another window is open
+      e.dataTransfer!.dropEffect = other ? "none" : "copy";
+      setDragOver(!other);
+    };
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragOver(false); };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragOver(false);
+      take(e.dataTransfer!.files);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [now, take]);
 
   return (
     <aside className="library">
       <h3>Library</h3>
 
-      <input ref={fileRef} type="file" accept=".dxf" style={{ display: "none" }}
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onUploadFile(f); e.target.value = ""; }} />
-      <button type="button" className={`upload-btn${dragOver ? " dragover" : ""}`} disabled={upload.status === "uploading"}
-        onClick={() => fileRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); acceptDroppedFile(e.dataTransfer.files); }}>
-        {upload.status === "uploading" ? (svc === "online" ? "Uploading…" : "Waking the DXF service, up to a minute…")
-          : dragOver ? "⬇ Drop .dxf here"
-            : "⬆ Upload equipment DXF (or drop a .dxf here)"}
+      <input ref={fileRef} type="file" accept=".dxf" multiple style={{ display: "none" }}
+        onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
+      <button type="button" className={`upload-btn${dragOver ? " dragover" : ""}`} disabled={!!now}
+        onClick={() => fileRef.current?.click()}>
+        {now ? `${svc === "online" ? "Uploading" : "Waking the DXF service, up to a minute"}…${of > 1 ? ` ${of - rest.length} of ${of}` : ""}`
+          : dragOver ? "⬇ Drop the files anywhere"
+            : "⬆ Upload equipment DXF (or drop files here)"}
       </button>
-      {upload.status === "error" && (
-        <p className="upload-err" role="alert">✗ {upload.message} <button type="button" onClick={onDismissUploadError}>Close</button></p>
+      {upload.problems.length > 0 && (
+        <div className="upload-err" role="alert">
+          {upload.problems.map((p, i) => <p key={i}>✗ {p}</p>)}
+          <button type="button" onClick={onCloseProblems}>Close</button>
+        </div>
       )}
-      {svc === "offline" && upload.status !== "error" && (
+      {svc === "offline" && !upload.problems.length && (
         <p className="upload-hint">⚠ The DXF service doesn't answer, so you can't upload or export DXF now. PDF, PNG and SVG work.</p>
       )}
 

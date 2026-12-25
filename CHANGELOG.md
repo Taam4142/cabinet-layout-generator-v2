@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — uploading parts
+- **A part that is drawn in inches (or cm, or m) can be used now.** The window shows the size for each unit, you choose the
+  right one, and the part is kept in real mm. Before, the only choice was "1.42 × 3.54 mm" or Cancel. Nothing is converted
+  by itself: many files say inches and are drawn in mm.
+- **Drop or choose several DXF files at once, anywhere in the window.** They come one after the other ("2 of 5"), and category, manufacturer and
+  the tick for the shared library stay as they were for the one before. Before, only the first file was taken, without a
+  word, and one that was dropped on the drawing did nothing. A file that can't be used is named, with the reason, and the
+  others go on.
+- **The buttons of every window are always in sight.** On a laptop the upload window and the BOM were longer than the
+  screen, and you had to scroll to find "Add" or "Close".
+- In the DXF, lines inside a block of an uploaded part are black now like everything else. They kept their own colours.
+
 ### Fixed — long names in the title block
 - **A long name no longer runs over the lines of the title block**, in the PDF, the PNG, the BOM sheets and the DXF. Client,
   designer and the name of the layout go on two lines when they are long (the name only while "Title line 2" is empty).

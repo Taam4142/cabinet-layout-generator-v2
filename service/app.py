@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 import ezdxf
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
@@ -71,7 +71,7 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 @app.post("/upload")
-async def upload(file: UploadFile = File(...), _user: str | None = Depends(require_user)) -> dict[str, Any]:
+async def upload(file: UploadFile = File(...), to_mm: float = Form(1.0, gt=0, le=1000), _user: str | None = Depends(require_user)) -> dict[str, Any]:
     if not file.filename or not file.filename.lower().endswith(".dxf"):
         raise HTTPException(400, "This is not a .dxf file.")
     chunks: list[bytes] = []
@@ -86,7 +86,7 @@ async def upload(file: UploadFile = File(...), _user: str | None = Depends(requi
         chunks.append(chunk)
     data = b"".join(chunks)
     try:
-        result = dxf_upload.process_upload(data)
+        result = dxf_upload.process_upload(data, to_mm)
     except dxf_upload.NotReadable as exc:
         raise HTTPException(422, str(exc)) from exc
     except store.StoreUnavailable as exc:

@@ -46,7 +46,11 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
   };
 
   return (
-    <Modal title={locked ? "Shared part" : "Edit part"} onClose={onCancel}>
+    <Modal title={locked ? "Shared part" : "Edit part"} onClose={onCancel}
+      actions={locked ? <button type="button" data-focus onClick={onCancel}>Close</button> : <>
+        <button type="button" className="danger" onClick={onCancel}>Cancel</button>
+        <button type="button" disabled={!name.trim()} onClick={save}>Save</button>
+      </>}>
       {locked && <p className="modal-note">Everyone uses this part, so only an admin can change it.</p>}
 
       <p className="measured">
@@ -100,15 +104,6 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
       </fieldset>
 
       {shared && isAdmin && <p className="bom-note">In the shared library — saving updates it for everyone.</p>}
-
-      <div className="modal-actions">
-        {locked ? <button type="button" data-focus onClick={onCancel}>Close</button> : (
-          <>
-            <button type="button" className="danger" onClick={onCancel}>Cancel</button>
-            <button type="button" disabled={!name.trim()} onClick={save}>Save</button>
-          </>
-        )}
-      </div>
     </Modal>
   );
 }

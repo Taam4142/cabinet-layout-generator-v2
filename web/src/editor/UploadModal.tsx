@@ -4,10 +4,14 @@
  * Shows the SVG the service rendered (the picture) + the measured size; the
  * engineer picks a CATEGORY and CONFIRMs before the part joins the library, or
  * Cancels. When signed in, a checkbox offers to add it to the SHARED library.
+ * A drawing that isn't in mm by its own header is never converted silently: the
+ * engineer chooses the unit by the size it gives.
  */
 import { useState } from "react";
 import { BANDS } from "../model/library";
 import type { UploadResult } from "../service/dxfClient";
+import { why } from "../lib/why";
+import { DRAWN_IN, sizeIn, type Upload } from "./partFiles";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
 
@@ -18,42 +22,91 @@ export interface BomMeta {
   description: string;
 }
 
+export interface PartForm {
+  name: string;
+  shared: boolean;
+  band: number;
+  meta: BomMeta;
+  railOffsetMm: number;
+  /** how many mm one unit of the drawing is */
+  toMm: number;
+}
+
 interface Props {
   result: UploadResult;
   defaultName: string;
+  /** "2 of 5", or "" for a single file */
+  position: string;
+  /** how many files wait behind this one */
+  waiting: number;
+  like: Upload["like"];
   /** true when signed in (cloud), so the part can be shared. */
   canShare: boolean;
-  onConfirm: (name: string, shared: boolean, band: number, meta: BomMeta, railOffsetMm: number) => void;
+  /** throws when the service can't convert the drawing */
+  onConfirm: (form: PartForm) => Promise<void>;
+  onSkip: () => void;
   onCancel: () => void;
 }
 
-export default function UploadModal({ result, defaultName, canShare, onConfirm, onCancel }: Props) {
+export default function UploadModal({ result, defaultName, position, waiting, like, canShare, onConfirm, onSkip, onCancel }: Props) {
   const [name, setName] = useState(defaultName);
-  const [shared, setShared] = useState(false);
-  const [band, setBand] = useState<number>(BANDS[0].band);
-  const [manufacturer, setManufacturer] = useState("");
+  const [shared, setShared] = useState(like?.shared ?? false);
+  const [band, setBand] = useState<number>(like?.band ?? BANDS[0].band);
+  const [manufacturer, setManufacturer] = useState(like?.manufacturer ?? "");
   const [model, setModel] = useState("");
   const [description, setDescription] = useState("");
+  const noUnit = result.units === "not given";
+  // null = the file says inches (or cm, …). Many such files are drawn in mm all the same, so somebody must look
+  const [toMm, setToMm] = useState<number | null>(result.units_confirmed || noUnit ? 1 : null);
   // rail datum: prefer the DXF origin (from the service); else default to the centre
-  const [railOffset, setRailOffset] = useState<number>(result.rail_offset_mm ?? result.height_mm / 2);
-  const confirm = () => {
-    if (name.trim()) onConfirm(name.trim(), canShare && shared, band, {
-      manufacturer: manufacturer.trim(), model: model.trim(), description: description.trim(),
-    }, railOffset);
+  const railIn = (mm: number) => +((result.rail_offset_mm ?? result.height_mm / 2) * mm).toFixed(3);
+  const [railOffset, setRailOffset] = useState<number>(railIn(1));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const ready = !!name.trim() && toMm !== null && !busy;
+  const confirm = async () => {
+    if (!ready) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      await onConfirm({
+        name: name.trim(), shared: canShare && shared, band, railOffsetMm: railOffset, toMm,
+        meta: { manufacturer: manufacturer.trim(), model: model.trim(), description: description.trim() },
+      });
+    } catch (e) {
+      setProblem(why(e));
+      setBusy(false);
+    }
   };
 
   return (
-    <Modal title="Confirm uploaded part" onClose={onCancel}>
+    <Modal title={`Confirm uploaded part${position && ` (${position})`}`} onClose={onCancel} problem={problem}
+      actions={<>
+        <button type="button" className="danger" onClick={onCancel}>{waiting ? `Cancel all ${waiting + 1}` : "Cancel"}</button>
+        {waiting > 0 && <button type="button" className="ghost" title="Leave this one out and go on with the next" disabled={busy} onClick={onSkip}>Skip</button>}
+        <button type="button" disabled={!ready} title={toMm === null ? "Choose the right size first" : undefined} onClick={() => void confirm()}>
+          {busy ? "Converting to mm…" : canShare && shared ? "Add to shared library" : "Add to this project"}
+        </button>
+      </>}>
       <div className="upload-preview" dangerouslySetInnerHTML={{ __html: result.svg }} />
 
       <p className="measured">
-        Measured <strong>{result.width_mm} × {result.height_mm} mm</strong>
+        Measured <strong>{toMm === null ? "?" : sizeIn(result, toMm)}</strong>
       </p>
       {!result.units_confirmed && (
         <p className="warn-units">
-          ⚠ Units not detected as mm (got: {result.units}). Confirm only if the size looks right.
+          {noUnit
+            ? "⚠ The file doesn't say its unit. Is this the real size of the part? If not, choose another unit."
+            : `⚠ The file says it is drawn in ${result.units}. Choose the line with the real size of the part.`}
         </p>
       )}
+      <label className="prow">
+        <span className="plabel">Drawn in</span>
+        <select value={toMm ?? ""} onChange={(e) => { const mm = Number(e.target.value); setToMm(mm); setRailOffset(railIn(mm)); }}>
+          {toMm === null && <option value="">— choose the right size —</option>}
+          {DRAWN_IN.map(([unit, mm]) => <option key={unit} value={mm}>{unit}: {sizeIn(result, mm)}</option>)}
+        </select>
+      </label>
 
       <label className="prow">
         <span className="plabel">Rail line (mm from top)</span>
@@ -69,7 +122,7 @@ export default function UploadModal({ result, defaultName, canShare, onConfirm, 
         <span className="plabel">Name</span>
         <input type="text" value={name} data-focus
           onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") confirm(); }} />
+          onKeyDown={(e) => { if (e.key === "Enter") void confirm(); }} />
       </label>
 
       <label className="prow">
@@ -105,13 +158,6 @@ export default function UploadModal({ result, defaultName, canShare, onConfirm, 
           <span>Add to the <strong>shared library</strong> — keep it permanently, usable in every project by everyone.</span>
         </label>
       )}
-
-      <div className="modal-actions">
-        <button type="button" className="danger" onClick={onCancel}>Cancel</button>
-        <button type="button" disabled={!name.trim()} onClick={confirm}>
-          {canShare && shared ? "Add to shared library" : "Add to this project"}
-        </button>
-      </div>
     </Modal>
   );
 }

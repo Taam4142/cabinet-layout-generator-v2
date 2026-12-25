@@ -379,16 +379,23 @@ class DxfAssembler:
         for e in src.modelspace():
             importer.import_entity(e, block)
         importer.finalize()
-        # force the re-embedded geometry to mono colour so it prints black too
+        self._mono(block, set())
+        # normalize base point to part lower-left so placement is predictable
+        block.block.dxf.base_point = (ext.extmin.x, ext.extmin.y, 0)
+        self._imported_blocks[lib_key] = block_name
+        return block_name
+
+    def _mono(self, block: Any, done: set[str]) -> None:
+        """Force the re-embedded geometry to mono colour so it prints black too, also in the
+        blocks inside it (a part that was converted to mm is one block)."""
         for ent in block:
             try:
                 ent.dxf.color = MONO
             except (AttributeError, ValueError):
                 pass
-        # normalize base point to part lower-left so placement is predictable
-        block.block.dxf.base_point = (ext.extmin.x, ext.extmin.y, 0)
-        self._imported_blocks[lib_key] = block_name
-        return block_name
+            if ent.dxftype() == "INSERT" and ent.dxf.name not in done:
+                done.add(ent.dxf.name)
+                self._mono(self.doc.blocks.get(ent.dxf.name) or (), done)
 
     def _unit_block(self, lib_key: str, w: float, h: float, dashed: bool = False) -> str:
         """A named block holding the part's rectangle at local origin (0,0)-(w,h)

@@ -25,7 +25,11 @@ export default function InsertModal({ library, anchorName, onInsert, onCancel }:
   const [count, setCount] = useState(1);
 
   return (
-    <Modal title={`Insert beside “${anchorName}”`} onClose={onCancel}>
+    <Modal title={`Insert beside “${anchorName}”`} onClose={onCancel}
+      actions={<>
+        <button type="button" className="danger" onClick={onCancel}>Cancel</button>
+        <button type="button" disabled={!libKey} onClick={() => onInsert(libKey, side, count)}>Insert ×{count}</button>
+      </>}>
       <p className="bom-note">
         The new part drops in flush with the row; everything on that side shifts over automatically —
         no multi-select needed.
@@ -65,13 +69,6 @@ export default function InsertModal({ library, anchorName, onInsert, onCancel }:
         <span className="plabel">Quantity</span>
         <NumberInput min={1} value={count} onCommit={(v) => setCount(Math.max(1, Math.floor(v)))} />
       </label>
-
-      <div className="modal-actions">
-        <button type="button" className="danger" onClick={onCancel}>Cancel</button>
-        <button type="button" disabled={!libKey} onClick={() => onInsert(libKey, side, count)}>
-          Insert ×{count}
-        </button>
-      </div>
     </Modal>
   );
 }

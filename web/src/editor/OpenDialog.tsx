@@ -87,8 +87,8 @@ export default function OpenDialog({
 
   return (
     <Modal title="Open a layout" className="projects-modal" onClose={onClose} closeOutside
-      action={<button type="button" className="ghost" disabled={cloudBusy} onClick={onNewFolder}>+ New folder</button>}>
-      {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
+      action={<button type="button" className="ghost" disabled={cloudBusy} onClick={onNewFolder}>+ New folder</button>}
+      problem={problem} actions={<button type="button" onClick={onClose}>Close</button>}>
       {listsFailed && (
         <NoAnswer onRetry={onRetryLists}>
           {!projectList ? "The layouts didn't load."
@@ -140,7 +140,6 @@ export default function OpenDialog({
           })}
         </ul>
       )}
-      <div className="modal-actions"><button type="button" onClick={onClose}>Close</button></div>
     </Modal>
   );
 }
