@@ -10,9 +10,12 @@ asserts placement.
 """
 from __future__ import annotations
 
+import copy
 import io
+import json
 import math
 from collections import Counter
+from pathlib import Path
 
 import ezdxf
 from ezdxf import bbox
@@ -342,6 +345,26 @@ vp = vports[-1]
 assert abs(vp.dxf.width - 800 / 10) < 0.1 and abs(vp.dxf.height - 1500 / 10) < 0.1, \
     f"viewport {vp.dxf.width}x{vp.dxf.height} should be content/10"
 print("OK: A3 SHEET layout — title band populated, viewport at 1:10")
+
+# 7a) long names stay inside their cell: the same lines and heights as on the PDF
+_cases = Path(__file__).parent.parent / "web" / "src" / "model" / "fitCell.cases.json"
+for _c in json.loads(_cases.read_text(encoding="utf-8")):
+    _lines, _h = dxf_build._fit_cell(_c["text"], _c["width"], _c["h"], _c["two"])
+    assert _lines == _c["lines"] and abs(_h - _c["fits"]) < 1e-4, f"differs from the web: {_c} -> {_lines} {_h}"
+_long = "PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON SAWAN), PHASE 2"
+_m = copy.deepcopy(model)
+_m["project"].update(client=_long, designer=_long, name=_long, title2="", drawing_no=_long, rev_desc=_long, by=_long)
+_sheet = dxf_build.assemble(_m, library, 1.0).layouts.get("A3 SHEET")
+_edges = [(e.dxf.start.x, *sorted((e.dxf.start.y, e.dxf.end.y))) for e in _sheet.query("LINE") if e.dxf.start.x == e.dxf.end.x]
+_parts = [e for e in _sheet.query("TEXT") if len(e.dxf.text) > 12 and e.dxf.text in _long]
+assert len(_parts) == 3 * 2 + 3, f"client, designer, name on two lines, the others on one: {[e.dxf.text for e in _parts]}"
+for _e in _parts:
+    _w = dxf_build._width_em(_e.dxf.text) * _e.dxf.height / dxf_build.ARIAL_CAP_PER_EM
+    _x = _e.dxf.insert.x if _e.dxf.halign == 0 else _e.dxf.align_point.x - _w / 2
+    _y = (_e.dxf.insert if _e.dxf.halign == 0 else _e.dxf.align_point).y
+    _next = min(x for x, low, high in _edges if x > _x and low < _y < high)
+    assert _x + _w < _next, f"{_e.dxf.text!r} runs over the line at {_next}"
+print("OK: long names stay inside the title block, as on the PDF")
 
 # 7b) the BOM layout tab: same frame/title band + the BOM table (no viewport)
 bom_sheet = doc.layouts.get("BOM")

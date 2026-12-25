@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Any
 
 import ezdxf
@@ -99,6 +100,38 @@ ARIAL_CAP_PER_EM = 0.716
 def _bom_dash(s: object) -> str:
     """'-' for an empty/blank cell (never invent); otherwise the value."""
     return str(s) if (s is not None and str(s).strip()) else "-"
+
+
+def _width_em(text: str) -> float:
+    """About how wide a text prints, in em. MUST match widthEm in web/src/model/sheet.ts."""
+    def one(c: str) -> float:
+        if unicodedata.category(c).startswith("M"):
+            return 0.0  # marks above and below a letter (Thai)
+        if c >= "\u2e80":
+            return 1.0
+        if c in " .,:;'|!()[]{}/\\-Iijlftr":
+            return 0.34
+        if c in "MW@%mw\u2014":
+            return 0.95
+        return 0.74 if "A" <= c <= "Z" or c == "&" else 0.6
+    return sum(map(one, text))
+
+
+def _fit_cell(s: str, width: float, h: float, two_lines: bool = False) -> tuple[list[str], float]:
+    """A text for a cell of the title block: its lines, and how high its letters can be.
+    MUST match fitCell in web/src/model/sheet.ts."""
+    def longest(lines: list[str]) -> float:
+        return max(map(_width_em, lines))
+    room = 0.94 * width * ARIAL_CAP_PER_EM / h  # em
+    lines = [s]
+    if two_lines and _width_em(s) > room:
+        words = s.split()
+        for i in range(1, len(words)):
+            two = [" ".join(words[:i]), " ".join(words[i:])]
+            if longest(two) < longest(lines):
+                lines = two
+    widest = longest(lines)
+    return lines, h * min(1.0, room / widest) if widest else h
 
 
 def _wrap_cell(s: str, max_w: float, font: float = BOM_FONT) -> list[str]:
@@ -611,6 +644,14 @@ class DxfAssembler:
         def tcenter(x1: float, x2: float, y_base: float, s: str, h: float) -> None:
             ttext(s, (x1 + x2) / 2, y_base, h, "middle")
 
+        def tcell(x1: float, x2: float, y_base: float, s: str, h: float,
+                  two: tuple[float, float] | None = None) -> None:
+            """What people typed: never over the lines of its cell. `two` = the baselines
+            of two lines, where there is room for them."""
+            lines, h_fit = _fit_cell(s, x2 - x1, h, two is not None)
+            for i, part in enumerate(lines):
+                tcenter(x1, x2, two[i] if two and len(lines) > 1 else y_base, part, h_fit)
+
         # paper-space center-in-box (kept for the BOM table caller; h = CAP height)
         def center(x: float, y: float, w: float, h_box: float, s: str, h: float = 3.0) -> None:
             text(s, x + w / 2, y + h_box / 2 + h * 0.35, h, "middle")
@@ -657,20 +698,21 @@ class DxfAssembler:
         rev_vals = [g("rev"), g("date"), g("rev_desc"), dash("by"), dash("chk"), dash("eng"), dash("appr")]
         for c in range(7):
             tcenter(REV_COLS[c], REV_COLS[c + 1], 295.56, rev_head[c], H_LABEL)
-            if c == 2:
-                ttext(rev_vals[c], REV_COLS[c] + 1.9, 292.01, H_REVVAL, "start")  # description: left-aligned
+            if c == 2:  # description: left-aligned
+                _, h_fit = _fit_cell(rev_vals[c], REV_COLS[c + 1] - REV_COLS[c] - 1.9, H_REVVAL)
+                ttext(rev_vals[c], REV_COLS[c] + 1.9, 292.01, h_fit, "start")
             else:
-                tcenter(REV_COLS[c], REV_COLS[c + 1], 292.01, rev_vals[c], H_REVVAL)
+                tcell(REV_COLS[c], REV_COLS[c + 1], 292.01, rev_vals[c], H_REVVAL)
         # designer / client / title
         tlabel(DESIGNER_X1, BAND_Y, "DESIGNER:")
-        tcenter(DESIGNER_X1, DESIGNER_X2, 280, g("designer"), H_TITLE2)
+        tcell(DESIGNER_X1, DESIGNER_X2, 280, g("designer"), H_TITLE2, (278.5, 281.5))
         tline(DESIGNER_X2, CLIENT_SPLIT_Y, 420, CLIENT_SPLIT_Y)
         tline(DESIGNER_X1, DESIGNER_Y2, 420, DESIGNER_Y2)
         tlabel(DESIGNER_X2, BAND_Y, "CLIENT:")
-        tcenter(DESIGNER_X2, 420, 275.5, g("client"), H_TITLE2)
+        tcell(DESIGNER_X2, 420, 275.5, g("client"), H_TITLE2, (274.1, 277.1))
         tlabel(DESIGNER_X2, CLIENT_SPLIT_Y, "TITLE:")
-        tcenter(DESIGNER_X2, 420, 282.94, g("name"), H_TITLE)
-        tcenter(DESIGNER_X2, 420, 286.21, g("title2"), H_TITLE2)
+        tcell(DESIGNER_X2, 420, 282.94, g("name"), H_TITLE, None if g("title2").strip() else (283.5, 286.5))
+        tcell(DESIGNER_X2, 420, 286.21, g("title2"), H_TITLE2)
         # bottom strip: SCALE · PROJECT NO. · DRAWING NO. · SHEET · REV.
         tline(STRIP_COLS[0], STRIP_LABEL_Y, 420, STRIP_LABEL_Y)
         strip_head = ["SCALE", "PROJECT NO.", "DRAWING NO.", "SHEET", "REV."]
@@ -680,7 +722,7 @@ class DxfAssembler:
             if c:
                 tline(STRIP_COLS[c], STRIP_Y1, STRIP_COLS[c], 297)
             tcenter(STRIP_COLS[c], STRIP_COLS[c + 1], 290.43, strip_head[c], H_LABEL)
-            tcenter(STRIP_COLS[c], STRIP_COLS[c + 1], 294.73, strip_vals[c], strip_val_h[c])
+            tcell(STRIP_COLS[c], STRIP_COLS[c + 1], 294.73, strip_vals[c], strip_val_h[c])
 
         return fy, line, text, center
 

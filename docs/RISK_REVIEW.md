@@ -657,3 +657,13 @@ The engineer chose the order: lost work first. The theme: every function was rig
   edit (`edit: true`) go with the next change; one about the server stays until it is closed.
 - **Rule:** `setStatus` with a sentence for people, or `why(e)`. Never `e.message`.
 - **Guard:** `why.test.ts`, `dxfClient.test.ts`, `service/test_upload.py`; on the screen 30a-30e, 31c, 31d, 45a.
+
+## R6-21. Long names ran over the lines of the title block — ✅ FIXED (2026-12-25)
+- **Why:** `sheetSpec` and `_sheet_chrome` centred every text in its cell and never asked how wide it is.
+- **Fix:** `fitCell` (`model/sheet.ts`) and `_fit_cell` (`dxf_build.py`) split a text where its cell has room for two lines,
+  then make it smaller. The width is an estimate, 5 to 25 % above Arial, Sarabun, Tahoma and Leelawadee UI, so the real
+  letters always need less. The PDF of the test copy was measured: no text crosses a line.
+- **Why not cut it with "…":** a drawing that hides half a client name says something wrong (CLAUDE.md §2). A name nobody
+  can read is flagged instead (`TITLE_SMALL`, under 0.8 mm on A3).
+- **Guard:** `model/fitCell.cases.json` is read by `sheet.test.ts` and by `service/test_build.py`: both must give the same
+  lines and heights.

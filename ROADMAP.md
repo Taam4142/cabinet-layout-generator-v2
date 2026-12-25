@@ -72,10 +72,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 ### What the real-use test found (2026-12-25) — being fixed now
 45 numbers in the engineer's report (steps and causes are there). 46–49 come from a second list, written for the same
 version (`5355c4f`): 23 of its 27 points were in the report already. **"Continue to fix" (engineer, 2026-12-25).**
-- **Fixed:** 1–32, 36, 38, 45 and 48 ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) Round 6).
-- **Daily work, open:** 33 long names run over the title block, PDF and DXF · 34 a DXF in inches can't be converted ·
-  35 of several dropped DXF files only the first is taken · 46 somebody who signed in before they were on the list stays
-  locked out · 47 a dragged part leaves its drawing behind.
+- **Fixed:** 1–33, 36, 38, 45 and 48 ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) Round 6).
+- **Daily work, open:** 34 a DXF in inches can't be converted · 35 of several dropped DXF files only the first is taken ·
+  46 somebody who signed in before they were on the list stays locked out · 47 a dragged part leaves its drawing behind.
 - **Phone, looks, open:** 37 no room for the drawing on a phone · 39, 40 texts that are too light · 41 parts are black in
   the editor, white everywhere else · 42 top bar in 3 rows, plate cut off after opening · 43 small buttons on the share
   page · 44 the browser tab is called "web" · 49 tags can't be read at "Fit".

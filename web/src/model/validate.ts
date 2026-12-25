@@ -15,6 +15,7 @@ import { detectRows, rowOverflowMm } from "./rows";
 import { unconfirmedKeys } from "./confirm";
 import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName, type Place } from "./places";
 import { collapseTags, repeatedTags } from "./tags";
+import { tooLong } from "./sheet";
 
 export type IssueLevel = "error" | "warning";
 
@@ -158,6 +159,11 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
   for (const r of detectRows(model)) {
     const ov = rowOverflowMm(model, library, r.index);
     if (ov > 0) add("warning", "ROW_OVERFLOW", `Row ${r.index + 1} is over-full by ${ov}mm — devices don't fit between the side ducts`);
+  }
+
+  // --- title block: everything is printed, but too long means too small to read ---
+  for (const { name, mm } of tooLong(model.project)) {
+    add("warning", "TITLE_SMALL", `${name} is too long for the title block: on A3 its letters are only ${mm.toFixed(1)} mm high`, "plate");
   }
 
   return issues.sort((a, b) => Number(b.level === "error") - Number(a.level === "error")); // mistakes first

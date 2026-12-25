@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { sheetSpec, zoneCounts, SHEET } from "./sheet";
+import { fitCell, sheetSpec, tooLong, widthEm, zoneCounts, SHEET } from "./sheet";
+import cases from "./fitCell.cases.json";
 import type { ProjectMeta } from "./types";
 
 const P: ProjectMeta = {
@@ -84,5 +85,58 @@ describe("sheetSpec — measured 1:1 from Template.dxf", () => {
       for (const v of [l.x1, l.x2]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(420); }
       for (const v of [l.y1, l.y2]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(297); }
     }
+  });
+});
+
+describe("long texts in the title block", () => {
+  const LONG = "PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON SAWAN), WATER DISTRIBUTION IMPROVEMENT PHASE 2";
+  const cap = (h: number) => h * 0.716;
+
+  it.each(cases)("$text: the same in the DXF (service/test_build.py reads these cases too)", ({ text, width, h, two, lines, fits }) => {
+    const fit = fitCell(text, width, h, two);
+    expect(fit.lines).toEqual(lines);
+    expect(fit.h).toBeCloseTo(fits, 4);
+  });
+
+  it("no field runs over the lines of its cell, and every word is printed", () => {
+    const p: ProjectMeta = { ...P, name: LONG, title2: "", rev: LONG, date: LONG, rev_desc: LONG, by: LONG, chk: LONG, eng: LONG, appr: LONG,
+      client: LONG, designer: LONG, project_no: LONG, drawing_no: LONG, sheet_no: LONG };
+    const s = sheetSpec(420, 297, p, "NOT TO SCALE");
+    const inBand = s.texts.filter((t) => t.y > 270 && LONG.includes(t.text) && t.text.length > 10);
+    for (const t of inBand) {
+      const w = widthEm(t.text) * t.h, from = t.anchor === "middle" ? t.x - w / 2 : t.x;
+      const edges = s.lines.filter((l) => l.x1 === l.x2 && l.y1 < t.y && t.y < l.y2).map((l) => l.x1).sort((a, b) => a - b);
+      const cell = edges.filter((x) => x <= t.x).pop()!, next = edges.find((x) => x > t.x)!;
+      expect(from, `${t.text} at ${t.y}`).toBeGreaterThan(cell);
+      expect(from + w, `${t.text} at ${t.y}`).toBeLessThan(next);
+    }
+    expect(inBand.map((t) => t.text).join(" ").match(/PROVINCIAL/g)).toHaveLength(14); // 13 fields, the revision twice
+    expect(inBand.map((t) => t.text).join(" ").match(/PHASE 2/g)).toHaveLength(14);
+  });
+
+  it("two lines where there is room: client, designer, and the name when there is no second title line", () => {
+    const at = (p: Partial<ProjectMeta>, first: string) => {
+      const texts = sheetSpec(420, 297, { ...P, ...p }, "1:10").texts;
+      return texts.filter((t) => t.text && first.includes(t.text) && t.text.length > 10);
+    };
+    const NAME = "RTU-07 PUMP STATION NORTH, OUTDOOR CABINET WITH SUN ROOF";
+    expect(at({ client: NAME }, NAME)).toHaveLength(2);
+    expect(cap(at({ client: NAME }, NAME)[0].h)).toBeCloseTo(1.65, 2); // full size
+    expect(at({ name: NAME, title2: "" }, NAME).map((t) => t.y)).toEqual([283.5, 286.5]);
+    const beside = at({ name: NAME }, NAME); // "CABINET LAYOUT" has the second line
+    expect(beside).toHaveLength(1);
+    expect(cap(beside[0].h)).toBeLessThan(1.88);
+  });
+
+  it("a short text stays exactly where and as big as it was", () => {
+    const s = spec();
+    expect(s.texts.find((t) => t.text === "19-AUG-2025")).toMatchObject({ y: 292.01, h: 1.02 / 0.716 });
+    expect(s.texts.find((t) => t.text === "RTU-FLOOR-TYPE 4")).toMatchObject({ y: 282.94, h: 1.88 / 0.716 });
+  });
+
+  it("names the fields that get too small to read, each once", () => {
+    expect(tooLong(P)).toEqual([]);
+    expect(tooLong({ ...P, by: "NATCHANON", rev: "A - FOR APPROVAL" }).map((c) => c.name)).toEqual(["Rev", "By"]);
+    expect(tooLong({ ...P, by: "NATCHANON" })[0].mm).toBeCloseTo(0.56, 2);
   });
 });

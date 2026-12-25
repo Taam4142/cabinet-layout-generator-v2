@@ -123,3 +123,13 @@ describe("what can't be opened", () => {
     expect(damaged((m) => { (m.plate as { origin: string }).origin = "bottom_left"; })).toMatch(/top left/);
   });
 });
+
+describe("title block", () => {
+  it("a field whose letters get too small to read is flagged", () => {
+    const m = newModel("X", "tall_floor");
+    expect(validate(m, {}).filter((i) => i.code === "TITLE_SMALL")).toEqual([]);
+    m.project.chk = "SOMCHAI PONGSAKORN";
+    expect(validate(m, {}).find((i) => i.code === "TITLE_SMALL")?.message)
+      .toBe("Chk is too long for the title block: on A3 its letters are only 0.3 mm high");
+  });
+});

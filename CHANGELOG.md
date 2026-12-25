@@ -10,6 +10,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — long names in the title block
+- **A long name no longer runs over the lines of the title block**, in the PDF, the PNG, the BOM sheets and the DXF. Client,
+  designer and the name of the layout go on two lines when they are long (the name only while "Title line 2" is empty).
+  What is still too long gets smaller letters until it fits. Nothing is ever cut off. Names that fitted before look the same.
+- **Validation tells you when such letters get smaller than 0.8 mm** and which field it is, so that you can shorten it.
+
 ### Fixed — messages
 - **Messages say in plain words what happened and what to do.** "Save failed: TypeError: Failed to fetch" is now "Not saved.
   The server didn't answer. Check your internet connection and try again." The same for a sign-in that has run out, the

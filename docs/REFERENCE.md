@@ -61,6 +61,8 @@ text with any character the built-in font can't print (Thai, Ω ≤ → …) is 
 picks the Thai letter shapes and centres by Sarabun's own widths. So Latin-only PDFs embed no font.
 Screen/PNG/SVG use the computer's own Thai font; the DXF stores UTF-8 and the CAD program substitutes a
 Windows Thai font when it draws (seen on real plots: Leelawadee UI / Tahoma).
+**Long texts in the title block** go on two lines or get smaller (`fitCell` in `sheet.ts`, `_fit_cell` in
+`dxf_build.py`; both are tested with `model/fitCell.cases.json`); under 0.8 mm Validation says `TITLE_SMALL`.
 **Vertical text** reads bottom-to-top (`VERTICAL_TEXT_DEG` in `toSvg.ts` + `dxf_build.py`), as on the
 as-built sheets. **Centring:** write the baseline (`centredBaseline`), never a `*-baseline` attribute.
 Arial everywhere. Part tags **3.5 mm** (`TAG_FONT_MM`), Terminal-blocks band **2.5 mm**

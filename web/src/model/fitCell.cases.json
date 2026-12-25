@@ -1,0 +1,10 @@
+[
+  {"text":"RTU-07 Pump Station","width":76.01,"h":1.88,"two":false,"lines":["RTU-07 Pump Station"],"fits":1.88},
+  {"text":"PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON SAWAN), WATER DISTRIBUTION IMPROVEMENT PHASE 2","width":76.01,"h":1.65,"two":true,"lines":["PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON","SAWAN), WATER DISTRIBUTION IMPROVEMENT PHASE 2"],"fits":1.5625},
+  {"text":"PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON SAWAN), WATER DISTRIBUTION IMPROVEMENT PHASE 2","width":76.01,"h":1.88,"two":false,"lines":["PROVINCIAL WATERWORKS AUTHORITY, REGION 10 (NAKHON SAWAN), WATER DISTRIBUTION IMPROVEMENT PHASE 2"],"fits":0.8067},
+  {"text":"การประปาส่วนภูมิภาค สำนักงานโครงการก่อสร้างระบบผลิตและจ่ายน้ำประปา ระยะที่ 2","width":60.72,"h":1.65,"two":true,"lines":["การประปาส่วนภูมิภาค","สำนักงานโครงการก่อสร้างระบบผลิตและจ่ายน้ำประปา ระยะที่ 2"],"fits":1.4451},
+  {"text":"ONEWORDTHATISMUCHTOOLONGFORTHISCELLANDHASNOSPACEATALLINSIDE","width":60.72,"h":1.65,"two":true,"lines":["ONEWORDTHATISMUCHTOOLONGFORTHISCELLANDHASNOSPACEATALLINSIDE"],"fits":0.962},
+  {"text":"NATCHANON","width":5.53,"h":1.02,"two":false,"lines":["NATCHANON"],"fits":0.5588},
+  {"text":"第二水厂 PLC/RTU (A&B) 100% — 4.5mm, @site","width":30.36,"h":2.13,"two":false,"lines":["第二水厂 PLC/RTU (A&B) 100% — 4.5mm, @site"],"fits":0.8503},
+  {"text":"","width":60.72,"h":1.65,"two":true,"lines":[""],"fits":1.65}
+]

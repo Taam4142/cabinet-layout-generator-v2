@@ -84,6 +84,70 @@ const H_LABEL = 1.28, H_REVVAL = 1.02, H_TITLE = 1.88, H_TITLE2 = 1.65, H_CELLVA
 export const ARIAL_CAP_PER_EM = 0.716;
 const CAP_TO_EM = 1 / ARIAL_CAP_PER_EM;
 
+/** About how wide a text prints, in em: a little more than the fonts need, so that nothing leaves its cell.
+ *  Marks above and below a letter (Thai) take no width. MUST match _width_em in service/dxf_build.py. */
+export function widthEm(text: string): number {
+  let em = 0;
+  for (const c of text) {
+    if (/\p{M}/u.test(c)) continue;
+    em += c >= "\u2e80" ? 1 : /[ .,:;'|!()[\]{}/\\\-Iijlftr]/.test(c) ? 0.34 : /[MW@%mw—]/.test(c) ? 0.95 : /[A-Z&]/.test(c) ? 0.74 : 0.6;
+  }
+  return em;
+}
+
+/**
+ * A text for a cell `width` mm wide, in letters of `h` mm (caps), or as high as fits. Where there is room for two
+ * lines, a long text is split first: at the space that keeps the longer half shortest. Nothing is ever cut off.
+ * MUST match _fit_cell in service/dxf_build.py.
+ */
+export function fitCell(s: string, width: number, h: number, twoLines = false): { lines: string[]; h: number } {
+  const longest = (lines: string[]) => Math.max(...lines.map(widthEm));
+  const room = (0.94 * width * ARIAL_CAP_PER_EM) / h; // em
+  let lines = [s];
+  if (twoLines && widthEm(s) > room) {
+    const words = s.split(/\s+/);
+    for (let i = 1; i < words.length; i += 1) {
+      const two = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+      if (longest(two) < longest(lines)) lines = two;
+    }
+  }
+  return { lines, h: h * Math.min(1, room / longest(lines)) };
+}
+
+/** A cell of the title block that people fill in (A3 mm). */
+interface Cell {
+  name: string; // as in the Properties panel
+  s: string;
+  x1: number; x2: number; // from line to line
+  y: number; h: number; // baseline, letter height
+  two?: [number, number]; // baselines of two lines, where there is room for them
+  left?: boolean; // not centred
+}
+
+const cells = (p: ProjectMeta): Cell[] => [
+  // the newest revision, in the row above the headers
+  ...([["Rev", blank(p.rev)], ["Rev date", blank(p.date)], ["Rev description", blank(p.rev_desc)],
+    ["By", dash(p.by)], ["Chk", dash(p.chk)], ["Eng", dash(p.eng)], ["Appr", dash(p.appr)]] as const)
+    .map(([name, s], c) => ({ name, s, x1: REV_COLS[c] + (c === 2 ? 1.9 : 0), x2: REV_COLS[c + 1], y: 292.01, h: H_REVVAL, left: c === 2 })),
+  { name: "Designer", s: blank(p.designer), x1: DESIGNER.x1, x2: DESIGNER.x2, y: 280, h: H_TITLE2, two: [278.5, 281.5] },
+  { name: "Client", s: blank(p.client), x1: DESIGNER.x2, x2: A3W, y: 275.5, h: H_TITLE2, two: [274.1, 277.1] },
+  { name: "The name of the layout", s: blank(p.name), x1: DESIGNER.x2, x2: A3W, y: 282.94, h: H_TITLE, two: blank(p.title2) ? undefined : [283.5, 286.5] },
+  { name: "Title line 2", s: blank(p.title2), x1: DESIGNER.x2, x2: A3W, y: 286.21, h: H_TITLE2 },
+  // the bottom strip (SCALE, its first cell, is not typed)
+  ...([["Project no.", blank(p.project_no), H_CELLVAL], ["Drawing no.", blank(p.drawing_no), H_CELLVAL],
+    ["Sheet", blank(p.sheet_no), H_SHEETVAL], ["Rev", dash(p.rev), H_CELLVAL]] as const)
+    .map(([name, s, h], c) => ({ name, s, x1: STRIP.cols[c + 1], x2: STRIP.cols[c + 2], y: 294.73, h })),
+];
+
+/** Letters smaller than this can't be read on paper: the size of the part tags (engineer, 2026-12-25). */
+const READABLE_MM = 0.8;
+
+/** The fields that are too long for their cell: on the A3 sheet their letters are only `mm` high. */
+export function tooLong(p: ProjectMeta): { name: string; mm: number }[] {
+  const small = cells(p).map((c) => ({ name: c.name, mm: fitCell(c.s, c.x2 - c.x1, c.h, !!c.two).h })).filter((c) => c.mm < READABLE_MM);
+  return small.filter((c, i) => small.findIndex((o) => o.name === c.name) === i);
+}
+
 export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleText: string): SheetSpec {
   // everything is specced on the measured A3 sheet, scaled proportionally
   const kx = pageW / A3W;
@@ -137,33 +201,29 @@ export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleTex
   center(REF.split, REF.x2, 295.6, "DESCRIPTION", H_LABEL);
   // [remark]
   label(REMARK.x1, BAND_Y + 0.9, "REMARK");
-  // [revision table] headers on the bottom row; the newest revision fills the row above
-  const revHead = ["REV.", "DATE", "DESCRIPTION", "BY", "CHK", "ENG", "APPR"];
-  const revVals = [blank(p.rev), blank(p.date), blank(p.rev_desc), dash(p.by), dash(p.chk), dash(p.eng), dash(p.appr)];
-  for (let c = 0; c < 7; c += 1) {
-    center(REV_COLS[c], REV_COLS[c + 1], 295.56, revHead[c], H_LABEL);
-    if (c === 2) text(revVals[c], REV_COLS[c] + 1.9, 292.01, H_REVVAL, "start"); // description: left-aligned
-    else center(REV_COLS[c], REV_COLS[c + 1], 292.01, revVals[c], H_REVVAL);
-  }
+  // [revision table] headers on the bottom row
+  ["REV.", "DATE", "DESCRIPTION", "BY", "CHK", "ENG", "APPR"].forEach((head, c) => center(REV_COLS[c], REV_COLS[c + 1], 295.56, head, H_LABEL));
   // [designer] and [client / title]
   label(DESIGNER.x1, BAND_Y, "DESIGNER:");
-  center(DESIGNER.x1, DESIGNER.x2, 280, blank(p.designer), H_TITLE2);
   line(DESIGNER.x2, CLIENT_SPLIT_Y, A3W, CLIENT_SPLIT_Y, 0.35);
   line(DESIGNER.x1, DESIGNER.y2, A3W, DESIGNER.y2, 0.35);
   label(DESIGNER.x2, BAND_Y, "CLIENT:");
-  center(DESIGNER.x2, A3W, 275.5, blank(p.client), H_TITLE2);
   label(DESIGNER.x2, CLIENT_SPLIT_Y, "TITLE:");
-  center(DESIGNER.x2, A3W, 282.94, blank(p.name), H_TITLE);
-  center(DESIGNER.x2, A3W, 286.21, blank(p.title2), H_TITLE2);
-  // [bottom strip] SCALE · PROJECT NO. · DRAWING NO. · SHEET · REV.
+  // [bottom strip]
   line(STRIP.cols[0], STRIP.labelY, A3W, STRIP.labelY, 0.18);
-  const stripHead = ["SCALE", "PROJECT NO.", "DRAWING NO.", "SHEET", "REV."];
-  const stripVals = [scaleText, blank(p.project_no), blank(p.drawing_no), blank(p.sheet_no), dash(p.rev)];
-  const stripValH = [H_CELLVAL, H_CELLVAL, H_CELLVAL, H_SHEETVAL, H_CELLVAL];
-  for (let c = 0; c < 5; c += 1) {
+  ["SCALE", "PROJECT NO.", "DRAWING NO.", "SHEET", "REV."].forEach((head, c) => {
     if (c) line(STRIP.cols[c], STRIP.y1, STRIP.cols[c], A3H, 0.35);
-    center(STRIP.cols[c], STRIP.cols[c + 1], 290.43, stripHead[c], H_LABEL);
-    center(STRIP.cols[c], STRIP.cols[c + 1], 294.73, stripVals[c], stripValH[c]);
+    center(STRIP.cols[c], STRIP.cols[c + 1], 290.43, head, H_LABEL);
+  });
+  center(STRIP.cols[0], STRIP.cols[1], 294.73, scaleText, H_CELLVAL);
+  // what people typed, never over the lines of its cell
+  for (const c of cells(p)) {
+    const fit = fitCell(c.s, c.x2 - c.x1, c.h, !!c.two);
+    fit.lines.forEach((s, i) => {
+      const y = c.two && fit.lines.length > 1 ? c.two[i] : c.y;
+      if (c.left) text(s, c.x1, y, fit.h, "start");
+      else center(c.x1, c.x2, y, s, fit.h);
+    });
   }
 
   const inner: Rect = {
