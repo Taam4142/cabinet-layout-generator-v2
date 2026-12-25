@@ -6,6 +6,7 @@
  * a line under the plate says what the dashes mean, and the Validation list names the part.
  */
 import type { LayoutModel, LibItem, Library, RectLibItem } from "./types";
+import { usedKeys } from "./resolve";
 
 const DEFAULT_MM = 60;
 
@@ -35,9 +36,5 @@ export function withCustomSize(item: RectLibItem, size: { width_mm?: number; hei
 
 /** Library keys of the PLACED parts (loose, in a set, or a set's cap) whose size isn't confirmed. */
 export function unconfirmedKeys(model: LayoutModel, library: Library): Set<string> {
-  const placed = [
-    ...model.elements.map((e) => e.lib_key),
-    ...model.groups.flatMap((g) => [g.lib_key, g.cap_start_key, g.cap_end_key]),
-  ];
-  return new Set(placed.filter((k): k is string => !!k && sizeUnconfirmed(library[k])));
+  return new Set([...usedKeys(model)].filter((k) => sizeUnconfirmed(library[k])));
 }

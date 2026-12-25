@@ -415,7 +415,7 @@ The engineer chose the order: lost work first. The theme: every function was rig
   the app is waiting for (`busyWhile`, which also can't leave the app "busy" after an exception).
 - **Second net:** `opened` counts the layouts that came into the editor; an answer that belongs to an
   earlier one is ignored.
-- Edits made while another layout was loading were lost without a question: `mayReplace` asks.
+- Edits made while another layout was loading were lost without a question: `open` asks.
 - **Rule:** code that continues after `await` compares with `opened`/`now` before it touches the open layout.
 
 ## R6-5. The safety copy lost work instead of keeping it — ✅ FIXED (2026-12-25)
@@ -433,3 +433,19 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Without Web Locks** (old browser, plain http) every slot counts as left behind: a second tab may offer
   the copy of an open one, as before.
 - **Guard:** `draft.test.ts` (tabs share a storage and locks), `projectStore.test.ts` (five outcomes).
+
+## R6-6. No answer looked like an empty parts list, so every layout was refused — ✅ FIXED (2026-12-25)
+- **Why:** `listLibraryItems` gave `{}` for "no answer" and for "there are none". Open then checked the
+  layout against an empty library and rejected it. Opening faster than the list arrived did the same.
+- **Also:** the list was read once, at the start. A part that a colleague shared later was unknown until a
+  refresh, and so was every layout with it.
+- **Fix, `store/sharedParts.ts` + `useSharedParts.ts`:** the list has a state (loading, ready, failed). It is
+  asked for again every 15 s while it failed, and when the page comes back online or into view. One request
+  at a time; whoever waits gets the same answer.
+- **Fix, `open` in `useCloudProjects.ts`:** the one way into the editor for cloud, history, file and draft.
+  `knows` answers before anything is judged: a part this page doesn't know is asked for once more.
+- "Unsaved" compares with the saved *layout*, not with a text made earlier, so parts that arrive later
+  don't look like a change.
+- **Rule:** a store function says "no answer" with `null` or an error, never with an empty list. The Open and
+  History lists still do that (report no. 11, waits for a decision).
+- **Guard:** `sharedParts.test.ts`, `validate.test.ts` ("what can't be opened").

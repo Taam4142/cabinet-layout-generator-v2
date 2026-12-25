@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { validate, hasErrors } from "./validate";
+import { validate, hasErrors, unreadable } from "./validate";
+import { buildDemo } from "../demo";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
 import type { LayoutModel } from "./types";
@@ -60,5 +61,38 @@ describe("validate", () => {
     const issues = validate(m, SEED_LIBRARY);
     expect(issues.some((i) => i.code === "DUPLICATE_ID")).toBe(true);
     expect(issues.some((i) => i.code === "BAD_ANCHOR")).toBe(true);
+  });
+});
+
+describe("what can't be opened", () => {
+  const damaged = (change: (m: Record<string, unknown> & LayoutModel) => void) => {
+    const m = buildDemo() as Record<string, unknown> & LayoutModel;
+    change(m);
+    return unreadable(JSON.parse(JSON.stringify(m)));
+  };
+
+  it("everything the app makes can be opened", () => {
+    expect(unreadable(baseModel())).toBeNull();
+    expect(unreadable(buildDemo())).toBeNull();
+  });
+
+  it("a layout with mistakes is not damaged: it must open to be repaired", () => {
+    expect(damaged((m) => { m.ducts[0].length_mm = 0; m.plate.width_mm = 0; m.elements[0].lib_key = "gone"; m.labels = []; })).toBeNull();
+  });
+
+  it("something else than a layout", () => {
+    for (const x of [null, undefined, 5, "text", [], {}, { project: {}, plate: null }]) expect(unreadable(x)).toMatch(/isn't a layout/);
+  });
+
+  it("a list or a number is missing: it says which", () => {
+    expect(damaged((m) => { delete (m as Partial<LayoutModel>).ducts; })).toMatch(/damaged \(ducts\)/);
+    expect(damaged((m) => { m.elements[1].x_mm = NaN; })).toMatch(/damaged \(elements x_mm\)/); // NaN is null in a file
+    expect(damaged((m) => { delete (m.plate as Partial<LayoutModel["plate"]>).height_mm; })).toMatch(/damaged \(plate size\)/);
+    expect(damaged((m) => { (m.groups as unknown[]).push(null); })).toMatch(/damaged \(groups\)/);
+    expect(damaged((m) => { (m.labels as unknown[]).push({ id: "l", dx_mm: 0, dy_mm: 0 }); })).toMatch(/damaged \(labels\)/);
+  });
+
+  it("another zero point", () => {
+    expect(damaged((m) => { (m.plate as { origin: string }).origin = "bottom_left"; })).toMatch(/top left/);
   });
 });

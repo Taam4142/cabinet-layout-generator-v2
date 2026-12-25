@@ -23,6 +23,36 @@ export interface Issue {
   ref?: string;
 }
 
+/** Without these numbers nothing can be drawn. */
+const NUMBERS = {
+  ducts: ["x_mm", "y_mm", "length_mm", "width_mm"],
+  elements: ["x_mm", "y_mm"],
+  groups: ["x_mm", "y_mm", "count", "internal_gap_mm"],
+  labels: ["dx_mm", "dy_mm"],
+} as const;
+
+/**
+ * Why this can't be opened at all, or null. Refused is only what isn't a layout or can't be drawn: a
+ * foreign or damaged file. Everything the app itself can save passes, whatever `validate` says about it.
+ */
+export function unreadable(m: unknown): string | null {
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!isObject(m) || !isObject(m.project) || !isObject(m.plate)) return "This isn't a layout of this app.";
+  if (m.plate.origin !== "top_left") return "This layout doesn't count from the top left corner of the plate, so nothing would be in its place.";
+  const bad = (where: string) => `This layout is damaged (${where}).`;
+  if (!Number.isFinite(m.plate.width_mm) || !Number.isFinite(m.plate.height_mm)) return bad("plate size");
+  for (const [list, fields] of Object.entries(NUMBERS)) {
+    const items = m[list];
+    if (!Array.isArray(items)) return bad(list);
+    for (const item of items) {
+      const field = isObject(item) ? fields.find((f) => !Number.isFinite(item[f])) : "";
+      if (field !== undefined) return bad(`${list} ${field}`.trim());
+      if (list === "labels" && (typeof item.anchor !== "string" || typeof item.text !== "string")) return bad(list);
+    }
+  }
+  return null;
+}
+
 export function validate(model: LayoutModel, library: Library): Issue[] {
   const issues: Issue[] = [];
   const add = (level: IssueLevel, code: string, message: string, ref?: string) =>

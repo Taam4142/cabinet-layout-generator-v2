@@ -6,6 +6,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { rowToItem, type LibraryRow } from "./libraryStore";
 import { SEED_LIBRARY } from "../model/library";
+import { usedKeys } from "../model/resolve";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
 
 /**
@@ -23,18 +24,6 @@ export function projectLocal(library: Library, sharedKeys: ReadonlySet<string>):
 export const snapshotOf = (d: LayoutDoc, sharedKeys: ReadonlySet<string>): string =>
   JSON.stringify({ m: d.model, l: projectLocal(d.parts, sharedKeys) });
 
-/** Every lib_key the model actually places (elements, sets, and set caps). */
-function referencedKeys(model: LayoutModel): Set<string> {
-  const s = new Set<string>();
-  for (const e of model.elements) s.add(e.lib_key);
-  for (const g of model.groups) {
-    s.add(g.lib_key);
-    if (g.cap_start_key) s.add(g.cap_start_key);
-    if (g.cap_end_key) s.add(g.cap_end_key);
-  }
-  return s;
-}
-
 /**
  * Project-local library for saving, minus **orphaned per-instance items** — the
  * `label_plate`/`custom` parts minted at placement that nothing references any
@@ -42,7 +31,7 @@ function referencedKeys(model: LayoutModel): Set<string> {
  * always kept, even unplaced, so an upload-then-save-before-placing never loses them.
  */
 export function cleanProjectLocal(model: LayoutModel, library: Library, sharedKeys: ReadonlySet<string>): Library {
-  const used = referencedKeys(model);
+  const used = usedKeys(model);
   return Object.fromEntries(
     Object.entries(projectLocal(library, sharedKeys)).filter(([k, it]) => {
       const perInstance = it.source === "rect" && (it.label_plate === true || it.custom === true);

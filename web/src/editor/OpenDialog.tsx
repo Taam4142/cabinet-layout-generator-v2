@@ -12,6 +12,8 @@ interface Props {
   folders: Folder[];
   collapsedFolders: Set<string>;
   cloudBusy: boolean;
+  /** why the last thing in here didn't work */
+  problem: string | null;
   onClose: () => void;
   onOpen: (id: string) => void;
   onNewFolder: () => void;
@@ -25,7 +27,7 @@ interface Props {
 }
 
 export default function OpenDialog({
-  projectList, folders, collapsedFolders, cloudBusy,
+  projectList, folders, collapsedFolders, cloudBusy, problem,
   onClose, onOpen, onNewFolder, onRenameFolder, onDeleteFolder,
   onMove, onToggleFolder, onHistory, onDuplicate, onDelete,
 }: Props) {
@@ -36,6 +38,7 @@ export default function OpenDialog({
           <h3>Open a layout</h3>
           <button type="button" className="ghost" disabled={cloudBusy} onClick={onNewFolder}>+ New folder</button>
         </div>
+        {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
         {projectList.length === 0 && folders.length === 0 ? (
           <p className="muted small">No saved layouts yet — Save one first.</p>
         ) : (() => {

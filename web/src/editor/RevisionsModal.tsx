@@ -12,6 +12,8 @@ interface Props {
   revisions: RevisionSummary[];
   events: ProjectEvent[];
   busy: boolean;
+  /** why the last thing in here didn't work */
+  problem: string | null;
   onRestore: (revId: string) => void;
   onClose: () => void;
 }
@@ -21,7 +23,7 @@ const ACTION_LABEL: Record<EventAction, string> = {
   deleted: "deleted", shared: "shared a link", unshared: "revoked the link",
 };
 
-export default function RevisionsModal({ projectName, revisions, events, busy, onRestore, onClose }: Props) {
+export default function RevisionsModal({ projectName, revisions, events, busy, problem, onRestore, onClose }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -36,6 +38,7 @@ export default function RevisionsModal({ projectName, revisions, events, busy, o
           Every Save keeps a copy here (the last 20). Restore loads that version into the editor as
           <strong> unsaved</strong> work — press Save afterwards to make it the live version.
         </p>
+        {problem && <p className="modal-problem" role="alert">✗ {problem}</p>}
         {revisions.length === 0 ? (
           <p className="bom-empty">No saved versions yet — it starts recording from the next Save.</p>
         ) : (

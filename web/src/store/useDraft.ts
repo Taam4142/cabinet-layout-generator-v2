@@ -11,7 +11,7 @@ interface Args {
   /** The shared parts are loaded, so a draft can be opened. */
   mayAsk: boolean;
   /** Put it in the editor; false = that didn't work. */
-  open: (d: Draft) => boolean;
+  open: (d: Draft) => Promise<boolean>;
 }
 
 export function useDraft({ draft, userId, mayAsk, open }: Args): void {
@@ -57,7 +57,7 @@ export function useDraft({ draft, userId, mayAsk, open }: Args): void {
           found.discard();
           continue; // another tab may have left one too
         }
-        if (latest.current.open(d)) found.adopt(); else found.leave();
+        if (await latest.current.open(d)) found.adopt(); else found.leave();
         return;
       }
     })();

@@ -106,7 +106,8 @@ cabinet-layout-generator-v2/
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
 │     │                            useCloudProjects (open/save/dup/folders/history hook) ·
-│     │                            libraryStore (shared parts, rowToItem) · draft + useDraft (safety copy) · localFile (JSON) ·
+│     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
+│     │                            draft + useDraft (safety copy) · localFile (JSON) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · auth.css
 │     ├─ lib/                      supabaseClient (client + accessToken) · timeAgo · shareToken ·

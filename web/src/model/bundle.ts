@@ -7,6 +7,7 @@
  * bucket. Rect/custom/label parts carry no CAD file and need no entry.
  */
 import { fileStem } from "./filename";
+import { usedKeys } from "./resolve";
 import type { LayoutModel, Library } from "./types";
 
 export interface BundlePart {
@@ -17,16 +18,8 @@ export interface BundlePart {
 
 /** Every placed DXF-backed part, deduped by lib_key (stable placement order). */
 export function bundleParts(model: LayoutModel, library: Library): BundlePart[] {
-  const keys: string[] = [
-    ...model.elements.map((e) => e.lib_key),
-    ...model.groups.flatMap((g) => [g.lib_key, g.cap_start_key, g.cap_end_key]),
-  ].filter((k): k is string => !!k);
-
   const out: BundlePart[] = [];
-  const seen = new Set<string>();
-  for (const k of keys) {
-    if (seen.has(k)) continue;
-    seen.add(k);
+  for (const k of usedKeys(model)) {
     const item = library[k];
     if (item && item.source === "dxf" && item.block_ref) {
       out.push({ lib_key: k, name: item.name || k, block_ref: item.block_ref });

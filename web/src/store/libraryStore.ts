@@ -35,13 +35,13 @@ export function rowToItem(r: LibraryRow): DxfLibItem {
   return item;
 }
 
-/** All shared parts, keyed by lib_key, ready to merge into the library state. */
-export async function listLibraryItems(): Promise<Library> {
+/** All shared parts, keyed by lib_key. null = no answer, which is not the same as "there are none". */
+export async function listLibraryItems(): Promise<Library | null> {
   if (!supabase) return {};
   const { data, error } = await supabase
     .from("library_items")
     .select("lib_key,name,width_mm,height_mm,block_ref,svg_ref,rail_offset_mm,band,manufacturer,model,description");
-  if (error || !data) return {};
+  if (error || !data) return null;
   const out: Library = {};
   for (const r of data as LibraryRow[]) out[r.lib_key] = rowToItem(r);
   return out;

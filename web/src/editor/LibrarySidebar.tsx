@@ -9,6 +9,7 @@ import { BANDS, byName } from "../model/library";
 import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
 import type { UploadResult } from "../service/dxfClient";
+import type { SharedParts } from "../store/sharedParts";
 
 export type Upload =
   | { status: "idle" }
@@ -26,6 +27,9 @@ export interface SetSpec {
 
 interface Props {
   library: Library;
+  /** are the shared parts here? */
+  sharedState: SharedParts["state"];
+  onRetryShared: () => void;
   upload: Upload;
   svcOffline: boolean;
   onUploadFile: (f: File) => void;
@@ -40,7 +44,7 @@ interface Props {
 }
 
 export default function LibrarySidebar({
-  library, upload, svcOffline,
+  library, sharedState, onRetryShared, upload, svcOffline,
   onUploadFile, onUploadError, onDismissUploadError,
   onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet,
 }: Props) {
@@ -82,6 +86,13 @@ export default function LibrarySidebar({
         <p className="upload-hint">⚠ DXF service offline — start it (port 8000) to upload/export. PDF/PNG/SVG work without it.</p>
       )}
 
+      {sharedState === "loading" && <p className="muted small">Loading the shared parts…</p>}
+      {sharedState === "failed" && (
+        <p className="upload-err" role="alert">
+          The shared parts didn't load. The app keeps trying. <button type="button" onClick={onRetryShared}>Try now</button>
+        </p>
+      )}
+
       {BANDS.map((band) => {
         const items = Object.values(library).filter((it) => it.band === band.band).sort(byName);
         return (
@@ -98,7 +109,7 @@ export default function LibrarySidebar({
                 <button type="button" className="lib-mini" title="Delete from library" onClick={() => onDeletePart(it.lib_key)}>✕</button>
               </div>
             ))}
-            {items.length === 0 && <p className="band-empty">— empty —</p>}
+            {items.length === 0 && sharedState === "ready" && <p className="band-empty">— empty —</p>}
           </div>
         );
       })}

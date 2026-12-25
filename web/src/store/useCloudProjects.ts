@@ -7,9 +7,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
-import { validate } from "../model/validate";
+import { unreadable, validate } from "../model/validate";
+import type { SharedPartsStore } from "./sharedParts";
 import {
-  listProjects, loadProject, saveProject, deleteProject, snapshotOf,
+  listProjects, loadProject, saveProject, deleteProject,
   listRevisions, loadRevision, getProjectVersion, listProjectEvents,
   listFolders, createFolder, renameFolder, deleteFolder, moveProject,
   type OpenRow, type RowVersion, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
@@ -23,6 +24,9 @@ export type Status =
   | { kind: "done"; label: string }
   | { kind: "error"; message: string };
 
+/** A layout on its way into the editor; `row` = its cloud row (null: a file, a new layout). */
+export interface Incoming { model: LayoutModel; library: Library; row: OpenRow | null }
+
 export interface HistoryTarget { id: string; folderId: string | null; name: string; revs: RevisionSummary[]; events: ProjectEvent[] }
 
 interface Args {
@@ -30,23 +34,22 @@ interface Args {
   ready: boolean;
   /** The open layout. */
   doc: LayoutDoc;
-  sharedLib: Library;
+  shared: SharedPartsStore;
   sharedKeys: Set<string>;
   dirty: boolean;
-  /** snapshotOf(doc) */
-  snapshot: string;
   /** Put another layout in the editor (Undo starts again). */
   reset: (d: LayoutDoc) => void;
   /** Change every Undo step: a fact about the open layout, not an edit. */
   rewrite: (f: (d: LayoutDoc) => LayoutDoc) => void;
   setSelections: (s: Selection[]) => void;
   setStatus: (s: Status) => void;
-  setCleanSnap: (s: string) => void;
+  /** This is what is saved: "unsaved" is measured against it. */
+  setCleanDoc: (d: LayoutDoc) => void;
 }
 
 export function useCloudProjects({
-  auth, ready, doc, sharedLib, sharedKeys, dirty, snapshot,
-  reset, rewrite, setSelections, setStatus, setCleanSnap,
+  auth, ready, doc, shared, sharedKeys, dirty,
+  reset, rewrite, setSelections, setStatus, setCleanDoc,
 }: Args) {
   /** Which saved layout is open; null = not saved yet. One value on purpose: id, folder and version
    *  can't get out of step. */
@@ -59,8 +62,8 @@ export function useCloudProjects({
   const [historyFor, setHistoryFor] = useState<HistoryTarget | null>(null);
 
   const opened = useRef(0); // +1 whenever another layout comes into the editor
-  const now = useRef(snapshot); // the layout as it is now, for code that waited for an answer
-  useEffect(() => { now.current = snapshot; });
+  const now = useRef(doc); // the layout as it is now, for code that waited for an answer
+  useEffect(() => { now.current = doc; });
 
   /** One cloud request at a time: the screen says which, and New, Open and Save wait for it. */
   async function busyWhile<T>(label: string, work: () => Promise<T>): Promise<T> {
@@ -69,7 +72,7 @@ export function useCloudProjects({
     try { return await work(); } finally { setCloudBusy(false); setStatus({ kind: "idle" }); }
   }
 
-  /** Put another layout in the editor; `from` = its cloud row (null: a file, a new layout). */
+  /** Put another layout in the editor. */
   function openDoc(d: LayoutDoc, from: OpenRow | null) {
     opened.current++;
     reset(d);
@@ -77,32 +80,37 @@ export function useCloudProjects({
     setRow(from);
   }
 
-  /** Validate a loaded model (against seed + shared + its project-local parts), then adopt it.
-   *  `keepDirty` is for restoring a DRAFT: the restored state is still unsaved work,
-   *  so it must stay dirty (leave-warning + draft keep refreshing) until a real save. */
-  function applyLoaded(m: LayoutModel | undefined, parts: Library, from: OpenRow | null, opts: { keepDirty?: boolean } = {}): boolean {
-    if (!m || !m.project || !m.plate || !Array.isArray(m.elements)) {
-      setStatus({ kind: "error", message: "That file isn't a valid layout." });
-      return false;
-    }
-    const errors = validate(m, { ...sharedLib, ...parts }).filter((i) => i.level === "error");
-    if (errors.length) { setStatus({ kind: "error", message: `Layout rejected: ${errors[0].message}` }); return false; }
-    openDoc({ model: m, parts }, from);
-    if (!opts.keepDirty) setCleanSnap(snapshotOf({ model: m, parts }, sharedKeys));
+  /** Every layout that opens comes through here: from the cloud, its history, a file or a draft. `get`
+   *  answers with the layout, or with the reason why there is none. `keepDirty`: it is unsaved work
+   *  (a draft, an older version) and stays so (leave-warning, draft) until a real save. */
+  async function open(get: () => Promise<Incoming | string>, opts: { keepDirty?: boolean } = {}): Promise<boolean> {
+    const before = doc;
+    const got = await busyWhile("Opening", async () => {
+      const l = await get();
+      if (typeof l === "string") return l;
+      const problem = unreadable(l.model);
+      if (problem) return problem;
+      if (!(await shared.knows(l.model, l.library))) return "The shared parts didn't load, so this layout can't be shown yet. Try again.";
+      const mistake = validate(l.model, { ...shared.get().lib, ...l.library }).find((i) => i.level === "error");
+      return mistake ? `Layout rejected: ${mistake.message}` : l;
+    });
+    if (typeof got === "string") { setStatus({ kind: "error", message: got }); return false; }
+    if (now.current !== before && !window.confirm(
+      "You changed the open layout while the other one was loading. Open the other one anyway? Those changes will be lost.")) return false;
+    const d = { model: got.model, parts: got.library };
+    openDoc(d, got.row);
+    if (!opts.keepDirty) setCleanDoc(d);
     return true;
   }
 
   /** New, empty layout: clean, and not a saved one. */
   function openNew(d: LayoutDoc) {
     openDoc(d, null);
-    setCleanSnap(snapshotOf(d, sharedKeys));
+    setCleanDoc(d);
   }
 
-  /** After waiting for a layout: did the open one change meanwhile? Then ask before it is replaced. */
-  const mayReplace = (before: string) => now.current === before
-    || window.confirm("You changed the open layout while the other one was loading. Open the other one anyway? Those changes will be lost.");
-
   async function openProjectsModal() {
+    setStatus({ kind: "idle" }); // the window shows the last problem: an old one doesn't belong there
     setProjectsOpen(true);
     const [projs, folds] = await Promise.all([listProjects(), listFolders()]);
     setProjectList(projs);
@@ -112,11 +120,7 @@ export function useCloudProjects({
 
   async function doOpenCloud(id: string) {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
-    const before = snapshot;
-    const res = await busyWhile("Opening", () => loadProject(id));
-    if (!res) { setStatus({ kind: "error", message: "Couldn't load that layout." }); return; }
-    if (!mayReplace(before)) return;
-    if (applyLoaded(res.model, res.library, res.row)) {
+    if (await open(async () => (await loadProject(id)) ?? "Couldn't load that layout.")) {
       setProjectsOpen(false);
       setStatus({ kind: "done", label: "Opened" });
     }
@@ -150,7 +154,7 @@ export function useCloudProjects({
     }
     setRow({ id: r.id, folderId: row?.folderId ?? null, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
     setStatus({ kind: "done", label: "Saved" });
-    setCleanSnap(snapshot); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
+    setCleanDoc(doc); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
   }
 
   /** Fork the CURRENT editor state (incl. unsaved edits) into a new cloud project and
@@ -176,7 +180,7 @@ export function useCloudProjects({
     rewrite(renamed);
     setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
     setStatus({ kind: "done", label: "Duplicated" });
-    setCleanSnap(snapshotOf(copy, sharedKeys)); // the saved copy is clean
+    setCleanDoc(copy); // the saved copy is clean
   }
 
   /** Copy a saved project (from the Open list) into a new row WITHOUT opening it. */
@@ -212,11 +216,11 @@ export function useCloudProjects({
     if (!historyFor) return;
     if (dirty && !window.confirm("Load this revision? Unsaved changes here will be lost.")) return;
     const { id, folderId } = historyFor;
-    const before = snapshot;
-    const [rev, base] = await busyWhile("Opening", () => Promise.all([loadRevision(revId), getProjectVersion(id)])); // base: for the save guard
-    if (!rev) { setStatus({ kind: "error", message: "Couldn't load that revision." }); return; }
-    if (!mayReplace(before)) return;
-    if (applyLoaded(rev.model, rev.library, { id, folderId, base }, { keepDirty: true })) {
+    const ok = await open(async () => {
+      const [rev, base] = await Promise.all([loadRevision(revId), getProjectVersion(id)]); // base: for the save guard
+      return rev ? { ...rev, row: { id, folderId, base } } : "Couldn't load that version.";
+    }, { keepDirty: true });
+    if (ok) {
       setHistoryFor(null);
       setProjectsOpen(false);
     }
@@ -272,7 +276,7 @@ export function useCloudProjects({
   return {
     row, projectsOpen, setProjectsOpen, projectList, folders,
     collapsedFolders, cloudBusy, historyFor, setHistoryFor,
-    applyLoaded, openNew, openProjectsModal, doOpenCloud, doSaveCloud, doDuplicateCurrent,
+    open, openNew, openProjectsModal, doOpenCloud, doSaveCloud, doDuplicateCurrent,
     doDuplicateFromList, openHistory, doRestoreRevision, doDeleteCloud,
     doNewFolder, doRenameFolder, doDeleteFolder, doMoveProject, toggleFolder,
   };

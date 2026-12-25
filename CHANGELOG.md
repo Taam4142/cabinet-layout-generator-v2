@@ -50,6 +50,16 @@ re-tagged here at the same commits so the whole story lives in one place._
 - If the server doesn't answer while the app checks the saved version, Save says so. It used to store the
   layout a second time under the same name.
 
+### Fixed — opening a layout before the shared parts are there
+- If the list of shared parts didn't load, **every layout was "rejected"** because its parts were "not in
+  library", and the Library looked empty without a word. Now the Library says that the list didn't load,
+  keeps trying by itself (**Try now** does it at once), and Open waits for it.
+- **A part that a colleague shared while your page was open** no longer blocks the layouts that use it: Open
+  asks the server again. You had to refresh before.
+- A layout file that brings all its parts opens without the list.
+- The Open and History windows tell you themselves why something didn't work. The message used to be
+  behind them.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

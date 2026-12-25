@@ -15,7 +15,8 @@ import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { useDraft } from "./store/useDraft";
-import { listLibraryItems, addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
+import { useSharedParts } from "./store/useSharedParts";
+import { addLibraryItem, updateLibraryItem, deleteLibraryItem } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
@@ -49,7 +50,10 @@ export default function App() {
   const { present: doc, commit, reset, rewrite, undo, redo, canUndo, canRedo } =
     useHistory<LayoutDoc>(() => ({ model: newModel("Untitled", "tall_floor"), parts: {} }));
   const { model, parts } = doc;
-  const [sharedLib, setSharedLib] = useState<Library>({}); // the shared equipment catalog (library_items)
+  const auth = useAuth();
+  const ready = auth.status === "ready"; // signed in + allow-listed
+  const catalog = useSharedParts(ready); // the shared parts (library_items)
+  const sharedLib = catalog.lib;
   const library = useMemo<Library>(() => ({ ...sharedLib, ...parts }), [sharedLib, parts]);
   /** Edit the drawing: one Undo step. */
   const set = useCallback((next: LayoutModel | ((m: LayoutModel) => LayoutModel)) => commit((d) => {
@@ -68,38 +72,25 @@ export default function App() {
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
 
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
-  const auth = useAuth();
-  const ready = auth.status === "ready"; // signed in + allow-listed
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
   const backup = useBackupHealth(ready && auth.profile?.is_admin === true);
   const [nameDraft, setNameDraft] = useState("");
-  const [sharedLoaded, setSharedLoaded] = useState(false); // catalog fetch finished (gates draft restore)
-
-  /** Load the shared library into state once signed in (everyone sees uploaded shared parts). */
-  useEffect(() => {
-    if (auth.status !== "ready") return;
-    let alive = true;
-    listLibraryItems().then((items) => {
-      if (!alive) return;
-      setSharedLib(items);
-      setSharedLoaded(true);
-    });
-    return () => { alive = false; };
-  }, [auth.status]);
 
   // ── unsaved-changes guard (RISK_REVIEW R2) ──────────────────────────────────
-  // "Dirty" = what a save would persist (model + the layout's own parts) differs from
-  // the snapshot taken at the last save/open/new. Snapshot comparison means undo
-  // back to the saved state reads as clean again.
+  // "Dirty" = what a save would persist (model + the layout's own parts) differs from the
+  // layout at the last save/open/new. Comparing the text means undo back to the saved state
+  // reads as clean again. Both texts are made with the same shared parts, so it doesn't
+  // look like a change when those arrive later.
   const sharedKeys = useMemo(() => new Set(Object.keys(sharedLib)), [sharedLib]);
+  const [cleanDoc, setCleanDoc] = useState(doc); // baseline = the fresh blank
   const snapshot = useMemo(() => snapshotOf(doc, sharedKeys), [doc, sharedKeys]);
-  const [cleanSnap, setCleanSnap] = useState(snapshot); // baseline = the fresh blank
+  const cleanSnap = useMemo(() => snapshotOf(cleanDoc, sharedKeys), [cleanDoc, sharedKeys]);
   const dirty = snapshot !== cleanSnap;
 
   // cloud project state + handlers (open/save/duplicate/folders/history)
   const cloud = useCloudProjects({
-    auth, ready, doc, sharedLib, sharedKeys, dirty, snapshot,
-    reset, rewrite, setSelections, setStatus, setCleanSnap,
+    auth, ready, doc, shared: catalog.store, sharedKeys, dirty,
+    reset, rewrite, setSelections, setStatus, setCleanDoc,
   });
 
   // browser leave-warning while dirty (close tab / back / reload)
@@ -117,8 +108,8 @@ export default function App() {
     () => (dirty ? { model, library: projectLocal(parts, sharedKeys), row: openRow, userId } : null),
     [dirty, model, parts, sharedKeys, openRow, userId]);
   useDraft({
-    draft: unsaved, userId, mayAsk: !ready || sharedLoaded,
-    open: (d) => cloud.applyLoaded(d.model, d.library, d.row, { keepDirty: true }),
+    draft: unsaved, userId, mayAsk: catalog.state === "ready",
+    open: (d) => cloud.open(async () => d, { keepDirty: true }),
   });
 
   function doNewProject() {
@@ -131,13 +122,13 @@ export default function App() {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
     const res = await pickLayoutFile();
     if (!res) { setStatus({ kind: "error", message: "Couldn't read that file." }); return; }
-    cloud.applyLoaded(res.model, res.library, null);
+    await cloud.open(async () => ({ ...res, row: null }));
   }
 
   /** Local JSON download doubles as the local-mode save — it clears the dirty state. */
   function doDownload() {
     downloadLayout(model, library);
-    setCleanSnap(snapshot);
+    setCleanDoc(doc);
   }
 
   const renameProject = (name: string) => set({ ...model, project: { ...model.project, name } });
@@ -286,6 +277,7 @@ export default function App() {
     catch (e) { setStatus({ kind: "error", message: e instanceof Error ? e.message : String(e) }); }
   }
   const busy = status.kind === "busy";
+  const problem = status.kind === "error" ? status.message : null; // a window in front hides the top bar, so it shows it too
 
   function addPart(libKey: string) {
     const { model: m2, id } = addElement(model, libKey, library);
@@ -308,7 +300,7 @@ export default function App() {
    *  part: also in the catalog (admin RLS), for everyone, so Undo can't take it back. */
   async function savePartFields(libKey: string, fields: Parameters<typeof updateLibraryItem>[1]) {
     if (!sharedLib[libKey]) { editPart(libKey, (i) => ({ ...i, ...fields })); return; }
-    setSharedLib((s) => ({ ...s, [libKey]: { ...s[libKey], ...fields } }));
+    catalog.store.change((s) => ({ ...s, [libKey]: { ...s[libKey], ...fields } }));
     // a copy in this layout (e.g. from an opened file) must not hide the change
     rewrite((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: { ...d.parts[libKey], ...fields } } } : d));
     if (!(await updateLibraryItem(libKey, fields)))
@@ -339,7 +331,7 @@ export default function App() {
     if (!window.confirm(msg)) return;
     commit((d) => (d.parts[libKey] ? { ...d, parts: withoutKey(d.parts, libKey) } : d));
     if (sharedLib[libKey]) {
-      setSharedLib((s) => withoutKey(s, libKey));
+      catalog.store.change((s) => withoutKey(s, libKey));
       if (!(await deleteLibraryItem(libKey)))
         setStatus({ kind: "error", message: "Removed locally, but the shared-library delete was rejected (admin only)." });
     }
@@ -385,7 +377,7 @@ export default function App() {
     if (shared && ready && auth.profile) {
       const ok = await addLibraryItem(item, auth.profile.id);
       if (ok) {
-        setSharedLib((s) => ({ ...s, [key]: item }));
+        catalog.store.change((s) => ({ ...s, [key]: item }));
         rewrite((d) => (d.parts[key] ? { ...d, parts: withoutKey(d.parts, key) } : d)); // the catalog has it now
       } else setStatus({ kind: "error", message: "Added here, but couldn't add to the shared library." });
     }
@@ -414,7 +406,8 @@ export default function App() {
       />
 
       <LibrarySidebar
-        library={library} upload={upload} svcOffline={svc === "offline"}
+        library={library} sharedState={catalog.state} onRetryShared={catalog.store.retry}
+        upload={upload} svcOffline={svc === "offline"}
         onUploadFile={handleFile}
         onUploadError={(message) => setUpload({ status: "error", message })}
         onDismissUploadError={() => setUpload({ status: "idle" })}
@@ -487,7 +480,7 @@ export default function App() {
       {cloud.projectsOpen && (
         <OpenDialog
           projectList={cloud.projectList} folders={cloud.folders}
-          collapsedFolders={cloud.collapsedFolders} cloudBusy={cloud.cloudBusy}
+          collapsedFolders={cloud.collapsedFolders} cloudBusy={cloud.cloudBusy} problem={problem}
           onClose={() => cloud.setProjectsOpen(false)}
           onOpen={cloud.doOpenCloud} onNewFolder={cloud.doNewFolder}
           onRenameFolder={cloud.doRenameFolder} onDeleteFolder={cloud.doDeleteFolder}
@@ -500,7 +493,7 @@ export default function App() {
       {/* opened from the Open window, so it comes after it: the later window is on top */}
       {cloud.historyFor && (
         <RevisionsModal projectName={cloud.historyFor.name} revisions={cloud.historyFor.revs}
-          events={cloud.historyFor.events} busy={cloud.cloudBusy}
+          events={cloud.historyFor.events} busy={cloud.cloudBusy} problem={problem}
           onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
 
