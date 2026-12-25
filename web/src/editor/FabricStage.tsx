@@ -11,14 +11,15 @@
  *  - drag empty space  → pan
  *  - zoom buttons/Fit  → driven by the `zoom` / `fitNonce` props from App
  */
-import { useEffect, useRef } from "react";
-import { Canvas, Rect, Textbox, FabricText, Line, loadSVGFromString, util, type FabricObject } from "fabric";
+import { useEffect, useRef, useState } from "react";
+import { Canvas, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
 import { anchorHost, type EntityKind } from "../model/edit";
 import { stepTag } from "../model/tags";
 import { groupLayout } from "../model/sets";
+import { hintFor, type Hint } from "../model/hint";
 import { marks } from "../model/marks";
 import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
@@ -29,6 +30,7 @@ import {
   LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
+import { PartBox, PartPictures } from "./partPicture";
 import { clampZoom } from "./zoom";
 
 export interface Selection {
@@ -66,12 +68,36 @@ interface Props {
   onEditRow: (index: number, clientX: number, clientY: number) => void;
 }
 
-type RowDimMeta = { index: number };
-const rowDimOf = (o: unknown) => (o as { rowdim?: RowDimMeta } | undefined)?.rowdim;
-
 /** offX/offY: model-origin minus rect-origin, for entities whose interactive rect
  *  is a bbox that doesn't start at the model position (a set with a rail-offset cap). */
 type Meta = { id: string; kind: EntityKind; offX?: number; offY?: number };
+
+/** What an object on the canvas is there for. */
+interface Role {
+  /** it is this thing: select, drag */
+  data?: Meta;
+  /** it belongs to the thing with this id (tag, name, piece of a set, label) and goes where that goes */
+  of?: string;
+  /** where it was drawn, before any drag */
+  home?: { x: number; y: number };
+  /** click opens the row height with this number */
+  rowdim?: { index: number };
+  /** only for a moment: guide line while dragging, frame of a selection */
+  brief?: "guide" | "selected";
+}
+const role = (o: FabricObject | undefined): Role => (o ?? {}) as Role;
+
+/** Least width of the outline of a part or a set on the screen (px). */
+const OUTLINE_PX = 0.8;
+
+/** A text smaller than this (px) can't be read. It would only be dust on the drawing, so it is left out; the note at the
+ *  mouse says the same. */
+const READABLE_PX = 4;
+class SmallText extends FabricText {
+  override render(ctx: CanvasRenderingContext2D): void {
+    if (this.fontSize * (this.canvas?.getZoom() ?? 1) >= READABLE_PX) super.render(ctx);
+  }
+}
 
 const EQUIP_OPTS = {
   // Fabric v6 defaults origin to center; we position everything by its TOP-LEFT
@@ -108,8 +134,9 @@ export default function FabricStage(props: Props) {
   const ref = useRef(props);
   // eslint-disable-next-line react-hooks/refs
   ref.current = props;
-  // bumped each rebuild so stale async SVG loads can be discarded
-  const genRef = useRef(0);
+  const picturesRef = useRef<PartPictures | null>(null);
+  /** the note at the mouse; it is old when the drawing or the zoom has changed since */
+  const [tip, setTip] = useState<{ hint: Hint; x: number; y: number; right: number; model: LayoutModel; zoom: number } | null>(null);
 
   function fitToView() {
     const canvas = canvasRef.current;
@@ -132,12 +159,10 @@ export default function FabricStage(props: Props) {
    * duct handles); multiple show dashed overlays. Re-applied after a rebuild too.
    */
   function applySelection(canvas: Canvas) {
-    canvas.getObjects()
-      .filter((o) => (o as unknown as { __selHL?: boolean }).__selHL)
-      .forEach((o) => canvas.remove(o));
+    canvas.remove(...canvas.getObjects().filter((o) => role(o).brief === "selected"));
     const ids = ref.current.selectedIds;
     const sel = new Set(ids);
-    const objs = canvas.getObjects().filter((o) => sel.has((o as unknown as { data?: Meta }).data?.id ?? ""));
+    const objs = canvas.getObjects().filter((o) => sel.has(role(o).data?.id ?? ""));
     if (ids.length === 1 && objs[0]) {
       if (canvas.getActiveObject() !== objs[0]) canvas.setActiveObject(objs[0]);
     } else {
@@ -150,8 +175,7 @@ export default function FabricStage(props: Props) {
           fill: "transparent", stroke: "#2f6fed", strokeWidth: 1.5, strokeDashArray: [5, 4],
           selectable: false, evented: false,
         });
-        (hl as unknown as { __selHL: boolean }).__selHL = true;
-        canvas.add(hl);
+        canvas.add(Object.assign(hl, { brief: "selected", of: role(o).data!.id, home: { x: hl.left, y: hl.top } } satisfies Role));
       }
     }
   }
@@ -164,6 +188,10 @@ export default function FabricStage(props: Props) {
       backgroundColor: "#eef0f2",
     });
     canvasRef.current = canvas;
+    const pictures = new PartPictures(() => canvas.requestRenderAll());
+    picturesRef.current = pictures;
+    canvas.on("before:render", () => pictures.startFrame());
+    canvas.on("after:render", () => { if (pictures.waiting) canvas.requestRenderAll(); });
 
     // size to the workspace; refit isn't forced on resize (only dimensions update)
     const sizeToWrap = () => {
@@ -186,40 +214,38 @@ export default function FabricStage(props: Props) {
 
     // transient snap guides (orange seam + rail centerline)
     const clearGuides = () => {
-      canvas.getObjects().filter((o) => (o as unknown as { __guide?: boolean }).__guide).forEach((o) => canvas.remove(o));
+      canvas.remove(...canvas.getObjects().filter((o) => role(o).brief === "guide"));
     };
     const drawGuides = (seamX: number | null, railY: number | null) => {
       const W = ref.current.model.plate.width_mm;
       const H = ref.current.model.plate.height_mm;
-      const mk = (props: object) => { const r = new Rect({ fill: "#e08600", selectable: false, evented: false, originX: "left", originY: "top", ...props }); (r as unknown as { __guide: boolean }).__guide = true; return r; };
+      const mk = (props: object) => Object.assign(
+        new Rect({ fill: "#e08600", selectable: false, evented: false, originX: "left", originY: "top", ...props }), { brief: "guide" } satisfies Role);
       if (seamX !== null) canvas.add(mk({ left: seamX - 0.3, top: 0, width: 0.6, height: H }));  // seam (vertical)
       if (railY !== null) canvas.add(mk({ left: 0, top: railY - 0.3, width: W, height: 0.6 }));   // rail centerline (horizontal)
     };
 
-    // drag a paired element (e.g. stopper+label) → its pair-mates' canvas objects
-    // follow live by the same delta, so the locked unit moves as one during drag.
-    const movePairLive = (t: FabricObject, id: string) => {
+    // all that belongs to a dragged part goes with it: its tag, name and labels, the pieces of a set, and the part
+    // it is paired with (stopper + label plate) with all of that
+    const follow = (t: FabricObject) => {
+      const { data, home } = role(t);
+      if (!data || !home) return;
       const m = ref.current.model;
-      const moved = m.elements.find((e) => e.id === id);
-      if (!moved?.pair_id) return;
-      const dx = (t.left ?? 0) - moved.x_mm;
-      const dy = (t.top ?? 0) - moved.y_mm;
-      for (const e of m.elements) {
-        if (e.id === id || e.pair_id !== moved.pair_id) continue;
-        const obj = canvas.getObjects().find((o) => {
-          const d = (o as unknown as { data?: Meta }).data;
-          return d?.kind === "element" && d.id === e.id;
-        });
-        if (obj) { obj.set({ left: e.x_mm + dx, top: e.y_mm + dy }); obj.setCoords(); }
+      const pair = m.elements.find((e) => e.id === data.id)?.pair_id;
+      const ids = new Set(pair ? m.elements.filter((e) => e.pair_id === pair).map((e) => e.id) : [data.id]);
+      const dx = t.left - home.x, dy = t.top - home.y;
+      for (const o of canvas.getObjects()) {
+        const r = role(o);
+        if (o === t || !r.home || !(ids.has(r.data?.id ?? "") || ids.has(r.of ?? ""))) continue;
+        o.set({ left: r.home.x + dx, top: r.home.y + dy });
+        o.setCoords();
       }
     };
 
     // move snapping (object space = mm): rail-snap to a neighbour, else grid
-    canvas.on("object:moving", (e) => {
-      const t = e.target;
-      if (!t) return;
+    const snap = (t: FabricObject) => {
       clearGuides();
-      const meta = (t as unknown as { data?: Meta }).data;
+      const meta = role(t).data;
       if (ref.current.alignEnabled && meta?.kind === "duct") {
         const s = snapDuct(ref.current.model, meta.id, t.left ?? 0, t.top ?? 0);
         if (s) {
@@ -233,16 +259,19 @@ export default function FabricStage(props: Props) {
         if (s) {
           t.set({ left: s.x, top: s.y });
           drawGuides(s.seamX, s.railY);
-          movePairLive(t, meta.id);
-          return;
         }
       }
-      if (meta?.kind === "element") movePairLive(t, meta.id);
+    };
+    canvas.on("object:moving", ({ target }) => { snap(target); follow(target); });
+    // the text of a duct stays in its middle while the duct is made longer or wider
+    canvas.on("object:scaling", ({ target: t }) => {
+      const text = canvas.getObjects().find((o) => role(o).of === role(t).data?.id);
+      text?.set({ left: t.left + (t.width * t.scaleX) / 2, top: t.top + (t.height * t.scaleY) / 2 });
     });
     canvas.on("object:modified", (e) => {
       const t = e.target;
-      const meta = (t as unknown as { data?: Meta })?.data;
-      if (!meta || !t) return;
+      const meta = role(t).data;
+      if (!meta) return;
       const scaled = Math.abs((t.scaleX ?? 1) - 1) > 1e-4 || Math.abs((t.scaleY ?? 1) - 1) > 1e-4;
       if (meta.kind === "duct" && scaled) {
         const boxW = (t.width ?? 0) * (t.scaleX ?? 1);
@@ -277,15 +306,17 @@ export default function FabricStage(props: Props) {
       const p = canvas.getScenePoint(e);
       return { x: p.x, y: p.y };
     };
+    canvas.on("mouse:out", () => setTip(null));
     canvas.on("mouse:down", (opt) => {
-      const rd = rowDimOf(opt.target);
+      setTip(null);
+      const rd = role(opt.target).rowdim;
       if (rd) {
         // the box opens on release: the press itself takes the focus away again, which closed it at once
         const ev = opt.e as MouseEvent;
         rowPress = { index: rd.index, x: ev.clientX, y: ev.clientY };
         return; // don't pan or change selection
       }
-      const meta = (opt.target as unknown as { data?: Meta })?.data;
+      const meta = role(opt.target).data;
       if (meta) {
         // selection is driven here (not Fabric's group selection): Shift = additive
         ref.current.onSelectEntity(meta, !!(opt.e as MouseEvent).shiftKey);
@@ -327,7 +358,16 @@ export default function FabricStage(props: Props) {
         canvas.requestRenderAll();
         return;
       }
-      if (!panning) return;
+      if (!panning) {
+        const meta = role(opt.target).data, { model, library } = ref.current;
+        const hint = meta && e.buttons === 0 ? hintFor(model, library, meta.kind, meta.id, sceneXY(e).x) : null;
+        const [z, , , , x0, y0] = canvas.viewportTransform;
+        const next = hint && { // in sight also when the part is larger than the window
+          hint, model, zoom: z, x: (hint.box.x + hint.box.w / 2) * z + x0, y: Math.max(hint.box.y * z + y0, 36), right: canvas.width - 4,
+        };
+        setTip((now) => (now && next && now.model === model && now.x === next.x && now.y === next.y && now.hint.tag === hint!.tag ? now : next));
+        return;
+      }
       const vpt = canvas.viewportTransform;
       vpt[4] += e.clientX - lastX;
       vpt[5] += e.clientY - lastY;
@@ -387,17 +427,18 @@ export default function FabricStage(props: Props) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gen = ++genRef.current;
     canvas.remove(...canvas.getObjects());
+    const pictures = picturesRef.current!;
+    /** put it on the canvas, with what it is there for */
+    const add = (o: FabricObject, what: Role = {}) => canvas.add(Object.assign(o, what, { home: { x: o.left, y: o.top } }));
 
     const W = model.plate.width_mm;
     const H = model.plate.height_mm;
-    canvas.add(new Rect({
+    add(new Rect({
       left: 0, top: 0, width: W, height: H, fill: "#fafafa", stroke: "#000", strokeWidth: 0.8,
       selectable: false, evented: false, originX: "left", originY: "top",
     }));
 
-    const tag = (meta: Meta, o: Rect) => { (o as unknown as { data: Meta }).data = meta; return o; };
     // alert styles: red = overlapping something; orange = too close to a duct
     const styleFor = (id: string) =>
       overlapIds.has(id) ? { stroke: "#e00000", strokeWidth: 1.2, fill: "#fde2e2" }
@@ -421,15 +462,15 @@ export default function FabricStage(props: Props) {
       });
       // edge handles only: drag the ends for length, the sides for thickness
       ductRect.setControlsVisibility({ mtr: false, tl: false, tr: false, bl: false, br: false, ml: true, mr: true, mt: true, mb: true });
-      canvas.add(tag({ id: d.id, kind: "duct" }, ductRect));
+      add(ductRect, { data: { id: d.id, kind: "duct" } });
       // label on the canvas too, matching the export: "WIRE DUCT 40X60 MM"
-      canvas.add(new Textbox(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, {
+      add(new Textbox(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, {
         left: d.x_mm + w / 2, top: d.y_mm + h / 2,
         originX: "center", originY: "center",
         width: horizontal ? w : h, fontSize: d.width_mm * 0.6,
         fontFamily: "Arial", textAlign: "center", angle: horizontal ? 0 : VERTICAL_TEXT_DEG,
         selectable: false, evented: false,
-      }));
+      }), { of: d.id });
     }
 
     for (const g of model.groups) {
@@ -437,29 +478,29 @@ export default function FabricStage(props: Props) {
       const layout = groupLayout(g, library);
       if (!layout) continue; // a red mark takes its place
       // one interactive rect spanning the whole run (incl. caps) = the drag/select target
-      canvas.add(tag({ id: g.id, kind: "group", offX: +(g.x_mm - layout.bbox.x).toFixed(2), offY: +(g.y_mm - layout.bbox.y).toFixed(2) }, new Rect({
+      add(new PartBox({
         left: layout.bbox.x, top: layout.bbox.y, width: layout.bbox.w, height: layout.bbox.h,
         // no frame when a piece is dashed: it would hide the dashes, and the exports draw none
         fill: "#ffffff", stroke: layout.pieces.some((p) => sizeUnconfirmed(library[p.lib_key])) ? null : "#222",
         strokeWidth: 0.4, ...EQUIP_OPTS, ...styleFor(g.id),
-      })));
-      // piece outlines (members + caps) + member auto-numbers, matching the exports
+      }, null, 0, OUTLINE_PX), { data: { id: g.id, kind: "group", offX: +(g.x_mm - layout.bbox.x).toFixed(2), offY: +(g.y_mm - layout.bbox.y).toFixed(2) } });
+      // the pieces (members + caps) with their drawings and the member auto-numbers, matching the exports
       const capMm = tagFontMm(item.band);
       for (const p of layout.pieces) {
-        canvas.add(new Rect({
+        add(new PartBox({
           left: p.x_mm, top: p.y_mm, width: p.w, height: p.h,
-          fill: "transparent", stroke: "#555", strokeWidth: 0.25, ...dashFor(p.lib_key),
+          fill: "transparent", stroke: "#222", strokeWidth: 0.3, ...dashFor(p.lib_key),
           selectable: false, evented: false, originX: "left", originY: "top",
-        }));
+        }, pictures.of(library[p.lib_key]), g.rot_deg), { of: g.id });
         if (p.kind === "member" && g.tag_start) {
           const t = stepTag(g.tag_start, (p.index ?? 0) * g.tag_step);
           const th = Math.max(1.5, Math.min(capMm, (0.92 * p.w) / (Math.max(1, t.length) * 0.62)));
-          canvas.add(new FabricText(t, {
+          add(new SmallText(t, {
             fontSize: th, fontFamily: "Arial", fill: "#111",
             selectable: false, evented: false,
             originX: "center", originY: "bottom",
             left: p.x_mm + p.w / 2, top: p.y_mm - TAG_GAP_MM,
-          }));
+          }), { of: g.id });
         }
       }
     }
@@ -468,65 +509,39 @@ export default function FabricStage(props: Props) {
       const item = library[el.lib_key];
       if (!drawable(item)) continue; // a red mark takes its place
       const f = rotatedFootprint(libItemSize(item), el.rot_deg);
-      canvas.add(tag({ id: el.id, kind: "element" }, new Rect({
+      add(new PartBox({
         left: el.x_mm, top: el.y_mm, width: f.w, height: f.h,
         fill: "#ffffff", stroke: "#222", strokeWidth: 0.4, ...dashFor(el.lib_key), ...EQUIP_OPTS, ...styleFor(el.id),
-      })));
-      // a stopper carrying a label plate renders plain WHITE (skip its DXF graphic) so the
-      // label's marker text reads clearly on top
-      const labelled = !!el.pair_id && model.elements.some((o) => {
-        const oi = library[o.lib_key];
-        return o.id !== el.id && o.pair_id === el.pair_id && oi?.source === "rect" && oi.label_plate === true;
-      });
-      // overlay the real uploaded geometry on top of the footprint rect (visual only)
-      if (item.source === "dxf" && item.svg_ref && !labelled && !overlapIds.has(el.id) && !tightIds.has(el.id)) {
-        const cx = el.x_mm + f.w / 2;
-        const cy = el.y_mm + f.h / 2;
-        loadSVGFromString(item.svg_ref).then((res) => {
-          if (gen !== genRef.current) return; // a newer rebuild happened; discard
-          const objs = (res.objects ?? []).filter((o): o is FabricObject => !!o);
-          if (objs.length === 0) return;
-          const grp = util.groupSVGElements(objs);
-          const bw = grp.width || item.width_mm;
-          const bh = grp.height || item.height_mm;
-          grp.set({
-            originX: "center", originY: "center", left: cx, top: cy,
-            angle: el.rot_deg, scaleX: item.width_mm / bw, scaleY: item.height_mm / bh,
-            selectable: false, evented: false,
-          });
-          canvas.add(grp);
-          canvas.requestRenderAll();
-        }).catch(() => { /* fall back to the rect */ });
-      }
+      }, pictures.of(item), el.rot_deg, OUTLINE_PX), { data: { id: el.id, kind: "element" } });
       if (el.tag && item.source === "rect" && item.label_plate) {
         // marker plate: tag centered + vertical, fit to the plate so a long label stays inside
         const s = libItemSize(item);
-        canvas.add(new FabricText(el.tag, {
+        add(new SmallText(el.tag, {
           fontSize: fitFontSize(el.tag, s.h, s.w), fontFamily: "Arial", fill: "#111",
           selectable: false, evented: false,
           originX: "center", originY: "center",
           left: el.x_mm + f.w / 2, top: el.y_mm + f.h / 2,
           angle: el.rot_deg + VERTICAL_TEXT_DEG,
-        }));
+        }), { of: el.id });
       } else if (el.tag) {
         // small, centered, horizontal tag by category — shrink to fit if it'd overflow
         const cap = tagFontMm(item.band);
         const tagH = Math.max(1.5, Math.min(cap, (0.92 * f.w) / (Math.max(1, el.tag.length) * 0.62)));
-        canvas.add(new FabricText(el.tag, {
+        add(new SmallText(el.tag, {
           fontSize: tagH, fontFamily: "Arial", fill: "#111",
           selectable: false, evented: false,
           originX: "center", originY: "bottom",
           left: el.x_mm + f.w / 2, top: el.y_mm - TAG_GAP_MM,
-        }));
+        }), { of: el.id });
       }
       // custom/generic placeholder: model/part-no centered inside, auto-fit to the box
       if (item.source === "rect" && item.custom && item.name) {
-        canvas.add(new FabricText(item.name, {
+        add(new SmallText(item.name, {
           fontSize: fitFontSize(item.name, f.w, f.h), fontFamily: "Arial", fill: "#111",
           selectable: false, evented: false,
           originX: "center", originY: "center",
           left: el.x_mm + f.w / 2, top: el.y_mm + f.h / 2,
-        }));
+        }), { of: el.id });
       }
     }
 
@@ -541,23 +556,24 @@ export default function FabricStage(props: Props) {
         hasControls: false, lockScalingX: true, lockScalingY: true, lockRotation: true,
         borderColor: "#2f6fed",
       });
-      canvas.add(tag({ id: l.id, kind: "label" }, t as unknown as Rect));
+      add(t, { data: { id: l.id, kind: "label" }, of: l.anchor.split(":")[1] });
     }
 
     // mistakes, on top of everything. A whole mark is the thing itself: select, drag, delete.
     for (const m of marks(model, library)) {
       const box = new Rect({ left: m.box.x, top: m.box.y, width: m.box.w, height: m.box.h, ...MARK_STYLE, ...EQUIP_OPTS });
-      canvas.add(m.whole ? tag({ id: m.id, kind: m.kind }, box) : box.set({ selectable: false, evented: false }));
+      if (m.whole) add(box, { data: { id: m.id, kind: m.kind } });
+      else add(box.set({ selectable: false, evented: false }), { of: m.id });
       for (const t of m.texts) {
-        canvas.add(new FabricText(t.text, {
+        add(new SmallText(t.text, {
           left: t.cx, top: t.cy, originX: "center", originY: "center", fontSize: t.em, fontFamily: "Arial",
           fill: MARK_STYLE.stroke, selectable: false, evented: false,
-        }));
+        }), { of: m.id });
       }
     }
 
     if (unconfirmedKeys(model, library).size > 0) {
-      canvas.add(new FabricText(UNCONFIRMED_NOTE, {
+      add(new FabricText(UNCONFIRMED_NOTE, {
         left: 0, top: model.plate.height_mm + NOTE_MARGIN_MM / 2, originX: "left", originY: "center",
         fontSize: noteFontMm(model.plate.width_mm), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
       }));
@@ -566,24 +582,22 @@ export default function FabricStage(props: Props) {
     // row-height dimensions in the right margin (non-interactive)
     for (const d of rowDims(model)) {
       const lopt = { stroke: "#333", strokeWidth: 0.4, selectable: false, evented: false };
-      canvas.add(new Line([d.plateRightX, d.topY, d.extEndX, d.topY], lopt));
-      canvas.add(new Line([d.plateRightX, d.bottomY, d.extEndX, d.bottomY], lopt));
-      canvas.add(new Line([d.dimX, d.topY, d.dimX, d.bottomY], lopt));
+      add(new Line([d.plateRightX, d.topY, d.extEndX, d.topY], lopt));
+      add(new Line([d.plateRightX, d.bottomY, d.extEndX, d.bottomY], lopt));
+      add(new Line([d.dimX, d.topY, d.dimX, d.bottomY], lopt));
       // architectural tick marks at each end (short 45° strokes)
-      canvas.add(new Line([d.dimX - 3, d.topY + 3, d.dimX + 3, d.topY - 3], lopt));
-      canvas.add(new Line([d.dimX - 3, d.bottomY + 3, d.dimX + 3, d.bottomY - 3], lopt));
-      canvas.add(new FabricText(String(d.value), {
+      add(new Line([d.dimX - 3, d.topY + 3, d.dimX + 3, d.topY - 3], lopt));
+      add(new Line([d.dimX - 3, d.bottomY + 3, d.dimX + 3, d.bottomY - 3], lopt));
+      add(new FabricText(String(d.value), {
         left: d.textX, top: d.midY, originX: "left", originY: "center",
         fontSize: 16, fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
       }));
       // invisible click target over the whole dimension strip → inline edit
-      const hit = new Rect({
+      add(new Rect({
         left: d.plateRightX, top: d.topY, width: d.textX + 50 - d.plateRightX, height: d.bottomY - d.topY,
         originX: "left", originY: "top", fill: "rgba(47,111,237,0.001)",
         selectable: false, evented: true, hoverCursor: "pointer",
-      });
-      (hit as unknown as { rowdim: RowDimMeta }).rowdim = { index: d.index };
-      canvas.add(hit);
+      }), { rowdim: { index: d.index } });
     }
 
     applySelection(canvas); // re-apply selection visuals onto the fresh objects
@@ -619,6 +633,11 @@ export default function FabricStage(props: Props) {
     <div ref={wrapRef} className="canvas-wrap"
       onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
       <canvas ref={elRef} />
+      {tip && tip.model === model && tip.zoom === zoom && (
+        <div className="tip" style={{ // above the middle of the part, but never cut on the left or right
+          left: tip.x, top: tip.y, transform: `translate(min(max(-50%, ${4 - tip.x}px), ${tip.right - tip.x}px - 100%), calc(-100% - 6px))`,
+        }}>{tip.hint.tag && <b>{tip.hint.tag}</b>} {tip.hint.name}</div>
+      )}
     </div>
   );
 }

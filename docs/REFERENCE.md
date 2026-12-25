@@ -34,10 +34,10 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Thing | Values |
 |---|---|
 | Plate | fill `#fafafa`, stroke `#000` @ 0.8 |
-| Equipment rect | fill `#fff`, stroke `#222` @ 0.4 (set members 0.3; set piece outlines `#555` @ 0.25) |
-| Uploaded-part linework (exports) | `svg_ref` embedded monochrome via `render/embedSvg.ts`: strokes/fills → `#111`, what has the colour of the ground (masks) → white, white on a dark ground (uploads before 2026-12-25) → white with a thin black outline; canvas keeps its own Fabric overlay |
+| Equipment rect | fill `#fff`, stroke `#222` @ 0.4 (set members 0.3); on the canvas never thinner than 0.8 px |
+| Uploaded-part linework | `svg_ref` embedded monochrome via `render/embedSvg.ts`: strokes/fills → `#111`, what has the colour of the ground (masks) → white, white on a dark ground (uploads before 2026-12-25) → white with a thin black outline; the canvas shows the same (`editor/partPicture.ts`) |
 | Wire duct | fill `#eef3ff`, stroke `#3559b3` @ 0.4 |
-| Text | `#111` canvas / black SVG; row dims `#333`; stopper labels (canvas) `#1a7f37` |
+| Text | `#111` canvas / black SVG; row dims `#333`; stopper labels (canvas) `#1a7f37`; a tag or name under 4 px is left out on the canvas |
 | Can't be drawn (`model/marks.ts`) | 40 × 40 mm box, fill `#fdecec`, stroke and text `#c00000` @ 1.5 (`MARK_STYLE`) — never silent |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
@@ -97,6 +97,7 @@ cabinet-layout-generator-v2/
 │     ├─ model/                    PURE core, no DOM/Fabric — every risky rule lives here, tested:
 │     │   types · edit · geometry · rows · align · sets · insert · marquee · bom · validate ·
 │     │   marks (the red boxes of what can't be drawn) · places (names people understand) ·
+│     │   hint (what the mouse is on) ·
 │     │   tags (the next one, ranges, used twice) · xlsx (the BOM for Excel) · xml ·
 │     │   sheet (AMR title-block spec measured 1:1 from Template.dxf, mirrored in dxf_build.py) ·
 │     │   bomsheet (BOM on sheets: wrap + paginate → PDF; mirrored in dxf_build.py BOM tab) ·
@@ -108,7 +109,8 @@ cabinet-layout-generator-v2/
 │     │                            BOM pages · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
-│     ├─ editor/                   FabricStage (canvas view-binding) · useHistory (model/history in React) · zoom ·
+│     ├─ editor/                   FabricStage (canvas view-binding) · partPicture (each part drawing once) ·
+│     │                            useHistory (model/history in React) · zoom ·
 │     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /

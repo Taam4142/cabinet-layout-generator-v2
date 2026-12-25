@@ -699,3 +699,21 @@ The engineer chose the order: lost work first. The theme: every function was rig
   they are missing in the upload window too, where the engineer sees it. A colour code inside an MTEXT stays coloured in
   the DXF. A mask inside a block was not tried in GstarCAD; the mask under a label plate, made in the same way, is in use.
 - **Guard:** `embedSvg.test.ts`; `test_upload.py` (picture, colours, and the list of what must arrive in the DXF).
+
+## R6-24. The drawing in the editor — ✅ FIXED (2026-12-25)
+- **What was wrong (41, 47, 49, 51):** the canvas turned the picture of a part into Fabric objects again for every place
+  and after every change, in the colours of a CAD screen. So parts were black boxes, and with a real drawing (107 kB, 2,000
+  lines) one arrow key stopped the editor for 2 seconds. Tags, labels and set pieces were things of their own that only
+  followed when the drawing was made new after the drag.
+- **Fix:** `editor/partPicture.ts`. The browser draws each part once per zoom step, from the same black-on-white picture as in
+  the exports (`embedSvg.partSvg`), and every place shows that. `PartBox` is the part's box with the picture in it, so they
+  can't come apart. New pictures get 12 ms in a frame; until then the old one is stretched. The picture is multiplied onto
+  the box: its white must not hide the red or orange of a warning.
+- **Dragging:** each thing on the canvas says what it belongs to (`Role.of`) and where it was drawn (`home`); `follow`
+  moves all of it. Something new that belongs to a part only needs `of`.
+- **The note at the mouse** is `model/hint.ts`. It is only for a mouse: a finger selects the part, and the panel says the same.
+- **Different from the exports on purpose:** the outline of a part is never thinner than 0.8 px on the screen, and a text
+  under 4 px is left out.
+- **Measured** with that drawing: arrow key 0-20 ms, 500 such parts open in half a second.
+- **Guard:** `hint.test.ts`, `zoom.test.ts`, `embedSvg.test.ts`; on the screen 41a-41d (editor and exported SVG compared point
+  by point), 47a, 47b, 49a-49d.

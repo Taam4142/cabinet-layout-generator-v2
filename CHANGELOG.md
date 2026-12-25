@@ -10,6 +10,17 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — the drawing in the editor
+- **Parts look like on paper, black lines on white.** In the editor they were black boxes with white lines, in every export
+  white ones. Sets show the drawings of their parts too; they were empty boxes. A part that is red or orange because of a
+  warning keeps its drawing.
+- **The editor is quick with real part drawings.** With the drawing of a real PLC (2,000 lines) every change stopped it for two
+  seconds, and a layout with 500 such parts could not be opened. Both take a moment now.
+- **What belongs to a part goes with it while you drag:** its tag, its label, its label plate, the pieces of a set, the text of
+  a duct. They stayed where they were until you let go.
+- **Point at a part to see its tag and its name**, in a set those of the one terminal under the mouse. With the whole plate on
+  the screen, tags are too small to read. Letters smaller than 4 pixels are left out and come back when you zoom in.
+
 ### Fixed — letters, masks and colours inside part drawings
 - **Letters inside an uploaded part are on the paper now.** In the PDF, the PNG and the SVG, letters in the usual CAD colour
   (7, white on the screen) were white on white paper, so nobody saw them, and a mask (WIPEOUT) became a black box. In parts
