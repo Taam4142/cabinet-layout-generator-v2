@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/showcase-layout.svg" alt="Example cabinet back-plate drawn by the tool" width="420"/>
+  <img src="docs/showcase-layout.svg" alt="Example cabinet back-plate drawn by the tool" width="270"/>
   &nbsp;&nbsp;&nbsp;
-  <img src="docs/showcase-page.svg" alt="The same layout exported to an A3 sheet with title block and dimensions" width="300"/>
+  <img src="docs/showcase-page.svg" alt="The same layout exported to an A3 sheet with frame, title block and dimensions" width="520"/>
 </p>
 
 <p align="center">
-  <sub><em>Left: the live editor drawing. Right: the same model on an A3 sheet with title block, scale and
+  <sub><em>Left: the live editor drawing. Right: the same model on an A3 sheet with frame, title block and
   row dimensions — both from <b>one JSON model</b>, no redrawing.</em></sub>
 </p>
 
