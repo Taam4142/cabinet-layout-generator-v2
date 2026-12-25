@@ -52,3 +52,23 @@ jobs:
         run: python test_block.py
       - name: upload harness (wrong files, a store that doesn't answer)
         run: python test_upload.py
+
+  database:
+    name: database (${{ matrix.project }} Supabase project · schema twice · access rules)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # the rights that everybody gets on a new table
+          - { project: newer, rights: '' } # none
+          - { project: older, rights: '-v older=1' } # all
+    services:
+      postgres: # empty, and gone after this run
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: psql -h localhost -U postgres -f supabase/test_schema.sql ${{ matrix.rights }}

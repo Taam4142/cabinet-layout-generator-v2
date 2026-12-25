@@ -1,9 +1,27 @@
 /** Wraps the app: shows a sign-in / no-access / loading screen unless the user is
  *  ready (allow-listed) or the app is in offline (local-only) mode. */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { useAuth } from "./AuthContext";
 import "./auth.css";
+
+/** The admin has added the email: go on without signing in again. If not, say so, or the button seems to do nothing. */
+function CheckAgain({ check }: { check: () => Promise<unknown> }) {
+  const [state, setState] = useState<"new" | "busy" | "same">("new");
+  async function press() {
+    setState("busy");
+    await check();
+    setState("same"); // another answer closes this page
+  }
+  return (
+    <>
+      <button type="button" className="auth-btn" disabled={state === "busy"} onClick={press}>
+        {state === "busy" ? "Checking…" : "Check again"}
+      </button>
+      <p className="auth-again" role="status">{state === "same" && "Not on the list yet."}</p>
+    </>
+  );
+}
 
 export function SignInGate({ children }: { children: ReactNode }) {
   const { status, email, signIn, signOut, retry, workOffline } = useAuth();
@@ -45,8 +63,9 @@ export function SignInGate({ children }: { children: ReactNode }) {
           <h1 className="auth-title">Cabinet Layout Generator</h1>
           <p className="auth-sub">Signed in as <strong>{email}</strong></p>
           <p className="auth-warn">
-            This email isn't on the access list. Ask the admin to add it, then sign in again.
+            This email isn't on the access list. Ask the admin to add it, then press "Check again".
           </p>
+          <CheckAgain check={retry} />
           <button type="button" className="auth-btn ghost" onClick={signOut}>Sign out</button>
         </div>
       </div>

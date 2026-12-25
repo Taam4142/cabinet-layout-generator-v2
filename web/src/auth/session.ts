@@ -28,13 +28,14 @@ export interface AuthCheck {
   profile?: Profile | null;
 }
 
-/** Without an answer nobody knows more than before: an open editor stays open. */
+/** Without an answer nobody knows more than before: an open editor stays open. "Not on the list" is no longer sure. */
 export function nextAuth(now: AuthState, { user, profile }: AuthCheck): AuthState {
   if (user === null) return SIGNED_OUT;
-  if (user === undefined) return now.status === "loading" ? { ...now, status: "no_answer" } : now;
+  const waiting = now.status === "loading" || now.status === "no_access";
+  if (user === undefined) return waiting ? { ...now, status: "no_answer" } : now;
   const who = { userId: user.id, email: user.email ?? null };
   if (profile === undefined) {
-    const known = now.status === "offline" || (now.status !== "loading" && now.userId === user.id);
+    const known = now.status === "offline" || (!waiting && now.userId === user.id);
     return known ? now : { ...who, status: "no_answer", profile: null };
   }
   return profile ? { ...who, status: "ready", profile } : { ...who, status: "no_access", profile: null };

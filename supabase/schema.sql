@@ -1,9 +1,9 @@
 -- Cabinet Layout Generator — Phase 2 schema (Slice 1: auth allowlist + cloud-saved projects)
 -- Apply once in the Supabase SQL editor (or `supabase db` CLI). See supabase/README.md.
 --
--- Security model: only emails in `allowed_emails` ever get a `profiles` row (via a trigger),
+-- Security model: only emails in `allowed_emails` ever get a `profiles` row (via triggers),
 -- and RLS gates ALL data on "has a profile" — so a non-allow-listed user can sign in but reads
--- nothing. This is enforced at the database, not just the UI.
+-- nothing. This is enforced at the database, not just the UI. test_schema.sql tries every rule (in CI).
 
 -- ───────────────────────────── tables ─────────────────────────────
 
@@ -72,6 +72,28 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- The same when the email comes onto the list AFTER its owner has signed in. Without it, a colleague who tried the app
+-- too early stayed locked out for good.
+create or replace function public.handle_allowed_email()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email)
+  select u.id, u.email from auth.users u where lower(u.email) = lower(new.email)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_email_allowed on public.allowed_emails;
+create trigger on_email_allowed
+  after insert or update of email on public.allowed_emails
+  for each row execute function public.handle_allowed_email();
+
+-- … and now, for everybody this has happened to already
+insert into public.profiles (id, email)
+select u.id, u.email from auth.users u join public.allowed_emails a on lower(a.email) = lower(u.email)
+on conflict (id) do nothing;
+
 -- ───────────────────────────── RLS ─────────────────────────────
 alter table public.allowed_emails enable row level security;
 alter table public.profiles       enable row level security;
@@ -82,13 +104,15 @@ drop policy if exists "admins manage allowlist" on public.allowed_emails;
 create policy "admins manage allowlist" on public.allowed_emails
   for all using (public.is_admin()) with check (public.is_admin());
 
--- profiles: any member can read (to show "owned by [name]"); update only your own.
+-- profiles: any member can read (to show "owned by [name]"); of your own you can change the display name, nothing else.
 drop policy if exists "members read profiles" on public.profiles;
 create policy "members read profiles" on public.profiles
   for select using (public.is_member());
 drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles
   for update using (id = auth.uid()) with check (id = auth.uid());
+revoke update on public.profiles from anon, authenticated; -- the policy is about rows, not about what is in them
+grant update (display_name) on public.profiles to authenticated;
 
 -- projects: shared read among members; insert/update by members; delete by owner or admin.
 drop policy if exists "members read projects" on public.projects;
@@ -294,3 +318,12 @@ drop policy if exists "members read status" on public.system_status;
 create policy "members read status" on public.system_status
   for select using (public.is_member());
 -- no insert/update/delete policies: only the service role (the backup job) writes.
+
+-- ───────────────────────── rights on the tables ─────────────────────────
+-- The policies above decide about rows, these about tables. Supabase used to give them to every new table by itself;
+-- newer projects don't, and there the app would only get "permission denied".
+grant select, insert, update, delete on
+  public.allowed_emails, public.projects, public.project_revisions, public.project_events,
+  public.folders, public.library_items, public.system_status
+  to authenticated, service_role;
+grant select on public.profiles to authenticated, service_role; -- and update of display_name, see above

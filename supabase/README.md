@@ -8,6 +8,9 @@ allow-listed: **email allowlist** + **profiles** · **projects** (each layout on
 the shared **library_items** catalog · **share tokens** + the `shared_project(token)` anonymous
 read-only RPC. Helper functions `is_member()` / `is_admin()` are `SECURITY DEFINER`.
 
+`test_schema.sql` runs `schema.sql` twice on an empty Postgres and tries every rule: as a colleague, an admin, somebody who
+isn't on the list, a visitor, the backup job. CI does it on every push. **A new table or rule needs a line there.**
+
 ## Apply it
 
 1. Create a free Supabase project → copy its **Project URL**, **anon key**, and **service_role key**.
@@ -18,6 +21,7 @@ read-only RPC. Helper functions `is_member()` / `is_admin()` are `SECURITY DEFIN
      ('you@example.com'),
      ('teammate@example.com');
    ```
+   The same line adds a colleague later, also one who has tried to sign in already.
 4. Enable **Auth → Providers**: GitHub (quickest) and/or Google. Set the redirect/callback to your
    Cloudflare Pages URL **and** `http://localhost:5180` for local dev.
 5. **Bootstrap the first admin** (after that person signs in once so their profile exists):

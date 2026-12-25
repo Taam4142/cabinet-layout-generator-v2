@@ -61,7 +61,8 @@ Follow it every session so quality stays repeatable. Companions: [REFERENCE.md](
 - **Reuse before adding.** Shared comparator/constants/helpers over one-off logic; match the
   style of the file being edited; no new dependencies without a reason.
 - **Schema changes:** append to `supabase/schema.sql` **idempotently** (`if not exists`, `drop
-  policy if exists`) so "re-run the whole file" is always the migration story; hand the user the
+  policy if exists`) so "re-run the whole file" is always the migration story; add a line to `supabase/test_schema.sql` that
+  tries the new rule as somebody who may and as somebody who may not (CI runs it); hand the user the
   snippet + a verify step, and note it in PHASE2_SETUP.
 - **Git on this machine (PowerShell):** multiline commit messages via `git commit -F <file>`
   (here-strings with quotes/emoji break); the CRLF warnings are noise; remote is

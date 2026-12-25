@@ -10,6 +10,14 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — the access list (needs one re-run of `supabase/schema.sql`)
+- **Somebody who signed in before their email was on the access list gets in now**, as soon as it is added. They stayed locked
+  out for good: access was given only at the very first sign-in. The page has a button "Check again", so nobody has to sign in twice.
+- **Of your own profile you can change the display name, nothing else.** The rule in the database now says so too.
+- A new Supabase project gives the app no rights on its tables any more. `schema.sql` gives them itself.
+- **Every access rule is tried on a real, empty Postgres** with each push, as a colleague, an admin, a stranger and a visitor.
+- To do once: [docs/PHASE2_SETUP.md](docs/PHASE2_SETUP.md), "Access list".
+
 ### Fixed — texts you could not read, and the browser tab
 - **All quiet texts are dark enough now:** "saved by …", hints, dates, "— empty —", the small ✎ and ✕ beside the parts. The
   lightest had a contrast of 1.9 : 1, now none is below 4.5 : 1. "Sign out" was white on light grey (1.1 : 1).

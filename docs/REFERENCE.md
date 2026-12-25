@@ -97,7 +97,8 @@ cabinet-layout-generator-v2/
 │  └─ showcase-*.svg               README artwork
 ├─ supabase/schema.sql             idempotent DB schema + RLS (allowlist·projects·revisions·folders·
 │                                  library·share_token+RPC·project_events) — re-run the WHOLE file on change
-├─ .github/workflows/              ci.yml (web checks + service harnesses) · keepalive.yml (Supabase
+│  └─ test_schema.sql              tries every access rule on an empty Postgres (CI)
+├─ .github/workflows/              ci.yml (web checks + service harnesses + database rules) · keepalive.yml (Supabase
 │                                  anti-pause) · backup.yml (nightly dump → private `backups` bucket)
 ├─ web/                            React 19 + Vite + TS, Fabric.js v7, Vitest
 │  ├─ public/guide.html            in-app user guide  ·  public/_headers (CSP) · _redirects (SPA)

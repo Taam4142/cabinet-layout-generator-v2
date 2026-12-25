@@ -54,7 +54,8 @@ After you sign in once (so your profile row exists), in the SQL Editor:
 ```sql
 update public.profiles set is_admin = true where email = 'you@example.com';
 ```
-Admins can then manage `allowed_emails` from SQL/queries (a UI for it can come later).
+Admins can then manage `allowed_emails` from SQL/queries (a UI for it can come later). A colleague can sign in before or
+after their email is on the list, both work (since the schema of 2026-12-25, see "Access list" below).
 
 ## 5. Wire the env vars
 
@@ -199,6 +200,24 @@ unnoticed. Clicking it opens the **Nightly backup** workflow on GitHub. Members 
 > If the chip ever goes red: open it → check the latest run. Common causes: GitHub disabled the
 > schedule after 60 quiet days (the monthly **cabinet-backup-watchdog** task re-enables it), or a
 > secret was rotated. See RISK_REVIEW Round 4.
+
+## Access list — one schema re-run (2026-12-25)
+
+A colleague who signed in **before** their email was on the list stayed locked out for good. The new schema lets them in as
+soon as the email is added, and once for everybody this has happened to already. It also narrows the own profile to the
+display name, and gives the app its rights on the tables itself, which a new Supabase project no longer does.
+
+1. **Schema (once):** SQL Editor → run the full `supabase/schema.sql` again (idempotent). No layout, part or person is changed.
+2. **Look who is an admin.** Only people you know should be in the answer:
+   ```sql
+   select email, display_name from public.profiles where is_admin;
+   ```
+   Somebody who shouldn't be there: `update public.profiles set is_admin = false where email = '…';`
+3. **Verify:** add an email whose owner has seen "This email isn't on the access list". They press **Check again** on that
+   page, and the editor opens.
+
+> Taking an email off `allowed_emails` does **not** lock its owner out: the list is read when somebody gets access, not
+> later. See RISK_REVIEW R6-27.
 
 ## Security hardening (fail-closed service)
 

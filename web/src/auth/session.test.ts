@@ -27,9 +27,15 @@ describe("signing in, with and without an answer from the server", () => {
       for (const local of [{ ...READY, status: "offline", profile: null }, { ...START, status: "offline" }] as AuthState[]) {
         expect(nextAuth(local, check)).toBe(local);
       }
-      const refused = nextAuth(START, { user: anna, profile: null });
-      expect(nextAuth(refused, check)).toBe(refused);
       expect(nextAuth(SIGNED_OUT, { user: undefined })).toBe(SIGNED_OUT);
+    }
+  });
+
+  it("not on the list, then on it: the next check opens the editor, and without an answer it isn't said again", () => {
+    const refused = nextAuth(START, { user: anna, profile: null });
+    expect(nextAuth(refused, { user: anna, profile })).toEqual(READY);
+    for (const check of [{ user: anna }, { user: undefined }]) {
+      expect(nextAuth(refused, check)).toMatchObject({ status: "no_answer", email: "anna@example.com" });
     }
   });
 

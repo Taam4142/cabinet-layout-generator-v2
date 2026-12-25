@@ -745,3 +745,23 @@ The engineer chose the order: lost work first. The theme: every function was rig
   are `#235fd1`. `lib/tabTitle.ts` names the tab; after signing out it names no layout.
 - **Guard:** a script of the real-use test measures every text on 30 screens (4.5 : 1, disabled things don't count). A new
   light grey has to pass that.
+
+## R6-27. The access list was read only at the first sign-in — ✅ FIXED (2026-12-25), needs one schema re-run
+- **What was wrong (46):** the profile, which is what gives access, was made by a trigger on `auth.users` only, so only if the
+  email was on `allowed_emails` at that moment. Later the page said "ask the admin to add it, then sign in again", and
+  that never helped.
+- **Fix:** a second trigger, on `allowed_emails`, for a new or corrected email. At the end of it one `insert` for everybody who is locked
+  out already. "Check again" on the page; without an answer it says that, not "not on the list" (`session.ts`).
+- **Found with it (54):** the rule for the own profile was about the row, not about its columns. Now `display_name` is the only
+  column that a colleague may write. The setup guide says how to look who is an admin.
+- **Also:** no `grant` was in the file. Older Supabase projects give every right on a new table to everybody, newer ones give none,
+  and there the app got only "permission denied". Row level security was and is what protects the rows.
+- **Guard:** `supabase/test_schema.sql` (CI job `database`, for both kinds of project): 25 rules, the file run twice.
+  The schema before this fix fails six of them. `t.visible()` reads **all** tables as a stranger and as a visitor, so a new
+  table without rules fails too.
+- **Not tested:** the real project. PostgREST, the sign-in service and Storage are not part of the test.
+- **Open, a decision for the engineer:** taking an email off the list does **not** lock its owner out, `is_member()` asks only
+  for a profile. A user who has saved something can't be deleted in Supabase either (`projects.owner` and others point to the
+  profile). Asking the list every time would be a small change, but everybody who is in the project and not on the list
+  would be locked out by it, so look at that first.
+- **Accepted (team trust, see SECURITY.md):** a member may change every column of a layout, also `owner`.
