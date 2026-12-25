@@ -30,11 +30,13 @@ isn't on the list, a visitor, the backup job. CI does it on every push. **A new 
 
 ## Who can get in
 
-Who is on the list, and a change counts at once. In the SQL Editor (it always works, also when you have locked yourself out):
+Who is on the list, and a change counts at once. In the SQL Editor (it always works, also when you have locked yourself out),
+let somebody in, also one who has tried to sign in already:
 ```sql
--- add somebody, also one who has tried to sign in already
 insert into public.allowed_emails (email) values ('teammate@example.com');
--- lock somebody out
+```
+Lock somebody out:
+```sql
 delete from public.allowed_emails where lower(email) = lower('teammate@example.com');
 ```
 - What they made stays. With the email back on the list everything is as it was, an admin is an admin again.
