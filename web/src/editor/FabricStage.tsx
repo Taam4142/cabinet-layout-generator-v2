@@ -9,6 +9,7 @@
  *
  *  - mouse wheel       → zoom at the cursor
  *  - drag empty space  → pan
+ *  - fingers: a tap selects, a drag pans (or moves what is selected already), two fingers zoom
  *  - zoom buttons/Fit  → driven by the `zoom` / `fitNonce` props from App
  */
 import { useEffect, useRef, useState } from "react";
@@ -30,8 +31,10 @@ import {
   LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
+import { pinchStep } from "../share/viewport";
+import { onTwoFingers } from "./fingers";
 import { PartBox, PartPictures } from "./partPicture";
-import { clampZoom } from "./zoom";
+import { MAX_ZOOM, MIN_ZOOM, clampZoom } from "./zoom";
 
 export interface Selection {
   id: string;
@@ -137,15 +140,18 @@ export default function FabricStage(props: Props) {
   const picturesRef = useRef<PartPictures | null>(null);
   /** the note at the mouse; it is old when the drawing or the zoom has changed since */
   const [tip, setTip] = useState<{ hint: Hint; x: number; y: number; right: number; model: LayoutModel; zoom: number } | null>(null);
+  /** The whole plate is in sight, and nobody has moved the view since. Then it stays so when the window changes. */
+  const fitted = useRef(true);
 
   function fitToView() {
+    fitted.current = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const cw = canvas.getWidth();
     const ch = canvas.getHeight();
     const W = contentWidth(ref.current.model); // include the row-dimension margin
     const H = contentHeight(ref.current.model, ref.current.library);
-    if (cw <= 0 || ch <= 0) return;
+    if (cw <= 1 || ch <= 1) return;
     const pad = 24;
     const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - 2 * pad) / H));
     canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2, (ch - H * z) / 2]);
@@ -185,6 +191,7 @@ export default function FabricStage(props: Props) {
     const canvas = new Canvas(elRef.current!, {
       selection: false,
       preserveObjectStacking: true,
+      enablePointerEvents: true, // a finger is told like a mouse, with a place on the page
       backgroundColor: "#eef0f2",
     });
     canvasRef.current = canvas;
@@ -193,24 +200,15 @@ export default function FabricStage(props: Props) {
     canvas.on("before:render", () => pictures.startFrame());
     canvas.on("after:render", () => { if (pictures.waiting) canvas.requestRenderAll(); });
 
-    // size to the workspace; refit isn't forced on resize (only dimensions update)
+    const wrap = wrapRef.current!;
     const sizeToWrap = () => {
-      const w = wrapRef.current?.clientWidth ?? 800;
-      const h = wrapRef.current?.clientHeight ?? 600;
-      canvas.setDimensions({ width: w, height: h });
-    };
-    // Auto-fit once, as soon as the canvas has real dimensions (layout settles
-    // after mount, so the first ResizeObserver tick is when fit is meaningful).
-    let didInitialFit = false;
-    const tryInitialFit = () => {
-      if (!didInitialFit && canvas.getWidth() > 1 && canvas.getHeight() > 1) {
-        didInitialFit = true;
-        fitToView();
-      }
+      canvas.setDimensions({ width: wrap.clientWidth, height: wrap.clientHeight });
+      if (fitted.current) fitToView();
+      canvas.requestRenderAll();
     };
     sizeToWrap();
-    const ro = new ResizeObserver(() => { sizeToWrap(); tryInitialFit(); canvas.requestRenderAll(); });
-    if (wrapRef.current) ro.observe(wrapRef.current);
+    const ro = new ResizeObserver(sizeToWrap);
+    ro.observe(wrap);
 
     // transient snap guides (orange seam + rail centerline)
     const clearGuides = () => {
@@ -270,9 +268,10 @@ export default function FabricStage(props: Props) {
     });
     canvas.on("object:modified", (e) => {
       const t = e.target;
-      const meta = role(t).data;
+      const { data: meta, home } = role(t);
       if (!meta) return;
       const scaled = Math.abs((t.scaleX ?? 1) - 1) > 1e-4 || Math.abs((t.scaleY ?? 1) - 1) > 1e-4;
+      if (!scaled && t.left === home?.x && t.top === home.y) return; // back where it was: no change, no Undo step
       if (meta.kind === "duct" && scaled) {
         const boxW = (t.width ?? 0) * (t.scaleX ?? 1);
         const boxH = (t.height ?? 0) * (t.scaleY ?? 1);
@@ -289,6 +288,7 @@ export default function FabricStage(props: Props) {
       ev.preventDefault();
       ev.stopPropagation();
       const next = clampZoom(canvas.getZoom() * 0.999 ** ev.deltaY);
+      fitted.current = false;
       applyZoom(canvas, next, ev.offsetX, ev.offsetY);
       canvas.requestRenderAll();
       ref.current.onZoomChange(next); // App state stays in sync; effect below no-ops
@@ -299,6 +299,13 @@ export default function FabricStage(props: Props) {
     let rowPress: { index: number; x: number; y: number } | null = null; // pressed on a row dimension
     let lastX = 0;
     let lastY = 0;
+    let tap: { meta?: Meta; x: number; y: number } | null = null; // a finger came down: a tap, or it wants to push
+    const startPan = (e: MouseEvent) => {
+      panning = true;
+      canvas.setCursor("grabbing");
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
     // marquee state: start point in scene (mm) coords + the overlay rect
     let marqueeFrom: { x: number; y: number } | null = null;
     let marqueeRect: Rect | null = null;
@@ -306,7 +313,16 @@ export default function FabricStage(props: Props) {
       const p = canvas.getScenePoint(e);
       return { x: p.x, y: p.y };
     };
-    canvas.on("mouse:out", () => setTip(null));
+    /** the note for the thing under the mouse, or under a finger that tapped it */
+    const noteAt = (meta: Meta | undefined, e: MouseEvent) => {
+      const { model, library } = ref.current;
+      const hint = meta && hintFor(model, library, meta.kind, meta.id, sceneXY(e).x);
+      if (!hint) return null;
+      const [z, , , , x0, y0] = canvas.viewportTransform;
+      // in sight also when the part is larger than the window
+      return { hint, model, zoom: z, x: (hint.box.x + hint.box.w / 2) * z + x0, y: Math.max(hint.box.y * z + y0, 36), right: canvas.width - 4 };
+    };
+    canvas.on("mouse:out", ({ e }) => { if ((e as PointerEvent).pointerType !== "touch") setTip(null); }); // a finger is always "out" after a tap
     canvas.on("mouse:down", (opt) => {
       setTip(null);
       const rd = role(opt.target).rowdim;
@@ -317,6 +333,16 @@ export default function FabricStage(props: Props) {
         return; // don't pan or change selection
       }
       const meta = role(opt.target).data;
+      const press = opt.e as PointerEvent;
+      if (press.pointerType === "touch" && !ref.current.selectedIds.includes(meta?.id ?? "")) {
+        // A finger that pushes the drawing would take along the part it starts on. So a tap selects, and only what is
+        // selected can be dragged.
+        if (canvas._currentTransform) canvas.endCurrentTransform(press);
+        applySelection(canvas);
+        tap = { meta, x: press.clientX, y: press.clientY };
+        startPan(press);
+        return;
+      }
       if (meta) {
         // selection is driven here (not Fabric's group selection): Shift = additive
         ref.current.onSelectEntity(meta, !!(opt.e as MouseEvent).shiftKey);
@@ -329,10 +355,7 @@ export default function FabricStage(props: Props) {
           return;
         }
         ref.current.onClearSelection();
-        panning = true;
-        canvas.setCursor("grabbing");
-        lastX = ev.clientX;
-        lastY = ev.clientY;
+        startPan(ev);
       }
     });
     canvas.on("mouse:move", (opt) => {
@@ -359,15 +382,11 @@ export default function FabricStage(props: Props) {
         return;
       }
       if (!panning) {
-        const meta = role(opt.target).data, { model, library } = ref.current;
-        const hint = meta && e.buttons === 0 ? hintFor(model, library, meta.kind, meta.id, sceneXY(e).x) : null;
-        const [z, , , , x0, y0] = canvas.viewportTransform;
-        const next = hint && { // in sight also when the part is larger than the window
-          hint, model, zoom: z, x: (hint.box.x + hint.box.w / 2) * z + x0, y: Math.max(hint.box.y * z + y0, 36), right: canvas.width - 4,
-        };
-        setTip((now) => (now && next && now.model === model && now.x === next.x && now.y === next.y && now.hint.tag === hint!.tag ? now : next));
+        const next = e.buttons === 0 ? noteAt(role(opt.target).data, e) : null;
+        setTip((now) => (now && next && now.model === next.model && now.x === next.x && now.y === next.y && now.hint.tag === next.hint.tag ? now : next));
         return;
       }
+      fitted.current = false;
       const vpt = canvas.viewportTransform;
       vpt[4] += e.clientX - lastX;
       vpt[5] += e.clientY - lastY;
@@ -396,15 +415,41 @@ export default function FabricStage(props: Props) {
         if (Math.hypot(ev.clientX - x, ev.clientY - y) < 6) ref.current.onEditRow(index, x, y); // a click, not a drag
         return;
       }
+      const e = opt.e as MouseEvent;
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) {
+        if (tap.meta) ref.current.onSelectEntity(tap.meta, false);
+        else ref.current.onClearSelection();
+        setTip(noteAt(tap.meta, e));
+      }
+      tap = null;
       panning = false;
       clearGuides();
       canvas.requestRenderAll();
     });
 
-    // also attempt right after layout, in case ResizeObserver hasn't ticked yet
-    requestAnimationFrame(() => { sizeToWrap(); tryInitialFit(); });
+    const noFingers = onTwoFingers(wrap, () => {
+      panning = false;
+      tap = marqueeFrom = rowPress = null;
+      setTip(null);
+      const t = canvas._currentTransform?.target;
+      if (t) {
+        const { home } = role(t);
+        if (home) t.set({ left: home.x, top: home.y, scaleX: 1, scaleY: 1 });
+        follow(t);
+        canvas.endCurrentTransform();
+      }
+      clearGuides();
+    }, (before, now) => {
+      fitted.current = false;
+      const [scale, , , , x, y] = canvas.viewportTransform;
+      const v = pinchStep({ scale, x, y }, before, now, { min: MIN_ZOOM, max: MAX_ZOOM });
+      canvas.setViewportTransform([v.scale, 0, 0, v.scale, v.x, v.y]);
+      canvas.requestRenderAll();
+      ref.current.onZoomChange(v.scale);
+    });
 
     return () => {
+      noFingers();
       ro.disconnect();
       canvas.dispose();
       canvasRef.current = null;
@@ -416,12 +461,15 @@ export default function FabricStage(props: Props) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     if (Math.abs(canvas.getZoom() - zoom) < 1e-6) return;
+    fitted.current = false;
     applyZoom(canvas, zoom, canvas.getWidth() / 2, canvas.getHeight() / 2);
     canvas.requestRenderAll();
   }, [zoom]);
 
   // fit-to-view on demand
   useEffect(() => { if (fitNonce > 0) fitToView(); }, [fitNonce]);
+  // another plate size: still the whole plate, if it was so before
+  useEffect(() => { if (fitted.current) fitToView(); }, [model.plate.width_mm, model.plate.height_mm]);
 
   // rebuild objects whenever the model changes (does NOT touch zoom/pan)
   useEffect(() => {

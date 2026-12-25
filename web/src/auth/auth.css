@@ -1,4 +1,4 @@
-/* Sign-in / no-access screen + the top-bar account chip + a small display-name prompt. */
+/* Sign-in / no-access screen + a small display-name prompt. */
 
 .auth-screen {
   position: fixed;
@@ -41,18 +41,6 @@
 }
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 
-/* top-bar account chip (rendered inside App's toolbar) */
-.acct {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 12px; color: #444;
-}
-.acct .name { font-weight: 600; }
-.acct .mode { color: #9aa3af; }
-.acct button {
-  font-size: 11px; padding: 3px 8px; border: 1px solid #ccc;
-  background: #f4f4f4; border-radius: 4px; cursor: pointer;
-}
-
 /* first sign-in: the display name (editor/WelcomeModal.tsx) */
 .namep { width: 340px; }
 .namep p { margin: 0 0 12px; color: #5b6470; font-size: 0.9rem; }
@@ -68,12 +56,10 @@
 .projname-ico { color: #9aa3af; font-size: 12px; line-height: 1; }
 .projname {
   font: inherit; font-size: 13px; font-weight: 600; color: #1a1a1a;
-  border: none; background: transparent; outline: none; padding: 2px 0; width: 180px;
+  border: none; background: transparent; outline: none; padding: 2px 0;
+  field-sizing: content; min-width: 180px; max-width: clamp(180px, 26vw, 420px); /* as wide as the name, where there is room */
 }
 .projname::placeholder { color: #b6bcc6; font-weight: 400; }
-/* "saved by <name> <when>" note in the top bar */
-.savedby { color: #9aa3af; white-space: nowrap; }
-
 /* projects "Open" modal list */
 .plist { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
 .plist li { display: flex; align-items: stretch; gap: 6px; margin: 4px 0; }

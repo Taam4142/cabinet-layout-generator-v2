@@ -21,6 +21,14 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Folder header | `#f0f3f8` (hover `#e7edf6`), count badge `#dbe3ee` | Open-dialog groups |
 | Behind a window (`.modal::backdrop`) | `rgba(0,0,0,.4)` | shadows `rgba(0,0,0,.12/.2/.25)` |
 
+### Window widths (App.css, Toolbar.tsx)
+| Below | What changes |
+|---|---|
+| 1400 / 1240 px | the File / Export buttons are a menu |
+| 1100 px | no app name and no "DXF service: online" in the top bar |
+| 900 px | one of Parts, Drawing, Details at a time; everything is 36 px high or more (also on every touch screen) |
+| 600 px | menus as wide as the screen; the lines of the BOM and of "Open…" are blocks |
+
 ### Status colors
 | State | Hex | Chip bg / border |
 |---|---|---|
@@ -110,13 +118,13 @@ cabinet-layout-generator-v2/
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · partPicture (each part drawing once) ·
-│     │                            useHistory (model/history in React) · zoom ·
-│     │                            Toolbar · LibrarySidebar · PropertiesPanel · PartSelect ·
+│     │                            useHistory (model/history in React) · zoom · fingers (two of them zoom) ·
+│     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar · PropertiesPanel · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
-│     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
+│     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · share.css
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
 │     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·

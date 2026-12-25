@@ -10,6 +10,19 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — smaller windows, tablet and phone
+- **The top bar has two rows and always the same height.** It had three rows on a laptop, and every message made it higher, so
+  the drawing jumped. Buttons that have no room are in a menu: File, Export, More.
+- **All of the plate is in sight when a layout opens**, and stays so when the window or the plate gets another size, until
+  you zoom or move the view yourself. The end of a tall plate was below the screen until you pressed Fit.
+- **The editor works on a phone and a tablet.** On a phone there was no drawing at all, and "Open…" could not be pressed. Below the
+  drawing there are three buttons now: Parts, Drawing, Details.
+- **Fingers do what you expect.** A tap selects a part and shows its tag, a drag moves the view, two fingers zoom. Only
+  what is selected already can be dragged, so no part moves by accident. Before, a drag on an empty place made the whole
+  drawing disappear until you pressed Fit.
+- **The page behind a share link on a phone:** PDF, PNG and BOM PDF are big enough for a finger, and a long name is shown in
+  full. It ended with "…".
+
 ### Fixed — the drawing in the editor
 - **Parts look like on paper, black lines on white.** In the editor they were black boxes with white lines, in every export
   white ones. Sets show the drawings of their parts too; they were empty boxes. A part that is red or orange because of a

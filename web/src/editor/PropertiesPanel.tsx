@@ -249,7 +249,7 @@ export default function PropertiesPanel({
           <h3>Plate</h3>
           <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => onPlateSize({ width_mm: v })} />
           <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => onPlateSize({ height_mm: v })} />
-          <p className="muted small">Adjust the mounting-plate size, then press <strong>Fit</strong> to recenter the view. Select an item to edit it, or click/drag a library part to add one.</p>
+          <p className="muted small">Select something on the drawing to change it here. Press a part in the library to add it, or drag it to its place.</p>
 
           <h3 className="mt">Title block</h3>
           <p className="muted small">Prints on the PDF/PNG sheet and the DXF "A3 SHEET" layout. Blank fields stay blank.</p>

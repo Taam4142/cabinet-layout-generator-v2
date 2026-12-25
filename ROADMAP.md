@@ -71,14 +71,13 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 
 ### What the real-use test found (2026-12-25) — being fixed now
 45 numbers in the engineer's report (steps and causes are there). 46–49 come from a second list, written for the same
-version (`5355c4f`): 23 of its 27 points were in the report already. 50–52 were found while fixing.
+version (`5355c4f`): 23 of its 27 points were in the report already. 50–53 were found while fixing.
 **"Continue to fix" (engineer, 2026-12-25).**
-- **Fixed:** 1–36, 38, 41, 45, 47–52 ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) Round 6). The new ones: 50 letters inside
+- **Fixed:** 1–38, 41–43, 45, 47–53 ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) Round 6). The new ones: 50 letters inside
   parts could not be seen on paper · 51 with real part drawings every change stopped the editor for 2 seconds · 52 masks and
-  double lines inside parts were missing in the DXF.
+  double lines inside parts were missing in the DXF · 53 a finger that dragged on an empty place made the drawing disappear.
 - **Daily work, open:** 46 somebody who signed in before they were on the list stays locked out.
-- **Phone, looks, open:** 37 no room for the drawing on a phone · 39, 40 texts that are too light · 42 top bar in 3 rows,
-  plate cut off after opening · 43 small buttons on the share page · 44 the browser tab is called "web".
+- **Looks, open:** 39, 40 texts that are too light · 44 the browser tab is called "web".
 - **Not counted:** the nightly backup and the shared parts list read at most 1,000 rows of a table.
 
 ### 1. Audit log / activity trail — ✅ DONE (2026-07-21)

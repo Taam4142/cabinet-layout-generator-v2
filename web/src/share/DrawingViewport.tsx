@@ -18,11 +18,6 @@ import {
 
 const KEY_PAN_PX = 60;
 
-const btn: React.CSSProperties = {
-  minWidth: 34, height: 32, padding: "0 10px", border: "1px solid #d0d5dd", borderRadius: 6,
-  background: "#fff", color: "#1f2937", font: "inherit", fontSize: 15, cursor: "pointer",
-};
-
 export default function DrawingViewport({ src, content, alt }: { src: string; content: Size; alt: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState<Size>({ w: 0, h: 0 });
@@ -182,10 +177,10 @@ export default function DrawingViewport({ src, content, alt }: { src: string; co
           boxShadow: "0 1px 3px rgba(16,24,40,.12)", cursor: "default",
         }}
       >
-        <button type="button" style={btn} title="Zoom out (−)" aria-label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
+        <button type="button" title="Zoom out (−)" aria-label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
         <span title="Zoom, relative to the whole-drawing fit" style={{ minWidth: 48, textAlign: "center", fontSize: 13, color: "#374151", fontVariantNumeric: "tabular-nums" }}>{pct}%</span>
-        <button type="button" style={btn} title="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
-        <button type="button" style={btn} title="Fit the whole drawing (0)" aria-label="Fit the whole drawing" onClick={resetFit}>Fit</button>
+        <button type="button" title="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
+        <button type="button" title="Fit the whole drawing (0)" aria-label="Fit the whole drawing" onClick={resetFit}>Fit</button>
       </div>
     </div>
   );

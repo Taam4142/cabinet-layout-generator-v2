@@ -2,12 +2,13 @@
 
 .app {
   display: grid;
-  grid-template-columns: 210px 1fr 290px;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 210px minmax(0, 1fr) 290px;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     "top top   top"
     "lib stage panel";
   height: 100vh;
+  height: 100dvh; /* without what the bars of a phone's browser cover */
   font-family: Arial, Helvetica, sans-serif;
   color: #1a1a1a;
 }
@@ -15,32 +16,47 @@
 .topbar {
   grid-area: top;
   position: relative; /* for .notice */
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
+  padding: 7px 16px 8px;
   border-bottom: 1px solid #ddd;
   background: #fff;
 }
+/* two rows, each always as high as one button: nothing that is said up here moves the drawing */
+.bar, .toolbar { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.bar { height: 30px; margin-bottom: 7px; }
+.appname { font-size: 15px; }
+.about { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; } /* gives way first */
+.state { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.state > * { flex: none; }
+.state > .status { flex: 0 1 auto; min-width: 0; } /* gives way next: what the app just did */
+.right { margin-left: auto; }
+.group { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid #e3e3e3; }
+.group:first-child, .right + .group { border-left: none; padding-left: 0; }
 
-.toolbar { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.group { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid #e3e3e3; }
-.group:first-child { border-left: none; padding-left: 0; }
-/* push the help + status + account cluster to the far right */
-.group.right { margin-left: auto; }
+/* Menu.tsx: buttons without room in the bar are a list */
+.menu { position: relative; }
+.menu-list {
+  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; min-width: 190px; padding: 8px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  border: 1px solid #ccd3dd; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.bar .menu-list, .right + .menu .menu-list { left: auto; right: 0; }
+.menu-list > * { display: flex; align-items: center; gap: 5px; min-height: 34px; }
+.menu-list .field { justify-content: space-between; padding: 0 4px; font-size: 13px; }
+.in-list { display: none; }
+.menu-list .in-list { display: inline; }
 .field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #444; }
 .field select { font-size: 13px; padding: 2px 4px; }
-.toolbar button {
-  font-size: 13px; padding: 6px 12px; border: 1px solid #2f6fed;
+.topbar button {
+  font-size: 13px; padding: 6px 10px; border: 1px solid #2f6fed;
   background: #2f6fed; color: #fff; border-radius: 5px; cursor: pointer;
 }
-.toolbar button.ghost { background: #fff; color: #2f6fed; }
-.toolbar button:disabled { opacity: 0.5; cursor: default; }
+.topbar button.ghost { background: #fff; color: #2f6fed; }
+.topbar button:disabled { opacity: 0.5; cursor: default; }
 /* ezdxf service status chip */
-.toolbar button.svc {
+.topbar button.svc {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 12px; padding: 5px 10px; border-radius: 12px; cursor: pointer;
-  background: #f4f4f5; color: #444; border: 1px solid #e0e0e0; text-transform: capitalize;
+  background: #f4f4f5; color: #444; border: 1px solid #e0e0e0;
 }
 .svc .dot { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
 .svc-online { color: #1a7f37; border-color: #b6e3c2; background: #eefaf1; }
@@ -49,28 +65,29 @@
 .svc-offline .dot { background: #c00; }
 .svc-checking .dot { background: #d0a000; }
 /* backup-age chip (admins only) — links to the Nightly backup workflow on GitHub */
-.toolbar a.bk {
+.topbar a.bk {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none;
   font-size: 12px; padding: 5px 10px; border-radius: 12px;
   background: #f4f4f5; color: #444; border: 1px solid #e0e0e0;
 }
-.toolbar a.bk:hover { filter: brightness(0.97); }
+.topbar a.bk:hover { filter: brightness(0.97); }
 .bk .dot { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
-.toolbar a.bk.bk-ok { color: #1a7f37; border-color: #b6e3c2; background: #eefaf1; }
+.topbar a.bk.bk-ok { color: #1a7f37; border-color: #b6e3c2; background: #eefaf1; }
 .bk-ok .dot { background: #1a7f37; }
-.toolbar a.bk.bk-stale, .toolbar a.bk.bk-missing { color: #b42318; border-color: #f2c2c2; background: #fdf0f0; font-weight: 600; }
+.topbar a.bk.bk-stale, .topbar a.bk.bk-missing { color: #b42318; border-color: #f2c2c2; background: #fdf0f0; font-weight: 600; }
 .bk-stale .dot, .bk-missing .dot { background: #c00; }
 .bk-unknown .dot { background: #d0a000; }
 
 /* the layout has mistakes: leads to the list */
-.toolbar button.mistakes {
+.topbar button.mistakes {
   font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 12px; white-space: nowrap;
   background: #fdf0f0; color: #b42318; border-color: #f2c2c2;
 }
 
 .status { font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status.ok { color: #1a7f37; }
-.status.dirty { color: #b45309; font-weight: 600; }
+.state > .status.dirty { flex: none; color: #b45309; font-weight: 600; }
+.acct { font-size: 12px; font-weight: 600; color: #444; }
 
 /* what didn't work: right under the top bar, over the drawing, in full */
 .notice {
@@ -203,7 +220,7 @@
 .canvas-wrap canvas { display: block; }
 
 /* zoom controls */
-.toolbar button.icon { padding: 4px 9px; font-size: 15px; line-height: 1; }
+.topbar button.icon { padding: 4px 9px; font-size: 15px; line-height: 1; }
 .zoompct { font-size: 12px; color: #444; min-width: 40px; text-align: center; }
 
 /* properties + validation panel */
@@ -250,13 +267,76 @@
 }
 
 .muted { color: #6b7280; }
-/* top-bar meta: name field + plate size + saved-by, wrapping as whole chunks */
-.topbar .muted { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
-.topbar .muted .dim { white-space: nowrap; }
 .small { font-size: 12px; }
 
 /* inline row-height editor (opens at the clicked dimension) */
 .rowedit {
   position: fixed; z-index: 200; width: 72px; font-size: 13px; padding: 4px 6px;
   border: 1px solid #2f6fed; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 1099px) {
+  .appname, .topbar button.svc-online { display: none; } /* the tab has the name; "online" is nothing to tell */
+}
+
+/* ── a small screen (phone, upright tablet): one of the three at a time ─────────────────────────────────────────── */
+.panes { display: none; }
+@media (max-width: 899px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "pane" "panes";
+  }
+  .stage, .library, .panel { grid-area: pane; border: none; }
+  .library, .panel { display: none; z-index: 1; } /* over the drawing, which keeps its size and its view */
+  .app[data-pane="parts"] .library, .app[data-pane="details"] .panel { display: block; }
+  .panes { grid-area: panes; display: flex; border-top: 1px solid #ddd; background: #fff; }
+  .panes button {
+    flex: 1; height: 46px; border: none; border-top: 3px solid transparent; background: none;
+    font: inherit; font-size: 15px; color: #444; cursor: pointer;
+  }
+  .panes button[aria-pressed="true"] { border-top-color: #2f6fed; color: #2f6fed; font-weight: 600; }
+
+  .topbar { padding: 6px 8px; }
+  .about, .zoompct { display: none; }
+  .bar, .toolbar { gap: 6px; }
+  .bar { margin-bottom: 6px; }
+  .toolbar { flex-wrap: wrap; }
+  .bar .projname-field { flex: 1 1 120px; min-width: 0; }
+  .bar .projname { width: 100%; min-width: 0; max-width: none; field-sizing: fixed; }
+  .toolbar .group { padding-left: 0; border-left: none; }
+}
+@media (max-width: 899px), (pointer: coarse) { /* for a finger */
+  .bar { height: 36px; }
+  .topbar button, .library button, .panel button, .addset select, .addset input { min-height: 36px; }
+  .menu-list > * { min-height: 42px; }
+  .app input, .app select, .app textarea { font-size: 16px; } /* smaller, and iPhones zoom the page into the field */
+}
+@media (max-width: 599px) {
+  .toolbar .align { display: none; } /* it is on, and its room is needed */
+  .menu { position: static; } /* a list as wide as the screen, below the whole bar */
+  .topbar .menu .menu-list { top: calc(100% + 4px); left: 8px; right: 8px; }
+  .prow > input[type="text"], .prow > input[type="number"], .modal .prow select { width: 60%; }
+  .pval { flex: 0 1 60%; justify-content: flex-end; }
+  .pval > input, .pval > select { flex: 1; min-width: 0; max-width: none; }
+
+  /* a layout: its name above, what to do with it below */
+  .plist li.plist-row { flex-wrap: wrap; margin-bottom: 12px; }
+  .plist-row .plist-open { flex: 1 0 100%; }
+  .plist-row .plist-move { flex: 1; max-width: none; min-width: 0; }
+  .plist .dup, .plist .danger { min-width: 42px; min-height: 36px; }
+
+  /* a line of the list of materials: number and quantity above, the words below */
+  .bom-table, .bom-table tbody, .bom-table tfoot { display: block; }
+  .bom-table thead { display: none; }
+  .bom-table tr { display: grid; grid-template-columns: 1fr 1fr auto; padding: 6px 0; border-bottom: 1px solid #e3e3e3; }
+  .bom-table td, .bom-table tfoot td { border: none; padding: 2px 4px; }
+  .bom-table .bom-itemno { grid-column: 1 / 3; max-width: none; }
+  .bom-table .num { grid-area: 1 / 3; }
+  .bom-table td:nth-child(2) { grid-column: 1 / -1; }
+  .bom-extras-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: #6b7280; text-align: left; }
+  .bom-extras-table td:first-child { grid-column: 1 / 3; }
+  .bom-extras-table .num { width: 84px; }
+  .bom-extras-table td:last-child { display: flex; align-items: flex-end; justify-content: flex-end; }
+  .bom-table td[colspan] { grid-column: 1 / 3; }
 }

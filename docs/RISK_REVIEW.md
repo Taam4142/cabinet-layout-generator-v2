@@ -711,9 +711,29 @@ The engineer chose the order: lost work first. The theme: every function was rig
   the box: its white must not hide the red or orange of a warning.
 - **Dragging:** each thing on the canvas says what it belongs to (`Role.of`) and where it was drawn (`home`); `follow`
   moves all of it. Something new that belongs to a part only needs `of`.
-- **The note at the mouse** is `model/hint.ts`. It is only for a mouse: a finger selects the part, and the panel says the same.
+- **The note at the mouse** is `model/hint.ts`. A tap with a finger shows it too (R6-25).
 - **Different from the exports on purpose:** the outline of a part is never thinner than 0.8 px on the screen, and a text
   under 4 px is left out.
 - **Measured** with that drawing: arrow key 0-20 ms, 500 such parts open in half a second.
 - **Guard:** `hint.test.ts`, `zoom.test.ts`, `embedSvg.test.ts`; on the screen 41a-41d (editor and exported SVG compared point
   by point), 47a, 47b, 49a-49d.
+
+## R6-25. Smaller windows, tablet and phone — ✅ FIXED (2026-12-25)
+- **What was wrong (37, 42, 43, and new 53):** three fixed columns left 0 px for the drawing on a phone. The top bar was one
+  row that wrapped, so its height depended on the messages in it, and the view was fitted only once, at the start. Panning
+  read `clientX` of a TouchEvent, which has none: the view became NaN and the drawing was gone (53).
+- **Fix, top bar:** two rows with a fixed height (`.bar`, `.toolbar`). What gives way first: size and "saved by", then the text
+  of a message (its full text is in the notice below). `Menu.tsx` shows its buttons in the bar or, below a width, as a list;
+  the widths (File 1400, Export 1240, More 900) are measured with everything in the bar at once. **A new button in the bar
+  needs a new measurement**, at these widths, as admin, with a mistake and something unsaved.
+- **Fix, view:** `fitted` in FabricStage: true after Fit, a new layout or a new plate size, false after the user's own zoom or pan.
+  While it is true, every change of the window fits again.
+- **Fix, small screens (under 900 px):** Parts and Details lie over the drawing, which keeps its size. The canvas is never 0 px.
+- **Fix, fingers:** Fabric listens to pointer events now (`enablePointerEvents`), so a finger is told like a mouse. A finger on
+  something that isn't selected pushes the view; a tap (under 8 px) selects. `fingers.ts` takes over when a second finger comes:
+  what the first one began is put back, and the canvas doesn't hear of the second. The same when the system takes the finger
+  away (`pointercancel`, which Fabric doesn't know).
+- **Not possible with a finger:** selecting several parts one by one (there is "Select row"), and dragging a part out of the
+  library (a tap adds it).
+- **Guard:** `fingers.test.ts`; on the screen 37a-37g, 42a-42c, 43a of the real-use test, with touches as the browser sends them.
+  **Not tested on a real phone.**

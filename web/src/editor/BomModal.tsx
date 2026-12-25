@@ -104,11 +104,11 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
         <tbody>
           {extras.map((x, i) => (
             <tr key={x.id}>
-              <td><TextInput aria-label={`Item no., line ${i + 1}`} value={x.item_no} placeholder="1 / FAN01" onCommit={(v) => patchExtra(x.id, { item_no: v })} /></td>
-              <td><TextInput aria-label={`Description, line ${i + 1}`} value={x.description} placeholder="e.g. RTU CABINET STEEL SHEET…" onCommit={(v) => patchExtra(x.id, { description: v })} /></td>
-              <td><TextInput aria-label={`Manufacturer, line ${i + 1}`} value={x.manufacturer} placeholder="LOCAL" onCommit={(v) => patchExtra(x.id, { manufacturer: v })} /></td>
-              <td><TextInput aria-label={`Model, line ${i + 1}`} value={x.model} onCommit={(v) => patchExtra(x.id, { model: v })} /></td>
-              <td className="num"><NumberInput aria-label={`Quantity, line ${i + 1}`} min={0} value={x.qty} onCommit={(v) => patchExtra(x.id, { qty: Math.max(0, v) })} /></td>
+              <td data-label="Item No."><TextInput aria-label={`Item no., line ${i + 1}`} value={x.item_no} placeholder="1 / FAN01" onCommit={(v) => patchExtra(x.id, { item_no: v })} /></td>
+              <td data-label="Description"><TextInput aria-label={`Description, line ${i + 1}`} value={x.description} placeholder="e.g. RTU CABINET STEEL SHEET…" onCommit={(v) => patchExtra(x.id, { description: v })} /></td>
+              <td data-label="Manufacturer"><TextInput aria-label={`Manufacturer, line ${i + 1}`} value={x.manufacturer} placeholder="LOCAL" onCommit={(v) => patchExtra(x.id, { manufacturer: v })} /></td>
+              <td data-label="Model"><TextInput aria-label={`Model, line ${i + 1}`} value={x.model} onCommit={(v) => patchExtra(x.id, { model: v })} /></td>
+              <td className="num" data-label="Qty"><NumberInput aria-label={`Quantity, line ${i + 1}`} min={0} value={x.qty} onCommit={(v) => patchExtra(x.id, { qty: Math.max(0, v) })} /></td>
               <td><button type="button" className="lib-mini" title="Remove" aria-label={`Remove line ${i + 1}`} onClick={() => removeExtra(x.id)}>✕</button></td>
             </tr>
           ))}

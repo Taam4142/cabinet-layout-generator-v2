@@ -87,6 +87,7 @@ export default function App() {
   }, again), [commit]);
   const [selections, setSelections] = useState<Selection[]>([]);
   const [alignEnabled, setAlignEnabled] = useState(true); // rail-snap on drag
+  const [pane, setPane] = useState<"parts" | "drawing" | "details">("drawing"); // a small screen shows one of the three
   const [zoom, setZoom] = useState(0.45); // px per mm (fit-to-view overrides on load)
   const [fitNonce, setFitNonce] = useState(0);
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
@@ -112,10 +113,13 @@ export default function App() {
   const cleanSnap = useMemo(() => snapshotOf(cleanDoc, sharedKeys), [cleanDoc, sharedKeys]);
   const dirty = snapshot !== cleanSnap;
 
+  /** Another layout comes into the editor: all of it in sight. */
+  const showNew: typeof reset = (d) => { reset(d); setFitNonce((n) => n + 1); setPane("drawing"); };
+
   // cloud project state + handlers (open/save/duplicate/folders/history)
   const cloud = useCloudProjects({
     auth, ready, doc, shared: catalog.store, sharedKeys, dirty,
-    reset, rewrite, setSelections, setStatus, setCleanDoc,
+    reset: showNew, rewrite, setSelections, setStatus, setCleanDoc,
   });
 
   // browser leave-warning while dirty (close tab / back / reload)
@@ -228,7 +232,7 @@ export default function App() {
     setInsertFor(null);
     if (!r) { setStatus({ kind: "error", message: "Nothing was put in: the part, or the one beside it, is gone.", edit: true }); return; }
     set(r.model);
-    setSelections([{ id: r.ids[0], kind: "element" }]);
+    showAdded({ id: r.ids[0], kind: "element" });
   }
 
   function doAddSet(spec: SetSpec) {
@@ -239,17 +243,18 @@ export default function App() {
     });
     settle(m2, { id, kind: "group" }, set);
   }
+  function showAdded(s: Selection) { setSelections([s]); setPane("drawing"); }
   /** Something new was added: put it on a free place and select it. `put` makes the edit. */
   function settle(m: LayoutModel, added: Selection, put: (m: LayoutModel) => void, lib = library) {
     const free = toFreeSpot(m, lib, added.id, selections.length === 1 ? selections[0].id : null);
     put(free ?? m);
-    setSelections([added]);
+    showAdded(added);
     if (!free) setStatus({ kind: "error", message: "No free place on the plate for this. It is at the top left now, on top of other things.", edit: true });
   }
   function doAddDuct(orientation: "horizontal" | "vertical") {
     const { model: m2, id } = addDuct(model, orientation);
     set(m2);
-    setSelections([{ id, kind: "duct" }]);
+    showAdded({ id, kind: "duct" });
   }
   /** A new plate size. It asks first if ducts touch the edge that moves. */
   function resizeThePlate(size: Partial<LayoutModel["plate"]>) {
@@ -479,11 +484,16 @@ export default function App() {
     }
   }
 
+  function showMistakes() {
+    setPane("details");
+    requestAnimationFrame(() => document.getElementById("validation")?.scrollIntoView()); // the list has to be there first
+  }
+
   return (
-    <div className="app">
+    <div className="app" data-pane={pane}>
       <Toolbar
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} onCloseMessage={() => setStatus({ kind: "idle" })} busy={busy}
-        mistakes={mistakes(issues)} onMistakes={() => document.getElementById("validation")?.scrollIntoView()}
+        mistakes={mistakes(issues)} onMistakes={showMistakes}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
@@ -539,6 +549,14 @@ export default function App() {
         deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
         onInsertFor={setInsertFor}
       />
+
+      <nav className="panes" aria-label="Show">
+        {([["parts", "Parts"], ["drawing", "Drawing"], ["details", "Details"]] as const).map(([p, label]) => (
+          <button key={p} type="button" aria-pressed={pane === p} onClick={() => setPane(p)}>
+            {label}{p === "details" && selections.length > 0 && <span title="Something is selected"> •</span>}
+          </button>
+        ))}
+      </nav>
 
       {partNow?.result && (
         <UploadModal key={upload.of - upload.rest.length} result={partNow.result} defaultName={partNow.file.name.replace(/\.dxf$/i, "")}
