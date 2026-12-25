@@ -42,7 +42,7 @@ const texts = (m: LayoutModel) => tagsOn(m).map((t) => t.text).sort();
 /** Two rows of 200 mm between ducts, with wide and narrow parts, relays and terminal strips. */
 const panel = (() => {
   let m = [0, 240, 480].reduce(duct, newModel("T"));
-  m = put(put(put(m, "mcp_2p", "QF01", 70, 100), "fuse_holder", "F101", 106.1, 107), "plc_idec_FC6A_D16", "PLC01", 130, 90);
+  m = put(put(put(m, "mcp_2p", "QF01", 70, 100), "term_fuse_holder", "F101", 106.1, 107), "plc_idec_FC6A_D16", "PLC01", 130, 90);
   m = set(set(m, RELAY, 12, "K1", 70, 340), TERMINAL, 12, "B101", 270, 355);
   return set(set(m, TERMINAL, 13, "1", 400, 355), TERMINAL, 13, "1", 468.9, 355); // two strips that touch
 })();
@@ -52,8 +52,8 @@ describe("tags on paper", () => {
     const tags = tagsOn(panel, paper);
     expect(tags).toHaveLength(3 + 12 + 2 + 2 + 2);
     for (const t of tags) {
-      expect(t.mm, t.text).toBeGreaterThanOrEqual(0.85); // 0.4 mm before, terminals 0.2 mm
-      expect(t.mm, t.text).toBeLessThan(1.31);
+      expect(t.mm, t.text).toBeGreaterThan(0.6); // 0.4 mm before, terminals 0.2 mm; F101 on A4 is the smallest
+      expect(t.mm, t.text).toBeLessThan(0.81);
     }
     const parts = placedBoxes(panel, LIB).map((p) => p.box);
     tags.forEach((t, i) => {
@@ -64,17 +64,17 @@ describe("tags on paper", () => {
   it("flat on a wide part, upright on a narrow one; K1 and K12 look the same", () => {
     const tags = tagsOn(panel), look = (t: typeof tags[number]) => `${t.upright ? "upright" : "flat"} ${t.mm.toFixed(2)}`;
     const of = (text: string) => look(tags.find((t) => t.text === text)!);
-    expect([of("QF01"), of("PLC01"), of("F101")]).toEqual(["flat 1.30", "flat 1.30", "upright 1.30"]);
-    expect(new Set(tags.filter((t) => t.text.startsWith("K")).map(look))).toEqual(new Set(["upright 1.30"]));
+    expect([of("QF01"), of("PLC01"), of("F101")]).toEqual(["flat 0.80", "flat 0.80", "upright 0.80"]);
+    expect(new Set(tags.filter((t) => t.text.startsWith("K")).map(look)).size).toBe(1);
   });
 
   it("one long name doesn't make its neighbours small", () => {
     const row = duct(newModel("T"), 215); // 45 mm above the relays
     const m = put(put(put(row, RELAY, "WATER LEVEL RELAY 1", 100, 300), RELAY, "K1", 115.6, 300), RELAY, "K2", 131.2, 300);
-    expect(tagsOn(m).filter((t) => t.text.length === 2).map((t) => t.mm > 0.85)).toEqual([true, true]);
+    expect(tagsOn(m).filter((t) => t.text.length === 2).map((t) => t.mm.toFixed(2))).toEqual(["0.80", "0.80"]);
   });
 
-  it("the text of a marker plate fills its plate", () => {
+  it("the text of a marker plate stays inside its plate", () => {
     const lib: Library = { lbl: { lib_key: "lbl", source: "rect", name: "", width_mm: 9.5, height_mm: 43.2, label_plate: true } as RectLibItem };
     const size = (tag: string) => {
       const r = addElement(newModel("T"), "lbl", lib, 100, 300);
@@ -82,9 +82,9 @@ describe("tags on paper", () => {
       expect(turn).toBe("-90");
       return +em;
     };
-    expect(size("AC-L") * 0.716).toBeCloseTo(0.75 * 9.5, 2);
+    expect(size("AC-L") * 0.716 * 0.162).toBeCloseTo(0.8, 2);
     expect(size("WARNING-LAMP") * 0.62 * 12).toBeCloseTo(0.92 * 43.2, 2); // as long as the plate allows
-    expect(size("ตู้ที่ 1")).toBe(size("ตที 1")); // marks take no width
+    expect(size("ตู้ควบคุมปั๊มน้ำ")).toBe(size("ตควบคมปมนา")); // marks take no width
   });
 });
 
@@ -108,7 +108,8 @@ describe("a terminal strip on paper", () => {
     expect(row.map((t) => t.text)).toEqual(["1", "13", "1", "13"]);
     expect(row[2].box.x - (row[1].box.x + row[1].box.w)).toBeGreaterThan(0.4 * row[1].em);
   });
-  it("every number where first and last don't say it all: steps of 2, pairs, names, wide blocks", () => {
+  it("every number where first and last don't say it all: L1 L2 L3, steps of 2, pairs, names, wide blocks", () => {
+    expect(texts(set(plain, TERMINAL, 3, "L1", 100, 300))).toEqual(["L1", "L2", "L3"]);
     expect(texts(set(plain, TERMINAL, 4, "1", 100, 300, 2))).toEqual(["1", "3", "5", "7"]);
     expect(tagsOn(set(plain, TERMINAL, 2, "1", 100, 300)).map((t) => [t.text, t.upright])).toEqual([["1", false], ["2", false]]);
     expect(texts(["L", "N", "PE"].reduce((m, t, i) => put(m, TERMINAL, t, 100 + i * 5.3, 300), plain))).toEqual(["L", "N", "PE"]);
@@ -122,7 +123,7 @@ describe("a tag without room above its part", () => {
   it("goes over the edge of the duct on a white ground, not over the text of the duct", () => {
     const m = put(put(duct(newModel("T"), 200), "mcp_2p", "QF01", 380, 243), RELAY, "K101", 420, 243); // 3 mm under the duct, below its text
     const [qf, k] = tagsOn(m);
-    expect(qf.mm).toBeCloseTo(0.85, 2);
+    expect(qf.mm).toBeCloseTo(0.8, 2);
     expect(k.mm).toBeGreaterThan(0.5);
     for (const { box } of [qf, k]) {
       expect(box.y).toBeGreaterThan(220 + 0.358 * 24);

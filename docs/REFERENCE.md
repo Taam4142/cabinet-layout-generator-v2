@@ -65,8 +65,8 @@ Windows Thai font when it draws (seen on real plots: Leelawadee UI / Tahoma).
 as-built sheets. **Centring:** write the baseline (`centredBaseline`), never a `*-baseline` attribute.
 Arial everywhere. Part tags **3.5 mm** (`TAG_FONT_MM`), Terminal-blocks band **2.5 mm**
 (`TAG_FONT_TERMINAL_MM`), gap above part **2.5 mm** (`TAG_GAP_MM`) — defined in `toSvg.ts`,
-mirrored in `dxf_build.py`. **On paper (PDF/PNG) tags have a size of their own**, 0.5-1.3 mm of the sheet
-(`render/paperTags.ts`, RISK_REVIEW R6-15). Duct label = 0.6 × duct thickness. Row-dim text 16 mm. Stopper
+mirrored in `dxf_build.py`. **On paper (PDF/PNG) tags have a size of their own**, 0.8 mm of the sheet where
+that fits (`TAG_MM` in `render/paperTags.ts`, RISK_REVIEW R6-15). Duct label = 0.6 × duct thickness. Row-dim text 16 mm. Stopper
 labels 10 mm. Label-plate marker: fit-to-plate (`fitFontSize`, swapped axes for the 90° text).
 
 ---

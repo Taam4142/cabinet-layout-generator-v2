@@ -2,8 +2,8 @@
  * Part tags on PAPER (PDF, PNG). In the editor, the SVG and the DXF a tag is 3.5 mm of the cabinet and you
  * zoom in to read it. Paper can't zoom: on A3 that came out 0.4 mm high, terminal numbers 0.2 mm.
  *
- * So here a tag gets its size on the PAPER, after the engineer's as-built sheets (PLC01 1.1 mm, flat; F01 upright
- * on its narrow part). It stays in the free space above its part. A terminal strip shows its first and last number.
+ * So here a tag gets its size on the PAPER, about as on the engineer's as-built sheets: flat, or upright on a narrow
+ * part. It stays in the free space above its part. A terminal strip shows its first and last number.
  *
  * Only paper differs, on purpose, and only here: without this file page.ts prints the tags of the editor again.
  */
@@ -17,11 +17,9 @@ import { stepTag, tagsOf } from "../model/tags";
 import { esc } from "../model/xml";
 import { LABEL_FONT_MM, TAG_GAP_MM, TERMINAL_BAND, VERTICAL_TEXT_DEG } from "./toSvg";
 
-/** Height of the capitals in mm of paper: what a tag gets when there is room for it… */
-const FULL_MM = 1.3;
-/** …what is enough to stay flat (a breaker on the as-built sheets)… */
-const FLAT_MM = 0.85;
-/** …and what is too small: then the tag may leave the free space (a relay on the as-built sheets). */
+/** Height of the capitals in mm of paper (engineer, 2026-12-25: "just about 0.8 mm")… */
+const TAG_MM = 0.8;
+/** …and what is too small: then the tag may leave the free space above its part. */
 const SMALL_MM = 0.5;
 /** How far it may go over a duct then (mm of the plate). */
 const OVER_DUCT_MM = 20;
@@ -55,7 +53,7 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
     const box = { x: el.x_mm, y: el.y_mm, w: f.w, h: f.h };
     if (item.source === "rect" && item.label_plate) {
       // the text of a marker plate stays inside it, along its long side
-      const h = Math.min(em(FULL_MM), (0.92 * size.h) / (letters(el.tag) * CHAR_W), (0.75 * size.w) / CAP);
+      const h = Math.min(em(TAG_MM), (0.92 * size.h) / (letters(el.tag) * CHAR_W), (0.75 * size.w) / CAP);
       if (el.tag) texts.push(text(el.tag, box.x + f.w / 2, box.y + f.h / 2, h, "middle", el.rot_deg + VERTICAL_TEXT_DEG, true));
       continue;
     }
@@ -111,16 +109,16 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
     const gap = Math.min(TAG_GAP_MM, 0.2 * free);
 
     /** the largest letters for a space; upright only when that makes them clearly larger */
-    const fit = (high: number, max: number) => {
-      const flat = Math.min(em(max), w / (n * CHAR_W + AIR), high / CAP);
-      const upright = Math.min(em(max), (0.7 * w) / CAP, high / (n * CHAR_W));
-      return flat >= em(FLAT_MM) || flat >= 0.8 * upright ? { size: flat, upright: false } : { size: upright, upright: true };
+    const fit = (high: number) => {
+      const flat = Math.min(em(TAG_MM), w / (n * CHAR_W + AIR), high / CAP);
+      const upright = Math.min(em(TAG_MM), (0.7 * w) / CAP, high / (n * CHAR_W));
+      return flat >= 0.8 * upright ? { size: flat, upright: false } : { size: upright, upright: true };
     };
     const ways = [
-      { ...fit(free - gap - Math.min(1, gap), FULL_MM), gap, inside: false },
+      { ...fit(free - gap - Math.min(1, gap)), gap, inside: false },
       // no room: over the edge of the duct or of the plate; and with a part right above, on the part itself
-      { ...fit(over - TAG_GAP_MM - 1, FLAT_MM), gap: TAG_GAP_MM, inside: false },
-      { ...fit(0.8 * h, FLAT_MM), gap: 0, inside: true },
+      { ...fit(over - TAG_GAP_MM - 1), gap: TAG_GAP_MM, inside: false },
+      { ...fit(0.8 * h), gap: 0, inside: true },
     ];
     const way = ways.find((o) => o.size >= em(SMALL_MM)) ?? ways.reduce((a, b) => (b.size > a.size ? b : a));
     const { size, upright, inside } = way;
@@ -151,15 +149,16 @@ function roomAbove(b: Box, things: Box[], top: number): number {
 }
 
 /**
- * Three or more terminals that touch and count 1, 2, 3… become two tags, the first and the last: "1-12", as in the
- * parts list. On paper nobody sees whether they are a set or single terminals, so both count.
+ * Four or more terminals that touch and count 1, 2, 3, 4… become two tags, the first and the last: "1-12", as in the
+ * parts list. Three show all of them: L1, L2, L3. On paper nobody sees whether they are a set or single terminals,
+ * so both count.
  */
 function strips(tags: Tagged[], library: Library): Tagged[] {
   const out: Tagged[] = [];
   let run: Tagged[] = [];
   const close = () => {
     const a = run[0], z = run[run.length - 1];
-    if (run.length < 3) out.push(...run);
+    if (run.length < 4) out.push(...run);
     else {
       const w = (z.box.x + z.box.w - a.box.x) / 2;
       out.push({ ...a, box: { ...a.box, w }, end: "first" }, { ...z, box: { ...z.box, x: a.box.x + w, w }, end: "last" });

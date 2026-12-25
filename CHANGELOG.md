@@ -141,9 +141,10 @@ A set has the field **First tag** on the right, so you can change its tags witho
   1:6.16, so a part of 100 mm measured 97 mm. **To measure, use the DXF:** its A3 sheet has an exact scale.
 
 ### Changed — part tags on PDF and PNG can be read
-- **Tags are about three times larger on paper:** up to 1.3 mm high on A3 and A4, before 0.4 mm and 0.2 mm on
-  terminals. They follow the as-built sheets: flat where the part is wide enough, upright on a narrow part.
+- **Tags are about 0.8 mm high on paper**, on A3 and on A4. Before they were 0.4 mm, and 0.2 mm on terminals.
+  As on the as-built sheets they are flat where the part is wide enough, and upright on a narrow part.
 - **A terminal strip shows its first and its last number**, at its two ends. The parts list still has all of them.
+  Three terminals or fewer show every tag (L1, L2, L3).
 - Only paper is different. The editor, the shared page, the SVG and the DXF show the tags as before.
 
 ### Fixed — turned parts face the same way in the DXF as on screen

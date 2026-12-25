@@ -575,13 +575,15 @@ The engineer chose the order: lost work first. The theme: every function was rig
 ## R6-15. Part tags on paper were too small to read — ✅ FIXED (2026-12-25)
 - **Why:** a tag is 3.5 mm of the cabinet (terminals 2.5 mm). In the editor and in CAD you zoom in. A tall plate on A3 is
   drawn at about 1:6, so the tag came out 0.4 mm high and a terminal number 0.2 mm.
-- **Decision (engineer, 2026-12-25):** readable on paper, and easy to take back. So everything is in one file,
-  `render/paperTags.ts`, and in one commit. **To go back: `git revert` that commit**, nothing else depends on it.
-- **The sizes come from the as-built sheets** (A3: devices 0.9-1.1 mm, relays 0.55 mm, a tag stands upright on a narrow
-  part): 1.3 mm where there is room, flat from 0.85 mm, and below 0.5 mm the tag may leave the free space above its part.
-  Then it goes over the edge of the duct, or under another part on the part itself, with a white ground.
-- **A strip shows its first and last number.** 5 mm of a terminal are 0.8 mm on A3, no number fits. Only strips that
-  count 1, 2, 3 are shortened; steps of 2, pairs and names (L, N, PE) show every tag.
+- **Decision (engineer, 2026-12-25):** readable on paper, and easy to take back. The first try had 1.3 mm; after seeing it:
+  **"just about 0.8 mm"** (`TAG_MM`). The as-built A3 sheets have 0.9-1.1 mm for devices and 0.55 mm for relays.
+- **To go back to the tags of the editor:** in `page.ts` take `renderPlateBody(model, library)` alone and delete
+  `render/paperTags.ts`. Nothing else depends on it.
+- **How a tag finds its place:** flat, or upright where that makes it clearly larger (a narrow part). Below 0.5 mm it may
+  leave the free space above its part. Then it goes over the edge of the duct, or under another part on the part itself,
+  with a white ground.
+- **A strip shows its first and last number.** 5 mm of a terminal are 0.8 mm on A3, no number of that size fits. Only four
+  or more that count 1, 2, 3, 4 are shortened; L1 L2 L3, steps of 2, pairs and names (L, N, PE) show every tag.
 - **An exception to "the renderers must agree":** editor, SVG, shared page and DXF keep the small flat tags, also the
   DXF's A3 sheet (about 0.35 mm at 1:10). They all have zoom, and 10 mm tags were taken out of them in July 2026.
 - **Not solved:** two parts that lie on each other also have their tags on each other (the app marks both red). A very
