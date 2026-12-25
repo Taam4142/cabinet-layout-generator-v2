@@ -112,6 +112,7 @@ When/if AI is enabled, its output is **always** the validated JSON schema (SKILL
   Mutations go model→view, never read geometry back out of the canvas for export.
 - **One renderer: model → SVG.** Preview, PDF, PNG, and SVG export all share this single renderer so
   what you see is what you get. DXF is the separate deterministic assembler (ezdxf service).
+  One exception: part tags on paper (PDF/PNG) have their own size and place (`render/paperTags.ts`).
 - **Pure, testable core.** Re-flow, auto-pack, bbox/rotation math, and the coordinate transform are
   pure functions with unit tests — no Fabric or DOM dependency. The riskiest logic must be testable
   without the UI.

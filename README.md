@@ -28,7 +28,7 @@
   <img alt="TypeScript"  src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
   <img alt="Python"      src="https://img.shields.io/badge/Python-FastAPI%20%2B%20ezdxf-3776ab?logo=python&logoColor=white">
   <img alt="Supabase"    src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white">
-  <img alt="Tests"       src="https://img.shields.io/badge/tests-305%20%2B%204%20harnesses-2ea44f">
+  <img alt="Tests"       src="https://img.shields.io/badge/tests-318%20%2B%204%20harnesses-2ea44f">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
@@ -108,9 +108,9 @@ flowchart LR
   E2 --> H
 ```
 
-- **One renderer** (`model → SVG`) feeds the live preview *and* the PDF/PNG/SVG exports — they can't drift.
+- **One renderer** (`model → SVG`) feeds the live preview *and* the PDF/PNG/SVG exports — they can't drift. (On paper only the part tags get a size of their own, so that you can read them.)
 - **One coordinate transform** flips the editor's top-left origin to DXF's bottom-left, in a single place.
-- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (305 web tests + 4 service harnesses in CI).
+- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (318 web tests + 4 service harnesses in CI).
 
 ---
 

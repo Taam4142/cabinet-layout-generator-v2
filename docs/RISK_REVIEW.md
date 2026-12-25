@@ -571,3 +571,20 @@ The engineer chose the order: lost work first. The theme: every function was rig
   the DXF is for that. Not chosen: a standard scale (smaller drawing), or "1:6.16".
 - The A3 sheet in the DXF has a standard scale and stays as it was, so the two sheets differ on purpose.
 - **Guard:** `page.test.ts` ("the scale on the sheet"), also for the size.
+
+## R6-15. Part tags on paper were too small to read — ✅ FIXED (2026-12-25)
+- **Why:** a tag is 3.5 mm of the cabinet (terminals 2.5 mm). In the editor and in CAD you zoom in. A tall plate on A3 is
+  drawn at about 1:6, so the tag came out 0.4 mm high and a terminal number 0.2 mm.
+- **Decision (engineer, 2026-12-25):** readable on paper, and easy to take back. So everything is in one file,
+  `render/paperTags.ts`, and in one commit. **To go back: `git revert` that commit**, nothing else depends on it.
+- **The sizes come from the as-built sheets** (A3: devices 0.9-1.1 mm, relays 0.55 mm, a tag stands upright on a narrow
+  part): 1.3 mm where there is room, flat from 0.85 mm, and below 0.5 mm the tag may leave the free space above its part.
+  Then it goes over the edge of the duct, or under another part on the part itself, with a white ground.
+- **A strip shows its first and last number.** 5 mm of a terminal are 0.8 mm on A3, no number fits. Only strips that
+  count 1, 2, 3 are shortened; steps of 2, pairs and names (L, N, PE) show every tag.
+- **An exception to "the renderers must agree":** editor, SVG, shared page and DXF keep the small flat tags, also the
+  DXF's A3 sheet (about 0.35 mm at 1:10). They all have zoom, and 10 mm tags were taken out of them in July 2026.
+- **Not solved:** two parts that lie on each other also have their tags on each other (the app marks both red). A very
+  long name on a narrow part stays small. In the PDF you can't search for a number in the middle of a strip.
+- **Guard:** `paperTags.test.ts`: sizes on A3 and A4, no tag over a part or another tag, strips, tight rows, and that the
+  editor's tags didn't change.

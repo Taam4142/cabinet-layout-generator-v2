@@ -12,6 +12,7 @@
  */
 import type { LayoutModel, Library } from "../model/types";
 import { renderPlateBody, contentHeight, contentWidth } from "./toSvg";
+import { paperTags } from "./paperTags";
 import { sheetSpec, SHEET, type SheetLine, type SheetText } from "../model/sheet";
 import { bomSheetPages } from "../model/bomsheet";
 import { buildBom } from "../model/bom";
@@ -74,7 +75,7 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
   const offsetX = sheet.drawArea.x + (sheet.drawArea.w - drawnW) / 2;
   const offsetY = sheet.drawArea.y + (sheet.drawArea.h - drawnH) / 2;
 
-  const body = renderPlateBody(model, library);
+  const body = renderPlateBody(model, library, false) + paperTags(model, library, fit.scale);
   const svg = [
     svgOpen(fit.pageW, fit.pageH),
     frameSvg(sheet.lines, sheet.texts),

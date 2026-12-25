@@ -140,6 +140,12 @@ A set has the field **First tag** on the right, so you can change its tags witho
 - The drawing is as big on the paper as before, but that is no standard scale. The sheet said 1:6 where it was
   1:6.16, so a part of 100 mm measured 97 mm. **To measure, use the DXF:** its A3 sheet has an exact scale.
 
+### Changed — part tags on PDF and PNG can be read
+- **Tags are about three times larger on paper:** up to 1.3 mm high on A3 and A4, before 0.4 mm and 0.2 mm on
+  terminals. They follow the as-built sheets: flat where the part is wide enough, upright on a narrow part.
+- **A terminal strip shows its first and its last number**, at its two ends. The parts list still has all of them.
+- Only paper is different. The editor, the shared page, the SVG and the DXF show the tags as before.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

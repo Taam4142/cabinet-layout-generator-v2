@@ -256,7 +256,7 @@ cabinet-layout-generator/
   docs/                     ← showcase SVGs used by the README (rendered from the model)
   web/                      ← React (Vite) editor — model + view + in-browser exports
     src/model/              ← JSON layout model: types, validation, re-flow, packing, geometry  (pure, unit-tested)
-    src/render/             ← toSvg + page composer — THE single renderer (preview + PDF/PNG/SVG)
+    src/render/             ← toSvg + page composer — THE single renderer (preview + PDF/PNG/SVG); paperTags = tags on paper
     src/editor/             ← Fabric.js view bindings + upload modal + undo/redo
     src/export/             ← in-browser PDF/PNG/SVG
     src/service/            ← thin client for the ezdxf service

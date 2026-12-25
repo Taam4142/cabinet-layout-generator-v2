@@ -4,7 +4,8 @@
  * This single function feeds the live preview AND the PDF/PNG/SVG exports, so
  * "what you see is what you get" and exports never contain editor UI. (SKILL.md
  * §6/§7 invariant 1, CLAUDE.md §5 "One renderer".) The DXF path is separate
- * (the ezdxf service) but is driven by the SAME model.
+ * (the ezdxf service) but is driven by the SAME model. One exception: on paper
+ * (PDF/PNG) the part tags come from paperTags.ts, large enough to read.
  *
  * Coordinates are emitted in editor space (top-left, +y down) — which is exactly
  * SVG's own convention, so no Y flip here. The DXF assembler is the only place
@@ -138,7 +139,7 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
   return `<text x="${cx}" y="${py - TAG_GAP_MM}" font-size="${h}" text-anchor="middle">${esc(text)}</text>`;
 }
 
-function renderElement(el: Element, library: Library, stampArt: StampArt): string {
+function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean): string {
   const item = library[el.lib_key];
   if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
@@ -147,7 +148,7 @@ function renderElement(el: Element, library: Library, stampArt: StampArt): strin
   if (item.source === "rect" && item.label_plate) {
     // marker plate: tag centered + vertical, fit to the plate so a long label (e.g.
     // "WARNING-LAMP") stays inside it — length fits the height, glyph fits the width
-    const txt = el.tag
+    const txt = tags && el.tag
       ? tagText(el.tag, el.x_mm + f.w / 2, el.y_mm + f.h / 2, el.rot_deg + VERTICAL_TEXT_DEG, fitFontSize(el.tag, size.h, size.w))
       : "";
     return `<g data-id="${el.id}" data-layer="EQUIP">${body}${txt}</g>`;
@@ -155,7 +156,7 @@ function renderElement(el: Element, library: Library, stampArt: StampArt): strin
   // the real uploaded linework over the footprint rect (monochrome-plot style)
   const art = stampArt(item, el.x_mm, el.y_mm, el.rot_deg, f.w, f.h);
   // tag above the part ("in plain sight"), small + centered by category
-  const label = el.tag ? partTag(el.tag, el.x_mm, el.y_mm, f.w, tagFontMm(item.band)) : "";
+  const label = tags && el.tag ? partTag(el.tag, el.x_mm, el.y_mm, f.w, tagFontMm(item.band)) : "";
   // custom/generic placeholder: model/part-no centered inside, auto-fit to the box
   const center = item.source === "rect" && item.custom && item.name
     ? tagText(item.name, el.x_mm + f.w / 2, el.y_mm + f.h / 2, 0, fitFontSize(item.name, f.w, f.h))
@@ -187,7 +188,8 @@ function renderRowDims(model: LayoutModel): string {
   return parts.join("");
 }
 
-export function renderPlateBody(model: LayoutModel, library: Library): string {
+/** `tags: false` = without part tags: paper has its own (paperTags.ts). */
+export function renderPlateBody(model: LayoutModel, library: Library, tags = true): string {
   const { width_mm: W, height_mm: H } = model.plate;
 
   const pd = partDefs(); // define-once/use-many part artwork (R2-4)
@@ -222,7 +224,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
       // real linework for members/caps too (an uploaded terminal drawing repeats)
       parts.push(pd.stamp(library[p.lib_key], p.x_mm, p.y_mm, g.rot_deg, p.w, p.h));
       // auto-number each member in place (caps stay untagged)
-      if (p.kind === "member" && g.tag_start) {
+      if (tags && p.kind === "member" && g.tag_start) {
         parts.push(partTag(stepTag(g.tag_start, (p.index ?? 0) * g.tag_step), p.x_mm, p.y_mm, p.w, tagFontMm(item.band)));
       }
     }
@@ -230,7 +232,7 @@ export function renderPlateBody(model: LayoutModel, library: Library): string {
   }
 
   // elements
-  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp));
+  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags));
 
   // labels (stopper labels)
   for (const l of model.labels) {
