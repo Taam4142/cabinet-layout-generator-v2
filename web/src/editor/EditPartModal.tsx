@@ -8,6 +8,7 @@
 import { useState, useEffect } from "react";
 import { BANDS } from "../model/library";
 import type { LibItem } from "../model/types";
+import NumberInput from "./NumberInput";
 
 export interface PartEdit {
   name: string;
@@ -77,7 +78,7 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
 
           <label className="prow">
             <span className="plabel">Rail line (mm from top)</span>
-            <input type="number" step={0.5} value={railOffset} onChange={(e) => setRailOffset(Number(e.target.value))} />
+            <NumberInput step={0.5} value={railOffset} onCommit={setRailOffset} />
           </label>
           <p className="rail-note">
             Distance from the top edge down to the DIN-rail line — devices in a row align on this so their

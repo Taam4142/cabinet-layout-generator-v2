@@ -7,6 +7,7 @@
 import { useState, useEffect } from "react";
 import { BANDS, byName } from "../model/library";
 import type { Library } from "../model/types";
+import NumberInput from "./NumberInput";
 
 interface Props {
   library: Library;
@@ -69,8 +70,7 @@ export default function InsertModal({ library, anchorName, onInsert, onCancel }:
 
         <label className="prow">
           <span className="plabel">Quantity</span>
-          <input type="number" min={1} value={count}
-            onChange={(e) => setCount(Math.max(1, parseInt(e.target.value) || 1))} />
+          <NumberInput min={1} value={count} onCommit={(v) => setCount(Math.max(1, Math.floor(v)))} />
         </label>
 
         <div className="modal-actions">

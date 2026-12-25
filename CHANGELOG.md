@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — typing in a field
+- **A number field can be emptied.** Deleting the 70 in "X (mm)" and typing 150 gave 7150, and a minus was ignored.
+  Every number and text now counts when you press Enter or leave the field; Esc puts the old one back. The same for
+  the name of the layout, the lists in the BOM window, the count of a set and the rail line.
+- **One field is one Undo step.** Undo went back letter by letter, and after 100 letters the older steps were gone.
+  Holding an arrow key is one step too, on the drawing and in a number field.
+- **A number that can't be is refused with a reason:** "This must be more than 0. It stays 800." It used to be ignored
+  without a word, and a count of 2.5 became 2.
+- Typing in the X or Y of a stopper moves its label plate too, like dragging does.
+- Half a word in a field is kept in the safety copy when the tab closes.
+- With 500 parts every letter took about half a second. Typing doesn't redraw the plate any more.
+
 ### Fixed — Undo belongs to the layout you have open
 - **Undo no longer goes back past "Open" or "New".** It used to bring back the layout that was open before,
   and Save then wrote that one over the layout you had just opened, without a question.

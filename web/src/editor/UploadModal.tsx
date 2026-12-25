@@ -8,6 +8,7 @@
 import { useState, useEffect } from "react";
 import { BANDS } from "../model/library";
 import type { UploadResult } from "../service/dxfClient";
+import NumberInput from "./NumberInput";
 
 /** BOM part data captured at upload (all optional — blank stays "-" in the BOM). */
 export interface BomMeta {
@@ -67,7 +68,7 @@ export default function UploadModal({ result, defaultName, canShare, onConfirm, 
 
         <label className="prow">
           <span className="plabel">Rail line (mm from top)</span>
-          <input type="number" step={0.5} value={railOffset} onChange={(e) => setRailOffset(Number(e.target.value))} />
+          <NumberInput step={0.5} value={railOffset} onCommit={setRailOffset} />
         </label>
         <p className="rail-note">
           {result.rail_from_origin

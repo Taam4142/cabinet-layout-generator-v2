@@ -194,6 +194,7 @@
 .pval { display: flex; align-items: center; gap: 6px; }
 .prow input[type="text"], .prow input[type="number"] { width: 110px; font-size: 12px; padding: 3px 5px; }
 .pval select { max-width: 150px; font-size: 12px; }
+.refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
 .pval .ro { color: #111; }
 .pval button { font-size: 11px; padding: 2px 7px; border: 1px solid #ccc; background: #f4f4f4; border-radius: 4px; cursor: pointer; }
 .panel button.danger { font-size: 12px; padding: 6px 12px; border: 1px solid #c00; background: #fff; color: #c00; border-radius: 5px; cursor: pointer; }

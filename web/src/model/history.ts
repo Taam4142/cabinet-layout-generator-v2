@@ -14,9 +14,10 @@ export const HISTORY_CAP = 100; // bounds memory
 /** A new history: nothing to undo. */
 export const startHistory = <T>(present: T): History<T> => ({ past: [], present, future: [] });
 
-/** One more step. The same object again is not a step. */
-export function commitStep<T>(h: History<T>, next: T): History<T> {
+/** One more step. The same object again is not a step. `again`: it goes on with the step before (a held arrow key). */
+export function commitStep<T>(h: History<T>, next: T, again = false): History<T> {
   if (next === h.present) return h;
+  if (again && h.past.length > 0) return { ...h, present: next, future: [] };
   return { past: [...h.past, h.present].slice(-HISTORY_CAP), present: next, future: [] };
 }
 

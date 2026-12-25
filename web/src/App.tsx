@@ -29,10 +29,11 @@ import {
   type EntityKind,
 } from "./model/edit";
 import { useHistory } from "./editor/useHistory";
+import { finishTyping } from "./editor/finishTyping";
 import FabricStage, { type Selection } from "./editor/FabricStage";
 import Toolbar from "./editor/Toolbar";
 import LibrarySidebar, { type Upload, type SetSpec } from "./editor/LibrarySidebar";
-import PropertiesPanel, { type InsertTarget } from "./editor/PropertiesPanel";
+import PropertiesPanel, { type InsertTarget, type SetModel } from "./editor/PropertiesPanel";
 import NumberInput from "./editor/NumberInput";
 import OpenDialog from "./editor/OpenDialog";
 import UploadModal, { type BomMeta } from "./editor/UploadModal";
@@ -61,11 +62,11 @@ export default function App() {
   // a shared part comes from the catalog, also when a file brought a copy: Save doesn't store that copy
   const library = useMemo<Library>(() => ({ ...parts, ...sharedLib }), [sharedLib, parts]);
   const isAdmin = auth.profile?.is_admin === true;
-  /** Edit the drawing: one Undo step. */
-  const set = useCallback((next: LayoutModel | ((m: LayoutModel) => LayoutModel)) => commit((d) => {
+  /** Edit the drawing: one Undo step, or with `again` a part of the step before (a held arrow key). */
+  const set = useCallback<SetModel>((next, again) => commit((d) => {
     const m = typeof next === "function" ? next(d.model) : next;
     return m === d.model ? d : { ...d, model: m };
-  }), [commit]);
+  }, again), [commit]);
   const [selections, setSelections] = useState<Selection[]>([]);
   const [alignEnabled, setAlignEnabled] = useState(true); // rail-snap on drag
   const [zoom, setZoom] = useState(0.45); // px per mm (fit-to-view overrides on load)
@@ -100,12 +101,16 @@ export default function App() {
   });
 
   // browser leave-warning while dirty (close tab / back / reload)
+  const dirtyNow = useRef(dirty);
+  useEffect(() => { dirtyNow.current = dirty; });
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const warn = (e: BeforeUnloadEvent) => {
+      finishTyping(); // half a word in a field is unsaved work too
+      if (dirtyNow.current) { e.preventDefault(); e.returnValue = ""; }
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, []);
 
   // safety copy of unsaved work on this computer; offered at the next start after a crash or a refresh
   const userId = auth.profile?.id ?? null;
@@ -137,15 +142,15 @@ export default function App() {
     if (!cloudEnabled) setCleanDoc(doc);
   }
 
-  const renameProject = (name: string) => set({ ...model, project: { ...model.project, name } });
+  const renameProject = (name: string) => set((m) => ({ ...m, project: { ...m.project, name } }));
 
   /** New row height, from the panel or from the box on the drawing. */
   const lastRowEdit = useRef<RowHeightEdit | null>(null);
-  function doRowHeight(index: number, v: number) {
+  function doRowHeight(index: number, v: number, again: boolean) {
     const problem = rowHeightProblem(model, index, v, rowMode);
     if (problem) { setStatus({ kind: "error", message: problem }); return; }
     lastRowEdit.current = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
-    set(lastRowEdit.current.after);
+    set(lastRowEdit.current.after, again);
   }
   const rowEditHeight = rowEdit && detectRows(model)[rowEdit.index]?.height;
 
@@ -224,8 +229,8 @@ export default function App() {
     set(m);
     setSelections([]);
   }
-  /** Move every selected object by (dx,dy) mm — arrow-key nudge. */
-  function nudge(dx: number, dy: number) {
+  /** Move every selected object by (dx,dy) mm — arrow-key nudge. Holding the key is one Undo step. */
+  function nudge(dx: number, dy: number, held: boolean) {
     if (selections.length === 0) return;
     let m = model;
     const r = (n: number) => +n.toFixed(2);
@@ -242,7 +247,7 @@ export default function App() {
       else if (s.kind === "group") { const g = m.groups.find((x) => x.id === s.id); if (g) m = updateGroup(m, s.id, { x_mm: r(g.x_mm + dx), y_mm: r(g.y_mm + dy) }); }
       else if (s.kind === "label") { const l = m.labels.find((x) => x.id === s.id); if (l) m = updateLabel(m, s.id, { dx_mm: r(l.dx_mm + dx), dy_mm: r(l.dy_mm + dy) }); }
     }
-    set(m);
+    set(m, held);
   }
 
   useEffect(() => {
@@ -259,7 +264,7 @@ export default function App() {
       else if (arrows[e.key] && selections.length) {
         e.preventDefault();
         const stepMm = e.shiftKey ? 10 : 1; // Shift = coarse (10mm), otherwise 1mm
-        nudge(arrows[e.key][0] * stepMm, arrows[e.key][1] * stepMm);
+        nudge(arrows[e.key][0] * stepMm, arrows[e.key][1] * stepMm, e.repeat);
       } else if (e.key === "Escape" && selections.length) {
         setSelections([]);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
@@ -316,8 +321,8 @@ export default function App() {
   }
 
   /** Edit a part that only this layout has: one Undo step. */
-  function editPart(libKey: string, f: (i: LibItem) => LibItem) {
-    commit((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: f(d.parts[libKey]) } } : d));
+  function editPart(libKey: string, f: (i: LibItem) => LibItem, again?: boolean) {
+    commit((d) => (d.parts[libKey] ? { ...d, parts: { ...d.parts, [libKey]: f(d.parts[libKey]) } } : d), again);
   }
   /** Place a part made for this layout (custom part, label plate): drawing + part in one Undo step. */
   function setWithPart(m: LayoutModel, item: LibItem) {
@@ -483,7 +488,7 @@ export default function App() {
       {showBom && (
         <BomModal model={model} library={library} paper={paper}
           extras={model.bom_extras ?? []}
-          onChangeExtras={(ex) => set({ ...model, bom_extras: ex })}
+          onChangeExtras={(change) => set((m) => ({ ...m, bom_extras: change(m.bom_extras ?? []) }))}
           onClose={() => setShowBom(false)} />
       )}
 
@@ -505,7 +510,7 @@ export default function App() {
       {rowEdit && rowEditHeight != null && (
         <NumberInput className="rowedit" autoFocus step={5} value={rowEditHeight} aria-label={`Row ${rowEdit.index + 1} height (mm)`}
           style={{ left: rowEdit.x, top: rowEdit.y }} onFocus={(e) => e.target.select()}
-          onCommit={(v) => doRowHeight(rowEdit.index, v)} onDone={() => setRowEdit(null)} />
+          onCommit={(v, again) => doRowHeight(rowEdit.index, v, again)} onDone={() => setRowEdit(null)} />
       )}
 
       {cloud.projectsOpen && (

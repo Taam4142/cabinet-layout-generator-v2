@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { commitStep, redoStep, rewriteSteps, startHistory, undoStep, HISTORY_CAP } from "./history";
 
-const run = (...steps: string[]) => steps.reduce(commitStep<string>, startHistory("opened"));
+const run = (...steps: string[]) => steps.reduce((h, s) => commitStep(h, s), startHistory("opened"));
 
 describe("undo history", () => {
   it("goes back and forward one step at a time", () => {
@@ -26,6 +26,17 @@ describe("undo history", () => {
   it("the same state again is not a step", () => {
     const h = run("a");
     expect(commitStep(h, "a")).toBe(h);
+  });
+
+  it("a held key is one step, however long it is held", () => {
+    let h = run("renamed", "x 71");
+    for (const s of ["x 72", "x 73", "x 74"]) h = commitStep(h, s, true);
+    expect(h.present).toBe("x 74");
+    expect(undoStep(h).present).toBe("renamed");
+  });
+
+  it("a held key never changes what was opened", () => {
+    expect(undoStep(commitStep(startHistory("opened"), "x 71", true)).present).toBe("opened");
   });
 
   it("keeps a limited number of steps, the newest ones", () => {

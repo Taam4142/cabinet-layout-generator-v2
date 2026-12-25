@@ -590,3 +590,15 @@ The engineer chose the order: lost work first. The theme: every function was rig
   long name on a narrow part stays small. In the PDF you can't search for a number in the middle of a strip.
 - **Guard:** `paperTags.test.ts`: sizes on A3 and A4, no tag over a part or another tag, strips, tight rows, and that the
   editor's tags didn't change.
+
+## R6-16. Every letter in a field was an edit of the drawing — ✅ FIXED (2026-12-25)
+- **Why:** the fields wrote straight into the model. An empty number field is no number, so the old one came back and
+  the next digits landed behind it (7150). Every letter was an Undo step, and the history holds 100. With 500 parts every
+  letter also meant a new drawing and all checks, about 0.5 s.
+- **Fix:** `TextInput` / `NumberInput` everywhere (they existed since R6-3, for the row heights): a value counts on Enter
+  or on leaving the field. `commitStep(…, again)` joins the steps of a held key.
+- **What this kind of field can break, and what is done about it:** (1) the panel shows another part before the field has
+  finished: every part's fields have its id as `key`, so a field finishes for the part it was made for, and it changes the
+  drawing as it is then, not as it was (`set` takes a function). (2) Leaving the page or saving while you type:
+  `finishTyping` lets the field count first.
+- **Guard:** `history.test.ts`, `numberRule.test.ts`; the behaviour on the screen is in the real-use test (21a-25e).

@@ -11,6 +11,7 @@ import type { Library } from "../model/types";
 import type { UploadResult } from "../service/dxfClient";
 import type { SharedParts } from "../store/sharedParts";
 import NoAnswer from "../lib/NoAnswer";
+import NumberInput from "./NumberInput";
 import PartSelect from "./PartSelect";
 
 export type Upload =
@@ -127,7 +128,7 @@ export default function LibrarySidebar({
         <div className="band-name">Add a set</div>
         <PartSelect library={library} value={spec.libKey} none="— choose a part —" label="Part of the set" onChange={setSetLibKey} />
         <div className="addset-row">
-          <label>× <input type="number" min={1} value={setCount} onChange={(e) => setSetCount(Math.max(1, parseInt(e.target.value) || 1))} /></label>
+          <label>× <NumberInput min={1} aria-label="Parts in the set" value={setCount} onCommit={(v) => setSetCount(Math.max(1, Math.floor(v)))} /></label>
           <label>tag <input type="text" value={setTagStart} onChange={(e) => setSetTagStart(e.target.value)} placeholder="B101" /></label>
         </div>
         {/* optional caps flanking the run (e.g. an end cover on a terminal strip) */}

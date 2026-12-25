@@ -4,8 +4,9 @@
  * App.tsx (ROADMAP #8). Selection-derived values, rows and validation are computed
  * here; the model, library and selection state live in App.
  */
-import { useMemo, useRef } from "react";
-import type { Library, LibItem, RectLibItem, LayoutModel } from "../model/types";
+import { Fragment, useMemo, useRef, useState } from "react";
+import type { Library, LibItem, RectLibItem, LayoutModel, Element, Duct, Group } from "../model/types";
+import { refusal, type NumberRule } from "../model/numberRule";
 import { STOPPER_BANDS } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
 import type { Issue } from "../model/validate";
@@ -15,7 +16,7 @@ import { drawable } from "../model/resolve";
 import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import {
-  updateElement, updateDuct, updateGroup, updateLabel,
+  updateElement, updateDuct, updateGroup, updateLabel, moveEntity,
   setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate, replacePart,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
@@ -27,21 +28,24 @@ import PartSelect from "./PartSelect";
 
 export interface InsertTarget { kind: "element" | "group"; id: string; name: string }
 
+/** Edit the drawing: one Undo step, or with `again` a part of the step before (a held arrow key). */
+export type SetModel = (next: LayoutModel | ((m: LayoutModel) => LayoutModel), again?: boolean) => void;
+
 interface Props {
   model: LayoutModel;
   library: Library;
   /** what `validate` found, mistakes first */
   issues: Issue[];
-  set: (m: LayoutModel) => void;
+  set: SetModel;
   /** Edit a library part in this layout. */
-  editPart: (libKey: string, f: (i: LibItem) => LibItem) => void;
+  editPart: (libKey: string, f: (i: LibItem) => LibItem, again?: boolean) => void;
   /** `set`, together with a new part made for this layout: one Undo step. */
   setWithPart: (m: LayoutModel, item: LibItem) => void;
   selections: Selection[];
   setSelections: (s: Selection[]) => void;
   rowMode: RowResizeMode;
   setRowMode: (m: RowResizeMode) => void;
-  onRowHeight: (index: number, height: number) => void;
+  onRowHeight: (index: number, height: number, again: boolean) => void;
   deleteSelected: () => void;
   sharedKeys: ReadonlySet<string>;
   isAdmin: boolean;
@@ -70,6 +74,19 @@ export default function PropertiesPanel({
   const selRun = selGroup && groupLayout(selGroup, library); // null: it can't be drawn
   const selRed = !!selGroup && marks(model, library).some((m) => m.id === selGroup.id); // it or a cap of it
   const fitted = selDuct ? fitDuctWidth(model, selDuct.id) : model; // the same model: no room to fit it into
+
+  // Change what is selected. A field may finish when something else is selected already (see useTyped),
+  // so these take the drawing as it is then, and the fields of each thing have its id as `key`.
+  const patchEl = (id: string, p: Partial<Element>, again?: boolean) => set((m) => updateElement(m, id, p), again);
+  const patchDuct = (id: string, p: Partial<Duct>, again?: boolean) => set((m) => updateDuct(m, id, p), again);
+  const patchGroup = (id: string, p: Partial<Group>, again?: boolean) => set((m) => updateGroup(m, id, p), again);
+  /** With its label plate, like dragging. */
+  const moveEl = (id: string, to: { x?: number; y?: number }, again: boolean) => set((m) => {
+    const e = m.elements.find((x) => x.id === id);
+    return e ? moveEntity(m, "element", id, to.x ?? e.x_mm, to.y ?? e.y_mm) : m;
+  }, again);
+  const patchPlate = (p: Partial<LayoutModel["plate"]>) => set((m) => ({ ...m, plate: { ...m.plate, ...p } }));
+  const patchProject = (p: Partial<LayoutModel["project"]>) => set((m) => ({ ...m, project: { ...m.project, ...p } }));
 
   function rotateSelected() {
     if (!single || (single.kind !== "element" && single.kind !== "group")) return;
@@ -114,20 +131,20 @@ export default function PropertiesPanel({
           <button type="button" className="danger" onClick={deleteSelected}>Delete {selections.length} objects</button>
         </>
       ) : selEl ? (
-        <>
+        <Fragment key={selEl.id}>
           <h3>Element</h3>
           <BadPart model={model} library={library} libKey={selEl.lib_key} set={set} />
           {(() => {
             const it = library[selEl.lib_key];
             if (!it) return null;
             if (it.source === "rect" && it.custom) {
-              const edit = (f: (i: RectLibItem) => RectLibItem) => editPart(selEl.lib_key, (i) => f(i as RectLibItem));
+              const edit = (f: (i: RectLibItem) => RectLibItem, again?: boolean) => editPart(selEl.lib_key, (i) => f(i as RectLibItem), again);
               const open = sizeUnconfirmed(it);
               return (
                 <>
                   <Field label="Part No" value={it.name} onChange={(v) => edit((i) => ({ ...i, name: v }))} />
-                  <Num label="Width (mm)" value={it.width_mm} onChange={(v) => v > 0 && edit((i) => withCustomSize(i, { width_mm: v }))} />
-                  <Num label="Height (mm)" value={it.height_mm} onChange={(v) => v > 0 && edit((i) => withCustomSize(i, { height_mm: v }))} />
+                  <Num label="Width (mm)" above={0} value={it.width_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { width_mm: v }), again)} />
+                  <Num label="Height (mm)" above={0} value={it.height_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { height_mm: v }), again)} />
                   <Row label="Size confirmed">
                     <input type="checkbox" aria-label="Size confirmed" checked={!open} onChange={(e) => edit((i) => withSizeConfirmed(i, e.target.checked))} />
                   </Row>
@@ -137,11 +154,11 @@ export default function PropertiesPanel({
             }
             return <Row label="Library"><span className="ro">{it.name}</span></Row>;
           })()}
-          <Field label="Tag" value={selEl.tag} onChange={(v) => set(updateElement(model, selEl.id, { tag: v }))} />
-          <Num label="X (mm)" value={selEl.x_mm} onChange={(v) => set(updateElement(model, selEl.id, { x_mm: v }))} />
-          <Num label="Y (mm)" value={selEl.y_mm} onChange={(v) => set(updateElement(model, selEl.id, { y_mm: v }))} />
-          <Num label="Gap before (mm)" value={selEl.gap_before_mm} step={0.1} onChange={(v) => set(updateElement(model, selEl.id, { gap_before_mm: v }))} />
-          <Num label="Duct clearance (mm)" value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v) => set(updateElement(model, selEl.id, { clearance_to_duct_mm: v }))} />
+          <Field label="Tag" value={selEl.tag} onChange={(v) => patchEl(selEl.id, { tag: v })} />
+          <Num label="X (mm)" value={selEl.x_mm} onChange={(x, again) => moveEl(selEl.id, { x }, again)} />
+          <Num label="Y (mm)" value={selEl.y_mm} onChange={(y, again) => moveEl(selEl.id, { y }, again)} />
+          <Num label="Gap before (mm)" min={0} value={selEl.gap_before_mm} step={0.1} onChange={(v, again) => patchEl(selEl.id, { gap_before_mm: v }, again)} />
+          <Num label="Duct clearance (mm)" min={0} value={selEl.clearance_to_duct_mm} step={0.5} onChange={(v, again) => patchEl(selEl.id, { clearance_to_duct_mm: v }, again)} />
           <Row label="Rotation"><span className="ro">{selEl.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {selItem && (
             <PartFieldset key={selEl.lib_key} item={selItem} bom={!selIsLabel} shared={sharedKeys.has(selEl.lib_key)}
@@ -162,15 +179,15 @@ export default function PropertiesPanel({
             <button type="button" onClick={() => addPartLabel("element", selEl.id)}>+ Label</button>
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
-        </>
+        </Fragment>
       ) : selDuct ? (
-        <>
+        <Fragment key={selDuct.id}>
           <h3>Wire duct</h3>
-          <Num label="X (mm)" value={selDuct.x_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { x_mm: v }))} />
-          <Num label="Y (mm)" value={selDuct.y_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { y_mm: v }))} />
-          <Num label="Length (mm)" value={selDuct.length_mm} onChange={(v) => v > 0 && set(updateDuct(model, selDuct.id, { length_mm: v }))} />
-          <Num label="Width (mm)" value={selDuct.width_mm} onChange={(v) => v > 0 && set(updateDuct(model, selDuct.id, { width_mm: v }))} />
-          <Num label="Label H (mm)" value={selDuct.label_h_mm} onChange={(v) => set(updateDuct(model, selDuct.id, { label_h_mm: v }))} />
+          <Num label="X (mm)" value={selDuct.x_mm} onChange={(v, again) => patchDuct(selDuct.id, { x_mm: v }, again)} />
+          <Num label="Y (mm)" value={selDuct.y_mm} onChange={(v, again) => patchDuct(selDuct.id, { y_mm: v }, again)} />
+          <Num label="Length (mm)" above={0} value={selDuct.length_mm} onChange={(v, again) => patchDuct(selDuct.id, { length_mm: v }, again)} />
+          <Num label="Width (mm)" above={0} value={selDuct.width_mm} onChange={(v, again) => patchDuct(selDuct.id, { width_mm: v }, again)} />
+          <Num label="Label H (mm)" above={0} value={selDuct.label_h_mm} onChange={(v, again) => patchDuct(selDuct.id, { label_h_mm: v }, again)} />
           <div className="panel-actions">
             {selDuct.rot_deg % 180 === 0 && (
               <button type="button" disabled={fitted === model} onClick={() => set(fitted)}
@@ -178,17 +195,17 @@ export default function PropertiesPanel({
             )}
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
-        </>
+        </Fragment>
       ) : selGroup ? (
-        <>
+        <Fragment key={selGroup.id}>
           <h3>Set ×{selGroup.count}</h3>
           <BadPart model={model} library={library} libKey={selGroup.lib_key} set={set} />
           {library[selGroup.lib_key] && <Row label="Library"><span className="ro">{library[selGroup.lib_key].name}</span></Row>}
-          <Field label="First tag" value={selGroup.tag_start ?? ""} onChange={(v) => set(updateGroup(model, selGroup.id, { tag_start: v || null }))} />
-          <Num label="X (mm)" value={selGroup.x_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, x_mm: v } : g) })} />
-          <Num label="Y (mm)" value={selGroup.y_mm} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, y_mm: v } : g) })} />
-          <Num label="Count" value={selGroup.count} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, count: Math.max(1, Math.floor(v)) } : g) })} />
-          <Num label="Internal gap (mm)" value={selGroup.internal_gap_mm} step={0.1} onChange={(v) => set({ ...model, groups: model.groups.map((g) => g.id === selGroup.id ? { ...g, internal_gap_mm: v } : g) })} />
+          <Field label="First tag" value={selGroup.tag_start ?? ""} onChange={(v) => patchGroup(selGroup.id, { tag_start: v || null })} />
+          <Num label="X (mm)" value={selGroup.x_mm} onChange={(v, again) => patchGroup(selGroup.id, { x_mm: v }, again)} />
+          <Num label="Y (mm)" value={selGroup.y_mm} onChange={(v, again) => patchGroup(selGroup.id, { y_mm: v }, again)} />
+          <Num label="Count" min={1} whole value={selGroup.count} onChange={(v, again) => patchGroup(selGroup.id, { count: v }, again)} />
+          <Num label="Internal gap (mm)" min={0} value={selGroup.internal_gap_mm} step={0.1} onChange={(v, again) => patchGroup(selGroup.id, { internal_gap_mm: v }, again)} />
           <Row label="Rotation"><span className="ro">{selGroup.rot_deg}°</span> <button type="button" onClick={rotateSelected}>+90°</button></Row>
           {/* caps flanking the run (end covers etc.) — editable on an existing set */}
           <Row label="Start cap">
@@ -213,51 +230,43 @@ export default function PropertiesPanel({
               onClick={() => { set(explodeGroup(model, selGroup.id, library)); setSelections([]); }}>Explode</button>
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
-        </>
+        </Fragment>
       ) : selLabel ? (
-        <>
+        <Fragment key={selLabel.id}>
           <h3>Label</h3>
-          <Field label="Text" value={selLabel.text} onChange={(v) => set(updateLabel(model, selLabel.id, { text: v }))} />
+          <Field label="Text" value={selLabel.text} onChange={(v) => set((m) => updateLabel(m, selLabel.id, { text: v }))} />
           <Row label="Anchored to"><span className="ro">{selLabel.anchor}</span></Row>
           <p className="muted small">Drag the label on the plate to reposition it relative to its part.</p>
           <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
-        </>
+        </Fragment>
       ) : (
-        <>
+        <Fragment key="plate">
           <h3>Plate</h3>
-          <Num label="Width (mm)" value={model.plate.width_mm} onChange={(v) => v > 0 && set({ ...model, plate: { ...model.plate, width_mm: v } })} />
-          <Num label="Height (mm)" value={model.plate.height_mm} onChange={(v) => v > 0 && set({ ...model, plate: { ...model.plate, height_mm: v } })} />
+          <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => patchPlate({ width_mm: v })} />
+          <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => patchPlate({ height_mm: v })} />
           <p className="muted small">Adjust the mounting-plate size, then press <strong>Fit</strong> to recenter the view. Select an item to edit it, or click/drag a library part to add one.</p>
 
           <h3 className="mt">Title block</h3>
           <p className="muted small">Prints on the PDF/PNG sheet and the DXF "A3 SHEET" layout. Blank fields stay blank.</p>
-          {(() => {
-            const setProj = (patch: Partial<LayoutModel["project"]>) =>
-              set({ ...model, project: { ...model.project, ...patch } });
-            return (
-              <>
-                <Field label="Title line 2" value={model.project.title2 ?? ""} onChange={(v) => setProj({ title2: v })} />
-                <Field label="Project no." value={model.project.project_no ?? ""} onChange={(v) => setProj({ project_no: v })} />
-                <Field label="Drawing no." value={model.project.drawing_no ?? ""} onChange={(v) => setProj({ drawing_no: v })} />
-                <Field label="Sheet" value={model.project.sheet_no ?? ""} onChange={(v) => setProj({ sheet_no: v })} />
-                <Field label="Rev" value={model.project.rev} onChange={(v) => setProj({ rev: v })} />
-                <Field label="Rev date" value={model.project.date ?? ""} onChange={(v) => setProj({ date: v })} />
-                <Field label="Rev description" value={model.project.rev_desc ?? ""} onChange={(v) => setProj({ rev_desc: v })} />
-                <Field label="By" value={model.project.by ?? ""} onChange={(v) => setProj({ by: v })} />
-                <Field label="Chk" value={model.project.chk ?? ""} onChange={(v) => setProj({ chk: v })} />
-                <Field label="Eng" value={model.project.eng ?? ""} onChange={(v) => setProj({ eng: v })} />
-                <Field label="Appr" value={model.project.appr ?? ""} onChange={(v) => setProj({ appr: v })} />
-                <Field label="Client" value={model.project.client ?? ""} onChange={(v) => setProj({ client: v })} />
-                <Field label="Designer" value={model.project.designer ?? ""} onChange={(v) => setProj({ designer: v })} />
-              </>
-            );
-          })()}
+          <Field label="Title line 2" value={model.project.title2 ?? ""} onChange={(v) => patchProject({ title2: v })} />
+          <Field label="Project no." value={model.project.project_no ?? ""} onChange={(v) => patchProject({ project_no: v })} />
+          <Field label="Drawing no." value={model.project.drawing_no ?? ""} onChange={(v) => patchProject({ drawing_no: v })} />
+          <Field label="Sheet" value={model.project.sheet_no ?? ""} onChange={(v) => patchProject({ sheet_no: v })} />
+          <Field label="Rev" value={model.project.rev} onChange={(v) => patchProject({ rev: v })} />
+          <Field label="Rev date" value={model.project.date ?? ""} onChange={(v) => patchProject({ date: v })} />
+          <Field label="Rev description" value={model.project.rev_desc ?? ""} onChange={(v) => patchProject({ rev_desc: v })} />
+          <Field label="By" value={model.project.by ?? ""} onChange={(v) => patchProject({ by: v })} />
+          <Field label="Chk" value={model.project.chk ?? ""} onChange={(v) => patchProject({ chk: v })} />
+          <Field label="Eng" value={model.project.eng ?? ""} onChange={(v) => patchProject({ eng: v })} />
+          <Field label="Appr" value={model.project.appr ?? ""} onChange={(v) => patchProject({ appr: v })} />
+          <Field label="Client" value={model.project.client ?? ""} onChange={(v) => patchProject({ client: v })} />
+          <Field label="Designer" value={model.project.designer ?? ""} onChange={(v) => patchProject({ designer: v })} />
 
           {rows.length > 0 && (
             <>
               <h3 className="mt">Rows ({rows.length})</h3>
               <Row label="Resize mode">
-                <select value={rowMode} onChange={(e) => setRowMode(e.target.value as RowResizeMode)}>
+                <select aria-label="Resize mode" value={rowMode} onChange={(e) => setRowMode(e.target.value as RowResizeMode)}>
                   <option value="push">Push below</option>
                   <option value="borrow">Borrow from next</option>
                 </select>
@@ -272,7 +281,7 @@ export default function PropertiesPanel({
                   <span className="plabel">Row {i + 1} (mm)</span>
                   <span className="pval">
                     <NumberInput step={5} value={r.height} aria-label={`Row ${i + 1} (mm)`} title="Press Enter to use the new height"
-                      onCommit={(v) => onRowHeight(i, v)} />
+                      onCommit={(v, again) => onRowHeight(i, v, again)} />
                     <button type="button" title="Auto-pack this row from the left duct" onClick={() => set(packRow(model, library, i).model)}>Pack</button>
                     <button type="button" title="Centre this row's devices vertically" onClick={() => set(centerRowDevices(model, library, i))}>↕</button>
                   </span>
@@ -280,7 +289,7 @@ export default function PropertiesPanel({
               ))}
             </>
           )}
-        </>
+        </Fragment>
       )}
 
       <h3 className="mt" id="validation">Validation</h3>
@@ -327,14 +336,14 @@ function PartFieldset({ item, bom, shared, isAdmin, onChange }:
   return (
     <fieldset className="part-fields" disabled={shared && !isAdmin}>
       <Row label="Rail offset (mm)">
-        <NumberInput step={0.5} value={item.rail_offset_mm ?? item.height_mm / 2} aria-label="Rail offset (mm)" onCommit={(v) => onChange({ rail_offset_mm: v })} />
+        <NumberInput step={0.5} lazy value={item.rail_offset_mm ?? item.height_mm / 2} aria-label="Rail offset (mm)" onCommit={(v) => onChange({ rail_offset_mm: v })} />
       </Row>
       {bom && (
         <>
           <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
-          <Row label="Manufacturer"><TextInput value={item.manufacturer ?? ""} onCommit={(v) => onChange({ manufacturer: v })} /></Row>
-          <Row label="Model"><TextInput value={item.model ?? ""} onCommit={(v) => onChange({ model: v })} /></Row>
-          <Row label="Description"><TextInput value={item.description ?? ""} onCommit={(v) => onChange({ description: v })} /></Row>
+          <Row label="Manufacturer"><TextInput aria-label="Manufacturer" value={item.manufacturer ?? ""} onCommit={(v) => onChange({ manufacturer: v })} /></Row>
+          <Row label="Model"><TextInput aria-label="Model" value={item.model ?? ""} onCommit={(v) => onChange({ model: v })} /></Row>
+          <Row label="Description"><TextInput aria-label="Description" value={item.description ?? ""} onCommit={(v) => onChange({ description: v })} /></Row>
         </>
       )}
       {shared && <p className="rail-note">{isAdmin
@@ -348,8 +357,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return <div className="prow"><span className="plabel">{label}</span><span className="pval">{children}</span></div>;
 }
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return <Row label={label}><input type="text" value={value} onChange={(e) => onChange(e.target.value)} /></Row>;
+  return <Row label={label}><TextInput aria-label={label} value={value} onCommit={onChange} /></Row>;
 }
-function Num({ label, value, step = 1, onChange }: { label: string; value: number; step?: number; onChange: (v: number) => void }) {
-  return <Row label={label}><input type="number" step={step} value={value} onChange={(e) => { const n = parseFloat(e.target.value); if (!Number.isNaN(n)) onChange(n); }} /></Row>;
+function Num({ label, value, step = 1, lazy, onChange, ...rule }: NumberRule & {
+  label: string; value: number; step?: number; lazy?: boolean; onChange: (v: number, again: boolean) => void;
+}) {
+  const [refused, setRefused] = useState<string | null>(null);
+  const use = (v: number, again: boolean) => {
+    const why = refusal(v, rule);
+    setRefused(why && `${why} It stays ${value}.`);
+    if (!why) onChange(v, again);
+  };
+  return (
+    <>
+      <Row label={label}><NumberInput aria-label={label} step={step} lazy={lazy} value={value} onInput={() => setRefused(null)} onCommit={use} /></Row>
+      {refused && <p className="refused" role="alert">{refused}</p>}
+    </>
+  );
 }

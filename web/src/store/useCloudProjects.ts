@@ -16,6 +16,7 @@ import {
   listFolders, createFolder, renameFolder, deleteFolder, moveProject,
   type OpenRow, type RowVersion, type ProjectSummary, type RevisionSummary, type ProjectEvent, type Folder,
 } from "./projectStore";
+import { finishTyping } from "../editor/finishTyping";
 import type { Selection } from "../editor/FabricStage";
 import type { useAuth } from "../auth/AuthContext";
 
@@ -97,6 +98,7 @@ export function useCloudProjects({
       return (await shared.knows(l.model, l.library)) ? l : "The shared parts didn't load, so this layout can't be shown yet. Try again.";
     });
     if (typeof got === "string") { setStatus({ kind: "error", message: got }); return false; }
+    finishTyping(); // the text in a field belongs to the layout that is still open
     if (now.current !== before && !window.confirm(
       "You changed the open layout while the other one was loading. Open the other one anyway? Those changes will be lost.")) return false;
     const d = { model: got.model, parts: got.library };

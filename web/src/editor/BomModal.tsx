@@ -10,6 +10,8 @@ import type { LayoutModel, Library, BomExtra } from "../model/types";
 import { buildBom, itemNo } from "../model/bom";
 import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
 import type { Paper } from "../render/page";
+import NumberInput from "./NumberInput";
+import TextInput from "./TextInput";
 
 const dash = (s: string) => (s && s.trim() ? s : "-");
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -19,7 +21,7 @@ interface Props {
   library: Library;
   extras: BomExtra[];
   paper: Paper;
-  onChangeExtras: (extras: BomExtra[]) => void;
+  onChangeExtras: (change: (extras: BomExtra[]) => BomExtra[]) => void;
   onClose: () => void;
 }
 
@@ -34,10 +36,10 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
   }, [onClose]);
 
   const addExtra = () =>
-    onChangeExtras([...extras, { id: uid(), item_no: "", description: "", manufacturer: "", model: "", qty: 1 }]);
+    onChangeExtras((all) => [...all, { id: uid(), item_no: "", description: "", manufacturer: "", model: "", qty: 1 }]);
   const patchExtra = (id: string, p: Partial<BomExtra>) =>
-    onChangeExtras(extras.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  const removeExtra = (id: string) => onChangeExtras(extras.filter((x) => x.id !== id));
+    onChangeExtras((all) => all.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  const removeExtra = (id: string) => onChangeExtras((all) => all.filter((x) => x.id !== id));
 
   const download = async (what: string, make: () => void | Promise<void>) => {
     setBusy(what);
@@ -95,13 +97,13 @@ export default function BomModal({ model, library, extras, paper, onChangeExtras
             </tr>
           </thead>
           <tbody>
-            {extras.map((x) => (
+            {extras.map((x, i) => (
               <tr key={x.id}>
-                <td><input value={x.item_no} placeholder="1 / FAN01" onChange={(e) => patchExtra(x.id, { item_no: e.target.value })} /></td>
-                <td><input value={x.description} placeholder="e.g. RTU CABINET STEEL SHEET…" onChange={(e) => patchExtra(x.id, { description: e.target.value })} /></td>
-                <td><input value={x.manufacturer} placeholder="LOCAL" onChange={(e) => patchExtra(x.id, { manufacturer: e.target.value })} /></td>
-                <td><input value={x.model} onChange={(e) => patchExtra(x.id, { model: e.target.value })} /></td>
-                <td className="num"><input type="number" min={0} value={x.qty} onChange={(e) => patchExtra(x.id, { qty: Math.max(0, Number(e.target.value) || 0) })} /></td>
+                <td><TextInput aria-label={`Item no., line ${i + 1}`} value={x.item_no} placeholder="1 / FAN01" onCommit={(v) => patchExtra(x.id, { item_no: v })} /></td>
+                <td><TextInput aria-label={`Description, line ${i + 1}`} value={x.description} placeholder="e.g. RTU CABINET STEEL SHEET…" onCommit={(v) => patchExtra(x.id, { description: v })} /></td>
+                <td><TextInput aria-label={`Manufacturer, line ${i + 1}`} value={x.manufacturer} placeholder="LOCAL" onCommit={(v) => patchExtra(x.id, { manufacturer: v })} /></td>
+                <td><TextInput aria-label={`Model, line ${i + 1}`} value={x.model} onCommit={(v) => patchExtra(x.id, { model: v })} /></td>
+                <td className="num"><NumberInput aria-label={`Quantity, line ${i + 1}`} min={0} value={x.qty} onCommit={(v) => patchExtra(x.id, { qty: Math.max(0, v) })} /></td>
                 <td><button type="button" className="lib-mini" title="Remove" onClick={() => removeExtra(x.id)}>✕</button></td>
               </tr>
             ))}

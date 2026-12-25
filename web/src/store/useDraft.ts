@@ -2,6 +2,7 @@
  * Keeps the safety copy (draft.ts) of the open layout, and offers what a closed or crashed tab left behind.
  */
 import { useEffect, useRef, useState } from "react";
+import { finishTyping } from "../editor/finishTyping";
 import { draftSlot, type Draft } from "./draft";
 
 interface Args {
@@ -31,9 +32,10 @@ export function useDraft({ draft, userId, mayAsk, open }: Args): void {
   useEffect(() => {
     mounted.current = true;
     const save = () => { if (latest.current.draft) slot.save(latest.current.draft); };
-    window.addEventListener("pagehide", save);
+    const leave = () => { finishTyping(); save(); };
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pagehide", leave);
       save();
       slot.close();
       mounted.current = false;

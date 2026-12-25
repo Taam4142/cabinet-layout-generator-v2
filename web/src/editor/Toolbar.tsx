@@ -8,6 +8,7 @@ import type { useAuth } from "../auth/AuthContext";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { timeAgo } from "../lib/timeAgo";
 import { clampZoom } from "./zoom";
+import TextInput from "./TextInput";
 import type { DxfScale } from "../service/dxfClient";
 import type { Paper } from "../render/page";
 import type { Status } from "../store/useCloudProjects";
@@ -75,8 +76,8 @@ export default function Toolbar({
       <span className="muted">
         <span className="projname-field" title="Click to rename this project">
           <span className="projname-ico" aria-hidden="true">✎</span>
-          <input className="projname" value={model.project.name} placeholder="Untitled project"
-            onChange={(e) => onRename(e.target.value)} aria-label="Project name" />
+          <TextInput className="projname" value={model.project.name} placeholder="Untitled project"
+            onCommit={onRename} aria-label="Project name" />
         </span>
         <span className="dim">· {model.plate.width_mm}×{model.plate.height_mm} mm</span>
         {lastSaved && (

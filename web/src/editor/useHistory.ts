@@ -5,8 +5,8 @@ import { commitStep, redoStep, rewriteSteps, startHistory, undoStep, type Histor
 export function useHistory<T>(init: () => T) {
   const [h, setH] = useState<History<T>>(() => startHistory(init()));
 
-  /** An edit: one Undo step. */
-  const commit = useCallback((edit: (cur: T) => T) => setH((s) => commitStep(s, edit(s.present))), []);
+  /** An edit: one Undo step, or with `again` a part of the step before. */
+  const commit = useCallback((edit: (cur: T) => T, again = false) => setH((s) => commitStep(s, edit(s.present), again)), []);
   /** Another layout: Undo starts again from here. */
   const reset = useCallback((next: T) => setH(startHistory(next)), []);
   /** Not an edit: changes every step (see rewriteSteps). */
