@@ -1,7 +1,8 @@
 name: Supabase keep-alive
 
-# Supabase free projects pause after 7 days of inactivity. A light REST ping every
-# few days keeps it awake. Needs repo secrets SUPABASE_URL + SUPABASE_ANON_KEY
+# Supabase pauses a free project that gets too few requests in 7 days; "a few … each day"
+# keep it awake (supabase.com/docs → Project Pausing). One every 3 days was not enough: the
+# project was gone from 2026-12-07 to 12-13. So: five a day. Needs repo secrets SUPABASE_URL + SUPABASE_ANON_KEY
 # (Settings → Secrets and variables → Actions). If they're unset the run FAILS
 # (red + GitHub's failure email) instead of passing green while doing nothing.
 # NOTE: GitHub disables scheduled workflows after 60 days with no repo activity —
@@ -9,7 +10,7 @@ name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: "17 6 */3 * *" # ~every 3 days, 06:17 UTC
+    - cron: "17 6 * * *" # daily, 06:17 UTC
   workflow_dispatch: {}
 
 jobs:
@@ -25,9 +26,15 @@ jobs:
             echo "::error::Supabase secrets SUPABASE_URL / SUPABASE_ANON_KEY are not set — keep-alive did NOT ping."
             exit 1
           fi
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/rest/v1/allowed_emails?select=email&limit=1")
-          echo "Supabase responded with HTTP $code"
-          # any HTTP response (even 401) proves the project is awake; 000 = no connection
-          if [ "$code" = "000" ]; then echo "No response from Supabase"; exit 1; fi
+          for i in 1 2 3 4 5; do
+            code=$(curl -s --retry 7 --retry-all-errors -o /dev/null -w "%{http_code}" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              "$SUPABASE_URL/rest/v1/allowed_emails?select=email&limit=1" || true)
+            echo "Supabase responded with HTTP $code"
+            # an answer (even 401) proves the project is awake; 000 = no connection, 540 = paused
+            case "$code" in 000 | 5??)
+              echo "::error::Supabase can't be reached, so nobody can open or save a layout. Probably the project is paused: supabase.com/dashboard → the project → Resume project."
+              exit 1 ;;
+            esac
+            sleep 5
+          done

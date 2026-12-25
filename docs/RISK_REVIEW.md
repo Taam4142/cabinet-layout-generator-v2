@@ -781,3 +781,12 @@ The engineer chose the order: lost work first. The theme: every function was rig
   more than 1,000 rows in five tables, emails with `+`, `&` and quotes, a server that isn't up yet, and an empty project (refused, R4-3).
   The old script fails it. `allRows.test.ts` for the app.
 - **Not tested:** the upload to Storage (as before, the first scheduled run shows it). A restore has never been tried.
+
+## R6-29. The Supabase project was gone for six days in spite of the keep-alive — ⏳ LESS LIKELY NOW (2026-12-25)
+- **What happened:** from 2026-12-07 (between 01:19 and 19:46 UTC) to 12-13 its address could not be found. Backup and keep-alive were red every time,
+  the app could not open or save anything. Then it was back, and somebody started the backup by hand. That is what a pause
+  looks like; whether it was one, only Supabase's emails to the owner say.
+- **Why the keep-alive didn't help:** one request every 3 days. Supabase asks for "a few user requests to the database each day".
+  The nightly backup made about nine every day in that week, with the service key. That wasn't enough either, or doesn't count.
+- **Now:** five requests a day with the anon key, and the red run says what to do. **Not proven to be enough**: the rule isn't public.
+- **What really prevents it:** people who use the app every day, the email a week before the pause (open the dashboard then), or a paid plan.

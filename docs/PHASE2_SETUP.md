@@ -82,8 +82,11 @@ ALLOWED_ORIGINS = https://cabinet-layout-generator-v2.pages.dev,http://localhost
 ## 6. Keep-alive (avoid the 7-day pause)
 
 Add repo **secrets** (Settings → Secrets and variables → Actions): `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
-The [`keepalive.yml`](../.github/workflows/keepalive.yml) workflow then pings Supabase every ~3 days
-(no-ops if the secrets are absent).
+The [`keepalive.yml`](../.github/workflows/keepalive.yml) workflow then asks Supabase for something five times a day
+(and fails, with GitHub's email, if the secrets are absent or nobody answers).
+
+> This makes a pause less likely, it can't rule it out. Supabase sends the owner of the project an **email about a week
+> before** it pauses it: open the project in the dashboard then. A paused project comes back with **Resume project**, nothing is lost.
 
 ---
 

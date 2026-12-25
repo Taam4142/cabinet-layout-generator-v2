@@ -16,6 +16,8 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **A short network problem no longer costs the backup of a night.** It tries again for two minutes. On 23 December one
   "could not resolve host" was enough.
 - **The layouts and folders under Open… and the shared parts** are complete too when there are more than 1,000 of them.
+- **The keep-alive asks Supabase five times a day** instead of once in three days, and says what to do when nobody answers. The
+  project could not be reached from 7 to 13 December, most likely because Supabase had paused it.
 - With each push, the script of the backup runs on a test server with 1,200 layouts and 2,500 log entries, and what it would store
   is compared with the tables.
 
