@@ -563,3 +563,11 @@ The engineer chose the order: lost work first. The theme: every function was rig
   writes a copy to the history (`writeRevision`), so they can be restored. Only a copy that couldn't be written
   (best effort, no message) is missing there.
 - **Guard:** none in the project, these are screens. The real-use test has them (18a-18d).
+
+## R6-14. The scale on the PDF was rounded — ✅ FIXED (2026-12-25)
+- **Why:** the drawing is fitted to the paper, so the scale is whatever comes out (1:6.16 on A3 for a tall plate). The
+  sheet printed it as a whole number, up to 5 % off on A4.
+- **Decision (engineer, 2026-12-25):** same size, and the SCALE cell says NOT TO SCALE. Nobody should measure on the PDF,
+  the DXF is for that. Not chosen: a standard scale (smaller drawing), or "1:6.16".
+- The A3 sheet in the DXF has a standard scale and stays as it was, so the two sheets differ on purpose.
+- **Guard:** `page.test.ts` ("the scale on the sheet"), also for the size.

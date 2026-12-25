@@ -99,7 +99,7 @@ DXF  → ezdxf service: assemble model; EVERY part placed as a named block EQ_<l
         scale chooser 1:1 or 1:100 (default 1:100); at 1:100 geometry is 1/100 size but DIMENSION TEXT
         READS THE REAL VALUE ("1500", not "15"); all layers monochrome (ACI 7) so it prints black. GstarCAD 2020.
 PDF  → in-browser: model → SVG → vector PDF (svg2pdf.js + jsPDF); paper A3/A4 auto fit-to-page;
-        title prints "SCALE 1:1X — PAPER SIZE: A3/A4"; dimensions read real values. Vector, never raster.
+        SCALE cell prints NOT TO SCALE (measure in the DXF); dimensions read real values. Vector, never raster.
 PNG  → in-browser: model → SVG → <canvas> → toBlob; A3/A4.
 SVG  → in-browser: serialize the model's SVG (smallest; also reused for a future share-by-link snapshot).
 ```

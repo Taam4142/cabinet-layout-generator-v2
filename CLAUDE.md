@@ -100,8 +100,8 @@ When/if AI is enabled, its output is **always** the validated JSON schema (SKILL
 - **DXF output:** origin **bottom-left**, +y **up**. Convert top-left↔bottom-left in **one** function
   used by the DXF assembler only — never scatter sign flips.
 - **Scale:** model is always real mm. The 1:1 / 1:100 chooser affects only the DXF geometry write
-  factor; **dimension text always prints the real mm value**. PDF/PNG auto-fit the chosen paper and
-  print the resulting scale in the title line.
+  factor; **dimension text always prints the real mm value**. PDF/PNG auto-fit the chosen paper, so
+  they say NOT TO SCALE; to measure there is the DXF (its A3 sheet has a standard scale).
 - **Rotation:** degrees, snap presets 0/90/180/270 plus arbitrary; spacing math uses the rotated bbox.
 
 ---

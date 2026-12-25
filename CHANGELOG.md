@@ -136,6 +136,10 @@ A set has the field **First tag** on the right, so you can change its tags witho
 - When a colleague saved first, the question said that their changes are lost if you save. They are not: their
   version stays in the history of the layout (⟲), and now the question says so.
 
+### Changed — PDF and PNG say NOT TO SCALE
+- The drawing is as big on the paper as before, but that is no standard scale. The sheet said 1:6 where it was
+  1:6.16, so a part of 100 mm measured 97 mm. **To measure, use the DXF:** its A3 sheet has an exact scale.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

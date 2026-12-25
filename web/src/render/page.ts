@@ -2,9 +2,10 @@
  * Compose a paper-sized SVG "page" around the plate render, for PDF/PNG export.
  *
  * The page is a real drawing SHEET (AMR template): frame + zone grid + title band
- * (model/sheet.ts), with the drawing auto-fitted into the sheet's draw area and
- * the RESULTING scale printed in the SCALE cell (e.g. "1:10"). Orientation is
- * whichever yields the larger drawing. (brief §6.)
+ * (model/sheet.ts), always landscape, with the drawing as big as the sheet's draw
+ * area allows. That is no standard scale (1:6.16, say), so nobody should measure on
+ * it: the SCALE cell says NOT TO SCALE (engineer, 2026-12-25; a rounded "1:6" gave
+ * 97 mm for 100). To measure there is the DXF, its A3 sheet has a standard scale.
  *
  * Everything is in millimetres so the same SVG drives both a vector PDF (svg2pdf
  * into a mm-unit jsPDF) and a rasterised PNG (mm → px at the chosen DPI).
@@ -31,9 +32,6 @@ export interface PageResult {
   pageW: number;
   pageH: number;
   orientation: "portrait" | "landscape";
-  /** Denominator N of the fitted scale 1:N (rounded, ≥ 1). */
-  scaleN: number;
-  titleLine: string;
 }
 
 interface Fit {
@@ -68,10 +66,7 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
   const plateW = contentWidth(model); // include the row-dimension margin
   const plateH = contentHeight(model, library);
   const fit = bestFit(paper, plateW, plateH);
-  const scaleN = Math.max(1, Math.round(1 / fit.scale));
-  const titleLine = `SCALE 1:${scaleN} — PAPER SIZE: ${paper}`;
-
-  const sheet = sheetSpec(fit.pageW, fit.pageH, model.project, `1:${scaleN}`);
+  const sheet = sheetSpec(fit.pageW, fit.pageH, model.project, "NOT TO SCALE");
 
   // centre the fitted drawing inside the sheet's draw area
   const drawnW = plateW * fit.scale;
@@ -87,7 +82,7 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
     `</svg>`,
   ].join("");
 
-  return { svg, pageW: fit.pageW, pageH: fit.pageH, orientation: fit.orientation, scaleN, titleLine };
+  return { svg, pageW: fit.pageW, pageH: fit.pageH, orientation: fit.orientation };
 }
 
 /** Serialize sheet lines + texts (paper mm, top-left coords) to SVG elements. */

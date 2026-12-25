@@ -15,3 +15,16 @@ describe("page SVG font", () => {
     }
   });
 });
+
+describe("the scale on the sheet", () => {
+  it("the drawing is as big as the paper allows, so the cell says NOT TO SCALE", () => {
+    for (const [paper, k] of [["A3", 1], ["A4", 297 / 420]] as const) {
+      const { svg } = composePageSvg(newModel("T", "tall_floor"), {}, paper); // 800 x 1500 mm
+      const [, em] = /font-size="([\d.]+)"[^>]*>NOT TO SCALE</.exec(svg)!;
+      expect("NOT TO SCALE".length * 0.68 * Number(em)).toBeLessThan(30.36 * k); // it fits the cell
+      expect(svg).not.toMatch(/>1:\d/);
+    }
+    const [, scale] = /scale\(([\d.]+)\)/.exec(composePageSvg(newModel("T", "tall_floor"), {}, "A3").svg)!;
+    expect(1 / Number(scale)).toBeCloseTo(6.156, 3);
+  });
+});
