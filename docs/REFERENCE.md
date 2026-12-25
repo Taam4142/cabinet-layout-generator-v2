@@ -113,7 +113,7 @@ cabinet-layout-generator-v2/
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested)
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
-│     │                            useCloudProjects (open/save/dup/folders/history hook) ·
+│     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
 │     │                            draft + useDraft (safety copy) · localFile (JSON) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·

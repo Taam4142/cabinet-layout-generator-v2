@@ -170,14 +170,16 @@ export type SaveResult =
   | { id: string; updatedAt: string }
   | { error: string }
   /** someone else saved after we loaded — caller must warn (reload / overwrite). */
-  | { conflict: RowVersion };
+  | { conflict: RowVersion }
+  /** there is no such layout any more; nothing was stored. */
+  | { deleted: true };
 
 /**
  * Save a layout. `existingId` = the cloud row id of the open project (null = fresh).
  * `base` = the version we loaded. The update is a compare-and-set (`.eq(updated_at, base)`),
  * so a save that would silently clobber another version returns `{ conflict }` instead; an
  * unknown `base` (null) always does. Pass the conflict back as `base` to overwrite
- * ("Save anyway"). Returns the new version.
+ * ("Save anyway"). When somebody deleted the row it answers `{ deleted }`. Returns the new version.
  */
 export async function saveProject(
   model: LayoutModel, library: Library, sharedKeys: ReadonlySet<string>,
@@ -211,8 +213,7 @@ export async function saveProject(
     // An answer that failed is none of these; taking it for "deleted" would make a second copy.
     const cur = await readVersion(existingId);
     if ("error" in cur) return cur;
-    if (cur.version) return { conflict: cur.version };
-    // row was deleted → fall through to insert a fresh one
+    return cur.version ? { conflict: cur.version } : { deleted: true };
   }
   const { data, error } = await supabase.from("projects").insert({ ...row, owner: userId }).select("id").single();
   if (error) return { error: error.message };

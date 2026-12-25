@@ -16,6 +16,7 @@ import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { useDraft } from "./store/useDraft";
+import { useLastOpen } from "./store/useLastOpen";
 import { useSharedParts } from "./store/useSharedParts";
 import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing, type PartFields } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
@@ -50,6 +51,11 @@ import { downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
 import { downloadBundle } from "./export/bundle";
 import type { Paper } from "./render/page";
 import "./App.css";
+
+/** Somebody types there, or walks through a list with the arrow keys. A tick box doesn't need any key of the drawing. */
+const belongsToField = (t: EventTarget | null, arrow: boolean) =>
+  t instanceof HTMLTextAreaElement || (t instanceof HTMLSelectElement && arrow)
+  || (t instanceof HTMLInputElement && t.type !== "checkbox" && (t.type !== "radio" || arrow));
 
 const withoutKey = (lib: Library, key: string): Library => { const c = { ...lib }; delete c[key]; return c; };
 
@@ -122,9 +128,11 @@ export default function App() {
   const unsaved = useMemo(
     () => (dirty ? { model, library: projectLocal(parts, sharedKeys), row: openRow, userId } : null),
     [dirty, model, parts, sharedKeys, openRow, userId]);
+  const takeLastOpen = useLastOpen(openRow?.id ?? null, userId);
   useDraft({
     draft: unsaved, userId, mayAsk: catalog.state === "ready",
     open: (d) => cloud.open(async () => d, { keepDirty: true }),
+    none: () => { const id = takeLastOpen(); if (id) void cloud.doOpenCloud(id); }, // after a refresh
   });
 
   function doNewProject() {
@@ -145,6 +153,22 @@ export default function App() {
     downloadLayout(model, library);
     if (!cloudEnabled) setCleanDoc(doc);
   }
+
+  function doSignOut() {
+    if (dirty && !window.confirm("You have unsaved changes. Sign out anyway?\n\n" +
+      "They stay on this computer, and the app offers them to you when you sign in here again.")) return;
+    void auth.signOut();
+  }
+
+  /** Ctrl+S. People press it out of habit: without a change it stores nothing, a history has room for 20 versions. */
+  function saveByKey() {
+    if (cloud.cloudBusy) return;
+    if (!dirty) setStatus({ kind: "done", label: "Nothing new to save" });
+    else if (ready) void cloud.doSaveCloud();
+    else doDownload();
+  }
+  const saveNow = useRef(saveByKey);
+  useEffect(() => { saveNow.current = saveByKey; });
 
   const renameProject = (name: string) => set((m) => ({ ...m, project: { ...m.project, name } }));
 
@@ -267,14 +291,20 @@ export default function App() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
       // a window is open: keys belong to it, never to the drawing behind it. Asking the page
       // instead of each window's state also covers windows that are added later.
-      if (document.querySelector(".modal-overlay, .namep-overlay")) return;
+      const inWindow = !!document.querySelector(".modal-overlay, .namep-overlay");
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault(); // never the browser's "save this page", wherever the cursor is
+        if (inWindow || e.repeat) return;
+        finishTyping(true); // what is in a field counts too; after this the save sees it
+        saveNow.current();
+        return;
+      }
       const arrows: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
+      if (inWindow || belongsToField(e.target, !!arrows[e.key])) return;
       if ((e.key === "Delete" || e.key === "Backspace") && selections.length) { e.preventDefault(); deleteSelected(); }
       else if (arrows[e.key] && selections.length) {
         e.preventDefault();
@@ -440,7 +470,7 @@ export default function App() {
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
         onRename={renameProject} onNew={doNewProject} onOpenProjects={cloud.openProjectsModal}
-        onSave={cloud.doSaveCloud} onDuplicate={cloud.doDuplicateCurrent}
+        onSave={cloud.doSaveCloud} onSignOut={doSignOut} onDuplicate={cloud.doDuplicateCurrent}
         onDownload={doDownload} onOpenFile={doOpenFile}
         onBundle={() => run("Bundle", () => downloadBundle(model, library))}
         shareableId={cloud.row?.id ?? null} onShare={() => setShowShare(true)}

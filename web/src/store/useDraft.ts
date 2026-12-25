@@ -13,12 +13,14 @@ interface Args {
   mayAsk: boolean;
   /** Put it in the editor; false = that didn't work. */
   open: (d: Draft) => Promise<boolean>;
+  /** The start is over and there was no draft, or nobody wanted it. */
+  none: () => void;
 }
 
-export function useDraft({ draft, userId, mayAsk, open }: Args): void {
+export function useDraft({ draft, userId, mayAsk, open, none }: Args): void {
   const [slot] = useState(() => draftSlot());
-  const latest = useRef({ draft, open });
-  useEffect(() => { latest.current = { draft, open }; });
+  const latest = useRef({ draft, open, none });
+  useEffect(() => { latest.current = { draft, open, none }; });
 
   // a copy exists only while something is unsaved
   useEffect(() => {
@@ -50,7 +52,10 @@ export function useDraft({ draft, userId, mayAsk, open }: Args): void {
       await new Promise((r) => setTimeout(r)); // let the app appear first: confirm() stops the page
       for (;;) {
         const found = await slot.next(userId);
-        if (!found) return;
+        if (!found) {
+          if (mounted.current && !latest.current.draft) latest.current.none();
+          return;
+        }
         // somebody already works here: replacing that would lose it. The draft waits for the next start.
         if (!mounted.current || latest.current.draft) { found.leave(); return; }
         const d = found.draft;

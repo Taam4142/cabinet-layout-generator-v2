@@ -10,6 +10,16 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — saving, keys, refresh
+- **Ctrl+S saves the layout.** It opened the browser's "Save page" window. It also takes what you are typing in a field
+  at that moment. Without a change it stores nothing, so the history doesn't fill up. Without the cloud it makes the file.
+- **The keys work after a click on "Align"** or in a list. Delete, the arrows and Ctrl+Z did nothing until you clicked the
+  drawing. In a list the arrow keys still belong to the list.
+- **"Sign out" asks when something is unsaved.** Your work stays on this computer, and only you get it back.
+- **When a colleague deleted the layout you have open, Save says so** and asks before it makes a new one. It did that
+  without a word, and the new one was not in the folder that the app showed.
+- **A refresh brings the open layout back.** It started with an empty plate. A new tab still starts empty.
+
 ### Fixed — adding and moving parts
 - **New parts don't land on each other any more.** Every part from the list went to the same place at the top left. Now
   it goes to the next free place: behind the selected part, or behind the last one of its kind, on the same rail line.

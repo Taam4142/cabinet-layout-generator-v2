@@ -614,3 +614,17 @@ The engineer chose the order: lost work first. The theme: every function was rig
   duct touches the edge that moves. `model/plate.ts` moves ducts, never parts.
 - **To check when the rule for "same row" changes:** `gap.ts`, `insert.ts` and "Select row" share it (`selectRow`: rail
   lines at most 60 mm apart).
+
+## R6-18. Keys, refresh and sign-out behaved like a page, not like an editor — ✅ FIXED (2026-12-25)
+- **Ctrl+S** went to the browser. Now `App.tsx` always takes it, also in a field and behind a window. The field counts first
+  (`finishTyping(true)`: the cursor goes back into it, else the next Backspace would delete the selected part). Then the
+  save runs from a ref, because this render doesn't know the text yet. Without a change nothing is stored: people press
+  Ctrl+S out of habit, and the history holds 20 versions.
+- **Dead keys:** every `input` and `select` swallowed them, a tick box too. `belongsToField` lets through what the field
+  doesn't need.
+- **A deleted layout** was stored again as a new row by `saveProject` itself. It answers `{ deleted }` now, the app asks,
+  and the new row goes into the folder of the old one.
+- **Refresh:** `store/lastOpen.ts` keeps the id of the open layout in `sessionStorage` (one tab). **What could go wrong:** a
+  layout that stops the app would come back after every refresh, and nobody could get out of that. So it comes back only
+  when the page before was still running when it closed. A draft comes first, and somebody else starts empty.
+- **Guard:** `lastOpen.test.ts`, `projectStore.test.ts`; on the screen 26a-29a, 36a-36c, 48a of the real-use test.

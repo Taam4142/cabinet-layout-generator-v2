@@ -46,9 +46,12 @@ describe("saveProject never overwrites a version it doesn't know", () => {
     expect(await getProjectVersion(ID)).toBeNull(); // unknown: the next save asks
   });
 
-  it("a layout that somebody deleted is stored again as a new one", async () => {
+  it("a layout that somebody deleted: it says so and stores nothing by itself", async () => {
     db.tables.projects = [];
-    expect(await save("mine", ID, at(T1))).toHaveProperty("id", "new-0");
+    expect(await save("mine", ID, at(T1))).toEqual({ deleted: true });
+    expect(await save("mine", ID, null)).toEqual({ deleted: true });
+    expect(db.tables.projects).toEqual([]);
+    expect(await save("mine", null, null)).toHaveProperty("id", "new-0"); // asked for: a new one
   });
 });
 

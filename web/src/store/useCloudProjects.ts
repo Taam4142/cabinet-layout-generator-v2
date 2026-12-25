@@ -149,6 +149,7 @@ export function useCloudProjects({
     const r = await busyWhile("Saving", () => saveProject(doc.model, doc.parts, sharedKeys, me.id, row?.id ?? null, base));
     if (opened.current !== mine) return; // another layout is open now: this answer isn't about it
     if ("error" in r) { setStatus({ kind: "error", message: `Save failed: ${r.error}` }); return; }
+    if ("deleted" in r) { await saveAgain(me.id); return; }
     if ("conflict" in r) {
       const who = r.conflict.updatedByName || "someone";
       const when = new Date(r.conflict.updatedAt).toLocaleString();
@@ -168,6 +169,30 @@ export function useCloudProjects({
     setCleanDoc(doc); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
   }
 
+  /** Store a layout as a new one, in this folder. */
+  async function insert(d: LayoutDoc, userId: string, folder: string | null) {
+    const s = await saveProject(d.model, d.parts, sharedKeys, userId, null, null);
+    return "id" in s ? { ...s, folderId: folder && (await moveProject(s.id, folder)) ? folder : null } : s;
+  }
+
+  /** Somebody deleted the open layout. Storing it again without a word would undo that, and its link stays dead. */
+  async function saveAgain(userId: string) {
+    const name = `"${doc.model.project.name || "Untitled"}"`;
+    if (!window.confirm(`Somebody deleted ${name} while you had it open.\n\n` +
+      "OK  = save your work as a new layout. The old history and the share link are gone.\n" +
+      "Cancel = keep your work in the editor without saving.")) {
+      setStatus({ kind: "error", message: `Not saved: somebody deleted ${name}.` });
+      return;
+    }
+    const mine = opened.current;
+    const r = await busyWhile("Saving", () => insert(doc, userId, row?.folderId ?? null));
+    if (opened.current !== mine) return;
+    if (!("id" in r)) { setStatus({ kind: "error", message: `Save failed: ${"error" in r ? r.error : "try again"}` }); return; }
+    setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: auth.profile?.display_name || auth.email } });
+    setStatus({ kind: "done", label: "Saved as a new layout" });
+    setCleanDoc(doc);
+  }
+
   /** Fork the CURRENT editor state (incl. unsaved edits) into a new cloud project and
    *  switch onto the copy — the original row is left untouched. */
   async function doDuplicateCurrent() {
@@ -180,12 +205,8 @@ export function useCloudProjects({
     const copy = renamed(doc);
     const folder = row?.folderId ?? null; // the copy lands in the same folder
     const mine = opened.current;
-    const r = await busyWhile("Copying", async () => {
-      const s = await saveProject(copy.model, copy.parts, sharedKeys, me.id, null, null); // null id → insert
-      return "id" in s ? { ...s, folderId: folder && (await moveProject(s.id, folder)) ? folder : null } : s;
-    });
-    if ("error" in r) { setStatus({ kind: "error", message: `Copy failed: ${r.error}` }); return; }
-    if ("conflict" in r) return; // impossible on insert, but keeps the union exhaustive
+    const r = await busyWhile("Copying", () => insert(copy, me.id, folder));
+    if (!("id" in r)) { setStatus({ kind: "error", message: `Copy failed: ${"error" in r ? r.error : "try again"}` }); return; }
     if (opened.current !== mine) return;
     // the editor is now on the copy: its name in every Undo step, edits made meanwhile stay
     rewrite(renamed);

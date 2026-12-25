@@ -41,6 +41,7 @@ interface Props {
   onNew: () => void;
   onOpenProjects: () => void;
   onSave: () => void;
+  onSignOut: () => void;
   onDuplicate: () => void;
   onDownload: () => void;
   onOpenFile: () => void;
@@ -66,7 +67,7 @@ interface Props {
 export default function Toolbar({
   model, auth, ready, dirty, status, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
   zoom, alignEnabled, canUndo, canRedo,
-  onRename, onNew, onOpenProjects, onSave, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
+  onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
   onExportDxf, onPdf, onPng, onSvg, onBom,
 }: Props) {
@@ -92,7 +93,7 @@ export default function Toolbar({
         <span className="group">
           <button type="button" title="New layout" disabled={cloudBusy} onClick={onNew}>New</button>
           {ready && <button type="button" title="Open a saved layout" disabled={cloudBusy} onClick={onOpenProjects}>Open…</button>}
-          {ready && <button type="button" title="Save to the cloud" disabled={cloudBusy} onClick={onSave}>Save</button>}
+          {ready && <button type="button" title="Save to the cloud (Ctrl+S)" disabled={cloudBusy} onClick={onSave}>Save</button>}
           {ready && <button type="button" className="ghost" title="Save the current layout as a new project (a copy) and switch to it" disabled={cloudBusy} onClick={onDuplicate}>Duplicate</button>}
           {ready && (
             <button type="button" className="ghost" disabled={!shareableId || cloudBusy}
@@ -181,7 +182,7 @@ export default function Toolbar({
                 </a>
               )}
               <span className="name" title={auth.email ?? ""}>{auth.profile.display_name || auth.email}</span>
-              <button type="button" onClick={auth.signOut}>Sign out</button>
+              <button type="button" onClick={onSignOut}>Sign out</button>
             </span>
           ) : !cloudEnabled ? (
             <span className="acct mode" title="Cloud sign-in not configured — running locally">Local mode</span>
