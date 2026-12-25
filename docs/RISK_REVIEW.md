@@ -808,3 +808,14 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **Guard:** `test_schema.sql` (31 rules now, the file before this fix fails three), `test_auth.py`, `session.test.ts`, `dxfClient.test.ts`. Once, by
   hand: updates from all ten older versions of the file, `auth.py` with a real PostgREST, the app in a browser.
 - **Not tested:** the real project.
+
+## R6-31. Supabase switches off the keys that the whole app uses, in early 2027 — ⏳ OPEN, only the engineer can do it
+- **What happens:** the keys `anon` and `service_role` are replaced by a publishable and a secret one. Supabase's docs say "deprecating in
+  early 2027", the [announcement](https://github.com/orgs/supabase/discussions/29260) says that the old ones are deleted then, "or your
+  app will break". There is no exact day. Without them nobody can sign in, open or save, uploaded parts are missing in the DXF,
+  and there is no backup.
+- **Looked up on 2026-12-25:** the live page has an old `anon` key in it.
+- **What to do:** put the new values in place of the old ones, the names stay: docs/PHASE2_SETUP.md, "New Supabase keys". Both kinds work side
+  by side, so it can be done at any time and in any order.
+- **Code:** nothing to change, as far as their docs say. A new key isn't a token, but it may stand in `Authorization` when it is the same
+  as in `apikey`, and `store.py` and `backup.yml` send it like that; `auth.py` sends the person's own token there. **Not tried.**

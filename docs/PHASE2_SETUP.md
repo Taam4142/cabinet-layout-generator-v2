@@ -220,6 +220,28 @@ to the display name, and gives the app its rights on the tables itself, which a 
    - Somebody shouldn't be an admin: `update public.profiles set is_admin = false where email = '…';`
 3. **Verify:** open the app and press **Open…**: your layouts are there. Export a DXF, then `/health` of the service says `"access_list": true`.
 
+## New Supabase keys — before early 2027
+
+Supabase switches off the old keys `anon` and `service_role` in early 2027 ([their guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
+From then on nobody could sign in or save. The new keys work next to the old ones, so do it before, on a quiet day.
+
+1. Supabase → **Settings → API Keys** → tab **Publishable and secret API keys** → **Create new API keys** (if the button is there).
+2. Put the new value in place of the old one. The names stay:
+
+   | Where | Name | New value |
+   |---|---|---|
+   | Cloudflare Pages → Settings → Environment variables | `VITE_SUPABASE_ANON_KEY` | `sb_publishable_…`, then deploy again: the key is built into the page |
+   | Render → `cabinet-ezdxf-*` → Environment | `SUPABASE_SERVICE_KEY` | `sb_secret_…` |
+   | GitHub → Settings → Secrets and variables → Actions | `SUPABASE_ANON_KEY` | `sb_publishable_…` |
+   | the same place | `SUPABASE_SERVICE_KEY` | `sb_secret_…` |
+
+   The secret one never goes to Cloudflare, into the code or into a chat. `SUPABASE_JWT_SECRET` on Render stays as it is.
+3. **Verify:** sign in, open and save a layout. Upload a part, export a DXF with it. GitHub → Actions → run **Nightly backup** and
+   **Supabase keep-alive** by hand: both green.
+4. Only then: Supabase → **Settings → API Keys** → switch the old keys off. They can be switched on again.
+
+> Not tried yet. If something doesn't work, put the old value back: it is still valid. Background: RISK_REVIEW R6-31.
+
 ## Security hardening (fail-closed service)
 
 One env change on Render makes the service **fail closed** — a missing `SUPABASE_JWT_SECRET` returns

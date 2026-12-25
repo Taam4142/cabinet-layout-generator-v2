@@ -79,6 +79,7 @@ version (`5355c4f`): 23 of its 27 points were in the report already. 50–55 wer
   colleague could write more in their own profile than the display name · 55 the nightly backup and three lists ended at 1,000 rows.
 - **Decided with it:** taking an email off the access list locks its owner out at once (RISK_REVIEW R6-30).
 - **To do by the engineer:** run `supabase/schema.sql` once more, for 46, 54 and the lock-out (docs/PHASE2_SETUP.md, "Access list").
+- **To do by the engineer before early 2027:** the new Supabase keys, or the whole app stops (docs/PHASE2_SETUP.md, "New Supabase keys").
 
 ### 1. Audit log / activity trail — ✅ DONE (2026-07-21)
 `project_events` (append-only; `project_id` → null on delete so deletes stay auditable, name
