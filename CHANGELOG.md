@@ -129,6 +129,13 @@ A set has the field **First tag** on the right, so you can change its tags witho
 - PNG and SVG also work when a text contains an invisible character, as a paste from Word can bring. PNG said
   "Failed to rasterise SVG".
 
+### Fixed — messages that were no longer true
+- **⬇ no longer removes "● unsaved":** a file on your computer is not a save for the team, so New and Open…
+  still ask. (Without a cloud ⬇ is the save, as before.)
+- **After New the top bar is empty again.** It still said "✓ Opened", or showed the problem of the layout before.
+- When a colleague saved first, the question said that their changes are lost if you save. They are not: their
+  version stays in the history of the layout (⟲), and now the question says so.
+
 ### Fixed — turned parts face the same way in the DXF as on screen
 - A part or set turned **90° or 270°** came out **upside down in the DXF**. Its size and position were
   right, so nothing looked wrong at a glance; the screen, PDF, PNG and SVG were always correct. 0° and

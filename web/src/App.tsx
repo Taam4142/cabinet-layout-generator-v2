@@ -9,6 +9,7 @@ import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
 import type { Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
+import { cloudEnabled } from "./lib/supabaseClient";
 import { projectLocal, snapshotOf } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
@@ -130,10 +131,10 @@ export default function App() {
     await cloud.open(async () => ({ ...res, row: null }));
   }
 
-  /** Local JSON download doubles as the local-mode save — it clears the dirty state. */
+  /** The layout as a file. Without a cloud that is the save. With one the team doesn't have it yet, so it stays unsaved. */
   function doDownload() {
     downloadLayout(model, library);
-    setCleanDoc(doc);
+    if (!cloudEnabled) setCleanDoc(doc);
   }
 
   const renameProject = (name: string) => set({ ...model, project: { ...model.project, name } });

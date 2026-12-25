@@ -109,6 +109,7 @@ export function useCloudProjects({
   function openNew(d: LayoutDoc) {
     openDoc(d, null);
     setCleanDoc(d);
+    setStatus({ kind: "idle" }); // "Opened" and problems were about the layout before
   }
 
   async function openProjectsModal() {
@@ -153,7 +154,7 @@ export function useCloudProjects({
         (base
           ? `⚠ "${who}" saved this project at ${when}, after you opened it.\n\n`
           : `⚠ "${who}" saved this project at ${when}. The app can't tell if that is newer than your work.\n\n`) +
-        `OK  = overwrite their version with yours (their changes are lost).\n` +
+        `OK  = save yours over it. Their version stays in the history of the layout (⟲ in the Open window).\n` +
         `Cancel = keep your work in the editor without saving — you can ⬇ download it, or Open theirs.`,
       );
       if (overwrite) await saveCloud(r.conflict); // base now matches → succeeds

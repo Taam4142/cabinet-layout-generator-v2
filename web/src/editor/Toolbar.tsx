@@ -149,7 +149,7 @@ export default function Toolbar({
           <button type="button" className="ghost" disabled={busy} onClick={onPdf}>PDF</button>
           <button type="button" className="ghost" disabled={busy} onClick={onPng}>PNG</button>
           <button type="button" className="ghost" disabled={busy} onClick={onSvg}>SVG</button>
-          <button type="button" className="ghost" title="Bill of Materials — count placed parts by category, export CSV" onClick={onBom}>BOM</button>
+          <button type="button" className="ghost" title="Bill of Materials — counts the placed parts; for Excel, as CSV or PDF" onClick={onBom}>BOM</button>
         </span>
         {/* Right cluster: help · status · account (pushed right) */}
         <span className="group right">
@@ -162,7 +162,11 @@ export default function Toolbar({
             ⚠ {mistakes} mistake{mistakes > 1 ? "s" : ""}
           </button>
         )}
-        {dirty && <span className="status dirty" title="Unsaved changes — Save (cloud) or ⬇ (file)">● unsaved</span>}
+        {dirty && (
+          <span className="status dirty" title={cloudEnabled
+            ? "Your team doesn't have these changes yet. Save stores them; ⬇ only makes a file on this computer."
+            : "These changes are not in a file yet. ⬇ saves them."}>● unsaved</span>
+        )}
         {status.kind === "busy" && <span className="status">… {status.label}</span>}
         {status.kind === "done" && !dirty && <span className="status ok">✓ {status.label}</span>}
         {status.kind === "error" && <span className="status err" title={status.message}>✗ {status.message}</span>}

@@ -553,3 +553,13 @@ The engineer chose the order: lost work first. The theme: every function was rig
 - **`model/xml.ts`:** one `esc` for the SVG, the sheets and Excel. It also drops control characters (a text pasted from
   Word can bring them): one of them made the SVG unreadable and stopped the PNG.
 - **Guard:** `xlsx.test.ts`. The file was opened with Excel 16 once by hand: all texts as typed, no repair message.
+
+## R6-13. Messages that outlived what they were about — ✅ FIXED (2026-12-25)
+- **"● unsaved" means: the team doesn't have it.** ⬇ counted as a save, from the time before the cloud. So after a
+  download New didn't ask, and there was no safety copy either. Now ⬇ is a save only without a cloud (`cloudEnabled`),
+  also not in "Work without the server": the team doesn't have it then either.
+- **`openNew` clears the message** like every other way to open a layout (`busyWhile` does it there).
+- **The question before saving over a colleague** told people that their colleague's changes are lost. Every save
+  writes a copy to the history (`writeRevision`), so they can be restored. Only a copy that couldn't be written
+  (best effort, no message) is missing there.
+- **Guard:** none in the project, these are screens. The real-use test has them (18a-18d).
