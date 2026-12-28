@@ -113,6 +113,7 @@ export default function ShareViewer({ token }: { token: string }) {
       </header>
       <DrawingViewport src={drawing.src} content={drawing.content} alt={`Layout drawing: ${name || "Untitled"}`} />
       <footer>
+        <img src="/favicon.svg" width={16} height={16} alt="" />
         Shared from Cabinet Layout Generator — this link always shows the latest saved version.
         Scroll or pinch to zoom · drag to pan · double-click to zoom in
       </footer>

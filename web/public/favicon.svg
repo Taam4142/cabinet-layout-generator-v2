@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#2f6fed"/>
-  <rect x="6" y="4" width="20" height="24" rx="1.5" fill="#fff"/>
-  <path fill="#2f6fed" d="M9 7h4v7H9zM14 7h4v7h-4zM19 7h4v7h-4zM6 16h20v2H6zM9 20h6v5H9zM16 20h3v5h-3zM20 20h3v5h-3z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Cabinet Layout Generator</title>
+  <path fill="#2F6FED" d="M59 0H197C232.4 0 256 23.6 256 59V197C256 232.4 232.4 256 197 256H59C23.6 256 0 232.4 0 197V59C0 23.6 23.6 0 59 0Z"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M62.16 32H193.84C202.34 32 208 37.66 208 46.16V209.84C208 218.34 202.34 224 193.84 224H62.16C53.66 224 48 218.34 48 209.84V46.16C48 37.66 53.66 32 62.16 32ZM64 48h32v64h-32ZM112 48h32v64h-32ZM160 48h32v64h-32ZM48 128h160v16h-160ZM64 160h80v48h-80ZM160 160h32v48h-32Z"/>
 </svg>

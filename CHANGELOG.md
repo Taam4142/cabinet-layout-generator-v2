@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — a logo
+- **The app has a logo:** in the browser tab, the top bar, on the sign-in page, in the bottom line of a shared page, in the user guide
+  and the README, and on the home screen of a phone. It is one file, `web/public/favicon.svg`. The drawings (PDF, PNG, SVG, DXF)
+  stay without it: the title block is for your company.
+- **A link sent in LINE or Teams comes with a picture.** It is the same for every link and never shows a project.
+- **The README starts with an intro video** of 30 seconds. It lives on GitHub as an attachment, not in the repo.
+- **The top line of the user guide fits on a phone.**
+- On a phone on its side the sign-in card can be scrolled when it is higher than the screen.
+
 ### Fixed — lists with more than 1,000 rows, and the nightly backup
 - **The nightly backup has every row.** The server gives at most 1,000 rows in one answer and doesn't say that there are more, so
   a longer table would have been cut off, with a green "success". Nothing is missing so far (6 layouts in December 2026).

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/public/favicon.svg" alt="" width="72" height="72"/>
+</p>
+
 <h1 align="center">Cabinet Layout Generator</h1>
 
 <p align="center">
@@ -10,6 +14,12 @@
   set spacing to the millimetre, and generate fabrication-ready
   <b>DXF</b> · <b>PDF</b> · <b>PNG</b> · <b>SVG</b> with your company title block.
   <br/><em>You place. Deterministic code draws. You review in CAD.</em>
+</p>
+
+https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
+
+<p align="center">
+  <sub><em>Intro, 30 seconds. The project and the brands in it are made up.</em></sub>
 </p>
 
 <p align="center">
