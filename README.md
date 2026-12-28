@@ -16,6 +16,12 @@
   <br/><em>You place. Deterministic code draws. You review in CAD.</em>
 </p>
 
+https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
+
+<p align="center">
+  <sub><em>Intro, 30 seconds. The project and the brands in it are made up.</em></sub>
+</p>
+
 <p align="center">
   <img src="docs/showcase-layout.svg" alt="Example cabinet back-plate drawn by the tool" width="270"/>
   &nbsp;&nbsp;&nbsp;

@@ -15,6 +15,7 @@ re-tagged here at the same commits so the whole story lives in one place._
   and the README, and on the home screen of a phone. It is one file, `web/public/favicon.svg`. The drawings (PDF, PNG, SVG, DXF)
   stay without it: the title block is for your company.
 - **A link sent in LINE or Teams comes with a picture.** It is the same for every link and never shows a project.
+- **The README starts with an intro video** of 30 seconds. It lives on GitHub as an attachment, not in the repo.
 - **The top line of the user guide fits on a phone.**
 - On a phone on its side the sign-in card can be scrolled when it is higher than the screen.
 
