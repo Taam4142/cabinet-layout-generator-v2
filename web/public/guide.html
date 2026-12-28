@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico?v=2" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <title>How to use · Cabinet Layout Generator</title>
 <style>
   :root{
@@ -23,7 +25,7 @@
   /* top bar */
   header.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);
     border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 22px}
-  header.top .brand{font-weight:700}
+  header.top .brand{font-weight:700;display:flex;align-items:center;gap:8px}
   header.top .brand small{color:var(--muted);font-weight:400;margin-left:8px;font-size:.8em}
   header.top .cta{margin-left:auto;background:var(--blue);color:#fff;padding:7px 14px;border-radius:6px;font-size:.9em}
   header.top .cta:hover{text-decoration:none;background:#235fd1}
@@ -87,13 +89,15 @@
   @media (max-width:820px){
     .wrap{grid-template-columns:1fr;gap:0}
     nav.toc{display:none}
+    header.top .brand small{display:none}
+    header.top .cta{white-space:nowrap}
   }
 </style>
 </head>
 <body>
 
 <header class="top">
-  <span class="brand">Cabinet Layout Generator <small>User guide</small></span>
+  <span class="brand"><img src="/favicon.svg" width="24" height="24" alt=""><span>Cabinet Layout Generator <small>User guide</small></span></span>
   <a class="cta" href="/">Open the editor →</a>
 </header>
 

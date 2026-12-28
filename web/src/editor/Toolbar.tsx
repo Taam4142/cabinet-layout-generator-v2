@@ -76,7 +76,7 @@ export default function Toolbar({
   return (
     <header className="topbar">
       <div className="bar">
-        <strong className="appname">Cabinet Layout Generator</strong>
+        <strong className="appname"><img src="/favicon.svg" width={24} height={24} alt="" />Cabinet Layout Generator</strong>
         <span className="projname-field" title="Click to rename this project">
           <span className="projname-ico" aria-hidden="true">✎</span>
           <TextInput className="projname" value={model.project.name} placeholder="Untitled project"

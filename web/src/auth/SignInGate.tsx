@@ -5,6 +5,15 @@ import NoAnswer from "../lib/NoAnswer";
 import { useAuth } from "./AuthContext";
 import "./auth.css";
 
+function AppName() {
+  return (
+    <>
+      <img className="auth-logo" src="/favicon.svg" width={64} height={64} alt="" />
+      <h1 className="auth-title">Cabinet Layout Generator</h1>
+    </>
+  );
+}
+
 /** The admin has added the email: go on without signing in again. If not, say so, or the button seems to do nothing. */
 function CheckAgain({ check }: { check: () => Promise<unknown> }) {
   const [state, setState] = useState<"new" | "busy" | "same">("new");
@@ -46,7 +55,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
     return (
       <div className="auth-screen">
         <div className="auth-card">
-          <h1 className="auth-title">Cabinet Layout Generator</h1>
+          <AppName />
           <NoAnswer onRetry={retry}>The server doesn't answer. Check your internet connection.</NoAnswer>
           <p className="auth-sub">
             You can work without it: open and download layout files, and make PDFs. Saved layouts and shared
@@ -62,7 +71,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
     return (
       <div className="auth-screen">
         <div className="auth-card">
-          <h1 className="auth-title">Cabinet Layout Generator</h1>
+          <AppName />
           <p className="auth-sub">Signed in as <strong>{email}</strong></p>
           <p className="auth-warn">
             {wasIn === userId
@@ -80,7 +89,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
   return (
     <div className="auth-screen">
       <div className="auth-card">
-        <h1 className="auth-title">Cabinet Layout Generator</h1>
+        <AppName />
         <p className="auth-sub">Sign in to open and save your team's layouts.</p>
         <div className="auth-providers">
           <button type="button" className="auth-btn" onClick={() => signIn("github")}>Continue with GitHub</button>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/public/favicon.svg" alt="" width="72" height="72"/>
+</p>
+
 <h1 align="center">Cabinet Layout Generator</h1>
 
 <p align="center">
