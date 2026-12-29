@@ -835,5 +835,5 @@ One optional key in a layout, `cabinet.drawing`: the numbers of one row of the n
 - **Pictures are not in the safety copy of the browser** (5 MB for everything). After a reload the app asks for the file again when they are nowhere else.
 - **Something else than lines in a picture.** `readPictures` lets through path data only. Everything that draws a cabinet has to use it.
 - **Guard:** `cabinet.test.ts`, `cabinetStore.test.ts`, `test_build.py` (same DXF with a cabinet), `test_schema.sql`, `test_backup.sh` (two nights, a full
-  storage, no tables yet). By hand: every export of the version before against this one, and layouts made by all seven releases.
+  storage, no tables yet), `test_update.sh` (the new `schema.sql` over every older version). By hand: every export of the version before against this one, and layouts made by all seven releases.
 - **Not tested:** the real project. The upload to Storage has a stand-in in the test.

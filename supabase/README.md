@@ -11,6 +11,7 @@ read-only RPC. Helper functions `is_member()` / `is_admin()` are `SECURITY DEFIN
 
 `test_schema.sql` runs `schema.sql` twice on an empty Postgres and tries every rule: as a colleague, an admin, somebody who
 isn't on the list, a visitor, the backup job. CI does it on every push. **A new table or rule needs a line there.**
+`test_update.sh` runs it over every older version of itself with a layout inside, as a real project does.
 
 ## Apply it
 

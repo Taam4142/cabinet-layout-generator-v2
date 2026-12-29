@@ -98,6 +98,7 @@ cabinet-layout-generator-v2/
 ├─ supabase/schema.sql             idempotent DB schema + RLS (allowlist·projects·revisions·folders·
 │                                  library·cabinets·share_token+RPC·project_events) — re-run the WHOLE file on change
 │  ├─ test_schema.sql              tries every access rule on an empty Postgres (CI)
+│  ├─ test_update.sh               the new schema.sql over every older version of it, with a layout inside (CI)
 │  └─ test_backup.sh               runs the script of the nightly backup on it, with more than 1,000 rows (CI)
 ├─ .github/workflows/              ci.yml (web checks + service harnesses + database rules) · keepalive.yml (Supabase
 │                                  anti-pause) · backup.yml (nightly dump → private `backups` bucket)
