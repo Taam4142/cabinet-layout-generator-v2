@@ -16,6 +16,8 @@ import { unconfirmedKeys } from "./confirm";
 import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName, type Place } from "./places";
 import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
+import { cabinetDamage, cabinetProblems } from "./cabinet";
+import { isObject } from "./json";
 
 export type IssueLevel = "error" | "warning";
 
@@ -41,7 +43,6 @@ const NUMBERS = {
  * foreign or damaged file. Everything the app itself can save passes, whatever `validate` says about it.
  */
 export function unreadable(m: unknown): string | null {
-  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
   if (!isObject(m) || !isObject(m.project) || !isObject(m.plate)) return "This isn't a layout of this app.";
   if (m.plate.origin !== "top_left") return "This layout doesn't count from the top left corner of the plate, so nothing would be in its place.";
   const bad = (where: string) => `This layout is damaged (${where}).`;
@@ -55,7 +56,8 @@ export function unreadable(m: unknown): string | null {
       if (list === "labels" && (typeof item.anchor !== "string" || typeof item.text !== "string")) return bad(list);
     }
   }
-  return null;
+  const missing = m.cabinet == null ? null : cabinetDamage(m.cabinet);
+  return missing && bad(missing);
 }
 
 /** How many mistakes are in a list from `validate`. */
@@ -75,6 +77,9 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
   if (plateSize.w <= 0 || plateSize.h <= 0) {
     add("error", "BAD_PLATE_SIZE", `the plate is ${mm(plateSize.w, plateSize.h)}`, "plate");
   }
+
+  // --- cabinet: sizes ---
+  for (const problem of model.cabinet ? cabinetProblems(model.cabinet.drawing) : []) add("error", "BAD_CABINET", problem);
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---
   for (const key of usedKeys(model)) {

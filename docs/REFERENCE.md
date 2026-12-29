@@ -96,8 +96,9 @@ cabinet-layout-generator-v2/
 │  ├─ planning/00–05 + README      as-built planning corpus
 │  └─ showcase-*.svg               README artwork
 ├─ supabase/schema.sql             idempotent DB schema + RLS (allowlist·projects·revisions·folders·
-│                                  library·share_token+RPC·project_events) — re-run the WHOLE file on change
+│                                  library·cabinets·share_token+RPC·project_events) — re-run the WHOLE file on change
 │  ├─ test_schema.sql              tries every access rule on an empty Postgres (CI)
+│  ├─ test_update.sh               the new schema.sql over every older version of it, with a layout inside (CI)
 │  └─ test_backup.sh               runs the script of the nightly backup on it, with more than 1,000 rows (CI)
 ├─ .github/workflows/              ci.yml (web checks + service harnesses + database rules) · keepalive.yml (Supabase
 │                                  anti-pause) · backup.yml (nightly dump → private `backups` bucket)
@@ -114,7 +115,7 @@ cabinet-layout-generator-v2/
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
 │     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap ·
 │     │   gap ("Gap before") · spot (a free place for a new part) · plate (size, ducts follow) ·
-│     │   history (undo) · numberRule (+ *.test.ts)
+│     │   history (undo) · numberRule · cabinet (what counts as one, its mistakes, which pictures are let in) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
@@ -130,7 +131,7 @@ cabinet-layout-generator-v2/
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
 │     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
-│     │                            draft + useDraft (safety copy) · localFile (JSON) ·
+│     │                            draft + useDraft (safety copy) · localFile (JSON) · cabinetStore (pictures of the cabinets, stored once) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · allRows (lists over 1,000 rows) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css

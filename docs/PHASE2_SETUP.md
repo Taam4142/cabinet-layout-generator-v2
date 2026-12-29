@@ -220,6 +220,15 @@ to the display name, and gives the app its rights on the tables itself, which a 
    - Somebody shouldn't be an admin: `update public.profiles set is_admin = false where email = '…';`
 3. **Verify:** open the app and press **Open…**: your layouts are there. Export a DXF, then `/health` of the service says `"access_list": true`.
 
+## Room for cabinets — one schema re-run (2026-12-30)
+
+1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run**. No layout or part is changed. If the run for the
+   access list above is still open, this one does both: look at the table below it as described there.
+2. **Verify:** open a layout and save it. Open one of your share links: it shows the panel as before.
+3. The next morning: GitHub → **Actions** → **Nightly backup** is green, without a warning about the table `cabinets`.
+
+> Until then everything works as before, and the backup only warns.
+
 ## New Supabase keys — before early 2027
 
 Supabase switches off the old keys `anon` and `service_role` in early 2027 ([their guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).

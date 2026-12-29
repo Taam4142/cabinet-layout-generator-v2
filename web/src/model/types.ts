@@ -154,7 +154,57 @@ export interface LayoutModel {
   display: DisplayPrefs;
   /** Manual BOM-only lines (cabinet, name plates, fans…); optional. */
   bom_extras?: BomExtra[];
+  /** The cabinet the panel is built into; optional. Nothing on the panel depends on it. */
+  cabinet?: { drawing: Cabinet };
 }
+
+/* -------------------------------- Cabinet -------------------------------- */
+
+export interface Rect {
+  x_mm: number;
+  y_mm: number;
+  width_mm: number;
+  height_mm: number;
+}
+
+/** `door2` = a second door behind the first one, `inner` = open, with the panel. `left` and `right` as somebody
+ *  sees them who stands in front of it; a maker often draws only one of them. */
+export type CabinetView = "front" | "door2" | "inner" | "left" | "right";
+
+/**
+ * One cabinet of the list. It NEVER changes under one id: an edit makes a new one and takes the old one off the
+ * list. So a layout keeps this copy for good, and the pictures, which are big, are stored once for all layouts.
+ */
+export interface Cabinet {
+  id: string;
+  brand: string;
+  series: string;
+  model: string;
+  type: "floor" | "wall" | "pole";
+  /** The size it is sold with, e.g. 600 × 900 × 250. The drawing can differ: `geometry.body`. */
+  width_mm: number;
+  height_mm: number;
+  depth_mm: number;
+  geometry: CabinetGeometry;
+}
+
+/** Real mm. Places in a view count from the top left corner of the body, so a roof that sticks out starts below 0. */
+export interface CabinetGeometry {
+  body: { width_mm: number; height_mm: number; depth_mm: number };
+  /** How far the picture of each view reaches. */
+  views: Partial<Record<CabinetView, Rect>>;
+  /** The maker's own mounting panel, in the inner view. */
+  panel: Rect;
+  /** Nuts and screws that hold it: the middle of each, from the top left corner of the panel. */
+  nuts: { x_mm: number; y_mm: number; d_mm: number }[];
+  /** Where a fan or a filter can sit on a side, without door, roof and base; x counts from the front. */
+  side_area?: Rect;
+  /** What the maker has drawn already, a fan for example: to be counted, not drawn again. */
+  drawn?: { description: string; qty: number }[];
+}
+
+/** The lines of each view: SVG path data in mm, with the same zero point as the places. */
+export type CabinetPictures = Partial<Record<CabinetView, string>>;
 
 /* ----------------------------- Library items ----------------------------- */
 

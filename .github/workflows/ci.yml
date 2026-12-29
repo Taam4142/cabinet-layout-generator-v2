@@ -71,6 +71,9 @@ jobs:
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v6
+        with: { fetch-depth: 0 } # test_update.sh needs the older versions
       - run: psql -h localhost -U postgres -f supabase/test_schema.sql ${{ matrix.rights }}
+      - name: the new schema.sql over every older version
+        run: bash supabase/test_update.sh
       - name: the nightly backup has every row
         run: bash supabase/test_backup.sh

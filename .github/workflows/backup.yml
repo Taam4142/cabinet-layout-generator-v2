@@ -1,6 +1,6 @@
 name: Nightly backup
 
-# Dumps the team's drawings (projects + shared library + folders + allowlist +
+# Dumps the team's drawings (projects + shared library + cabinets + folders + allowlist +
 # profiles + the audit log) to a PRIVATE Supabase Storage bucket `backups` every
 # night (RISK_REVIEW R1). Files rotate by day-of-month (backup-01.json …
 # backup-31.json), so ~a month of restore points with zero cleanup logic. NOT a
@@ -10,6 +10,9 @@ name: Nightly backup
 # make every daily file ~20x bigger and the 31 rotating files could approach the
 # free 1 GB Storage quota; `projects` already holds the latest of every drawing).
 #
+# The pictures of the cabinets are saved ONCE, each in a file of its own (cabinets/<id>.json) that is never written
+# again: they never change, and 60 of them in 31 files could be more than that 1 GB (RISK_REVIEW R6-32).
+#
 # Needs repo Actions secrets: SUPABASE_URL + SUPABASE_SERVICE_KEY (service_role —
 # server-side only; GitHub encrypts secrets and scheduled runs never expose them
 # to forks).
@@ -18,6 +21,7 @@ name: Nightly backup
 # a green run must always mean "a real backup was written" (RISK_REVIEW R4-1):
 #   - secrets missing                    → fail (it used to exit 0 = silent no-backup)
 #   - any table fetch / the upload fails → fail
+#   - a cabinet has no file with its pictures → fail
 #   - `projects` came back EMPTY         → fail WITHOUT uploading, so an accidental
 #     wipe can't be rotated over the good backups night after night
 
@@ -42,13 +46,17 @@ jobs:
           # tries again for two minutes: on 2026-12-23 one "could not resolve host" cost the backup of that night
           api=(--retry 7 --retry-all-errors -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
 
-          # table, its key -> file; fail loudly on non-200. One answer has at most 1,000 rows and doesn't
+          # table, its key -> file (, its columns); fail loudly on non-200. One answer has at most 1,000 rows and doesn't
           # say that there are more, so go on behind the last key until nothing is left (RISK_REVIEW R6-28).
           fetch() {
             : > pages.json; last=""
             while :; do
               code=$(curl -s -o page.json -w "%{http_code}" "${api[@]}" -G "$SUPABASE_URL/rest/v1/$1" \
-                -d "select=*" -d "order=$2" -d "limit=200" ${last:+--data-urlencode "$2=gt.$last"} || true) # 000 = no connection
+                -d "select=${4:-*}" -d "order=$2" -d "limit=200" ${last:+--data-urlencode "$2=gt.$last"} || true) # 000 = no connection
+              # these two came with the cabinets: a project whose schema.sql is older can't have anything in them
+              if [[ "$1 $code" =~ ^cabinet(s|_lines)\ 404$ ]] && [ "$(jq -r .code page.json)" = "PGRST205" ]; then
+                echo "::warning::There is no table $1 yet. Run supabase/schema.sql once."; break
+              fi
               if [ "$code" != "200" ]; then echo "FETCH $1 failed: HTTP $code"; cat page.json; exit 1; fi
               if [ "$(jq 'length' page.json)" = "0" ]; then break; fi
               cat page.json >> pages.json
@@ -62,6 +70,9 @@ jobs:
           fetch folders id folders.json
           fetch profiles id profiles.json         # display names + admin flags
           fetch project_events id events.json     # append-only audit log
+          fetch cabinet_lines id lines.json
+          # every column but `pictures`; test_backup.sh notices a new one that is missing here
+          fetch cabinets id cabinets.json id,brand,series,model,type,width_mm,height_mm,depth_mm,geometry,replaces,hidden_at,created_by,created_at
 
           # never rotate an empty dump over the good ones (accidental wipe / bad key scope)
           if [ "$(jq 'length' projects.json)" = "0" ]; then
@@ -72,8 +83,9 @@ jobs:
           jq -n --slurpfile p projects.json --slurpfile l library.json \
                 --slurpfile e emails.json --slurpfile f folders.json \
                 --slurpfile u profiles.json --slurpfile ev events.json \
+                --slurpfile c cabinets.json --slurpfile cl lines.json \
             '{taken_at: (now | todate), projects: $p[0], library_items: $l[0], allowed_emails: $e[0],
-              folders: $f[0], profiles: $u[0], project_events: $ev[0]}' \
+              folders: $f[0], profiles: $u[0], project_events: $ev[0], cabinets: $c[0], cabinet_lines: $cl[0]}' \
             > dump.json
           echo "dump size: $(wc -c < dump.json) bytes, $(jq '.projects | length' dump.json) projects, $(jq '.project_events | length' dump.json) audit events, $(jq '.profiles | length' dump.json) profiles"
 
@@ -84,6 +96,28 @@ jobs:
             "$SUPABASE_URL/storage/v1/object/backups/backup-$day.json" || true)
           if [ "$code" != "200" ]; then echo "UPLOAD failed: HTTP $code"; cat upload.out; exit 1; fi
           echo "Uploaded backups/backup-$day.json"
+
+          # The pictures of the cabinets that have no file yet. After the drawings, because those count more;
+          # before the heartbeat, so that the app shows it when they can't be saved.
+          : > have.txt; n=0
+          while :; do
+            code=$(curl -s -o page.json -w "%{http_code}" -X POST "${api[@]}" -H "Content-Type: application/json" \
+              --data "{\"prefix\": \"cabinets\", \"limit\": 1000, \"offset\": $n}" "$SUPABASE_URL/storage/v1/object/list/backups" || true)
+            if [ "$code" != "200" ]; then echo "LIST cabinets failed: HTTP $code"; cat page.json; exit 1; fi
+            if [ "$(jq 'length' page.json)" = "0" ]; then break; fi
+            jq -r '.[].name' page.json >> have.txt
+            n=$((n + $(jq 'length' page.json)))
+          done
+          for id in $(jq -r '.[].id' cabinets.json); do
+            if grep -qx "$id.json" have.txt; then continue; fi
+            code=$(curl -s -o page.json -w "%{http_code}" "${api[@]}" "$SUPABASE_URL/rest/v1/cabinets?select=id,pictures&id=eq.$id" || true)
+            if [ "$code" != "200" ] || [ "$(jq -r '.[0].id' page.json)" != "$id" ]; then echo "FETCH cabinet $id failed: HTTP $code"; exit 1; fi
+            jq '.[0]' page.json > cabinet.json
+            code=$(curl -s -o upload.out -w "%{http_code}" -X POST "${api[@]}" -H "Content-Type: application/json" \
+              --data-binary @cabinet.json "$SUPABASE_URL/storage/v1/object/backups/cabinets/$id.json" || true)
+            if [ "$code" != "200" ]; then echo "UPLOAD cabinet $id failed: HTTP $code"; cat upload.out; exit 1; fi
+            echo "Saved the pictures of cabinet $id"
+          done
 
           # Heartbeat for the admin "Backup: N h ago" chip in the app (RISK_REVIEW R4-1).
           # Best-effort: the backup itself is already safe, so a failed heartbeat only WARNS —
