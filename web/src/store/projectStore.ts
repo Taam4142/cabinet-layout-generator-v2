@@ -8,6 +8,7 @@ import { allRows } from "./allRows";
 import { changed } from "./changed";
 import { why } from "../lib/why";
 import { rowToItem, type LibraryRow } from "./libraryStore";
+import { storeCabinet } from "./cabinetStore";
 import { SEED_LIBRARY } from "../model/library";
 import { usedKeys } from "../model/resolve";
 import type { LayoutDoc, LayoutModel, Library } from "../model/types";
@@ -169,7 +170,7 @@ export async function loadProject(id: string): Promise<Answer<LoadedProject | nu
 }
 
 export type SaveResult =
-  | { id: string; updatedAt: string }
+  | { id: string; updatedAt: string; /** stored, but something around it is not; in words for people */ warning?: string }
   /** nothing was stored; why, in words for people */
   | { error: string }
   /** someone else saved after we loaded — caller must warn (reload / overwrite). */
@@ -183,6 +184,7 @@ export type SaveResult =
  * so a save that would silently clobber another version returns `{ conflict }` instead; an
  * unknown `base` (null) always does. Pass the conflict back as `base` to overwrite
  * ("Save anyway"). When somebody deleted the row it answers `{ deleted }`. Returns the new version.
+ * The pictures of a cabinet never stop it: the work counts more.
  */
 export async function saveProject(
   model: LayoutModel, library: Library, sharedKeys: ReadonlySet<string>,
@@ -200,6 +202,9 @@ export async function saveProject(
     updated_by: userId,
     updated_at: now,
   };
+  const lost = model.cabinet ? await storeCabinet(model.cabinet.drawing, userId) : null;
+  const saved = (id: string) => ({ id, updatedAt: now, ...(lost && {
+    warning: `Saved, but without the pictures of the cabinet. Keep the layout file it came from. ${lost}` }) });
   if (existingId && UUID_RE.test(existingId)) {
     if (base) {
       const { data, error } = await supabase.from("projects").update(row)
@@ -209,7 +214,7 @@ export async function saveProject(
       if (data) {
         await writeRevision(existingId, row, userId); // history, best-effort
         await logEvent(existingId, row.name, "saved"); // audit, best-effort
-        return { id: (data as { id: string }).id, updatedAt: now };
+        return saved((data as { id: string }).id);
       }
     }
     // nothing stored: the row changed under us, our version is unknown, or the row was deleted.
@@ -223,7 +228,7 @@ export async function saveProject(
   const newId = (data as { id: string }).id;
   await writeRevision(newId, row, userId); // history, best-effort
   await logEvent(newId, row.name, "created"); // audit, best-effort
-  return { id: newId, updatedAt: now };
+  return saved(newId);
 }
 
 /** Delete a layout with its history. Owner or admin only (RLS); false = it is still there. */

@@ -10,6 +10,14 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — room for the cabinet around a panel (needs one re-run of `supabase/schema.sql`)
+Nothing on the screen yet. This is the first step: a layout can have a cabinet, and it is safe in every place where a layout is kept.
+- **Layouts and drawings are as before.** PDF, PNG, SVG, DXF and the parts list are the same with and without a cabinet.
+- **A cabinet never changes under a layout.** Editing one adds a new one and hides the old one, so old layouts keep theirs.
+- **A layout file (⬇) and the Bundle bring the pictures of the cabinet along.** The database keeps them once for all layouts.
+- **A share link leaves the cabinet out**, already on the server, until somebody chooses to show it.
+- **The nightly backup has the cabinets too.** The pictures are saved once, each in a file of its own.
+
 ### Added — a logo
 - **The app has a logo:** in the browser tab, the top bar, on the sign-in page, in the bottom line of a shared page, in the user guide
   and the README, and on the home screen of a phone. It is one file, `web/public/favicon.svg`. The drawings (PDF, PNG, SVG, DXF)

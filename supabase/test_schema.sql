@@ -124,6 +124,52 @@ select t.ok((select count(*) from public.shared_project('token-2')) = 0 and (sel
 select t.ok((select name = 'RTU-07' and catalog ? 'up_1' and not catalog ? 'up_2' from public.shared_project('token-1')),
   'the right one shows that layout with its own parts');
 
+-- ═══ cabinets ═══
+reset role;
+create function t.add_cabinet(who uuid, picture text, old uuid default null) returns uuid language sql as $$
+  insert into public.cabinets (brand, series, model, type, width_mm, height_mm, depth_mm, geometry, pictures, created_by, replaces)
+  values ('ACME', 'EX', 'EX-06', 'wall', 600, 900, 250, '{}', jsonb_build_object('front', picture), who, old) returning id $$;
+create function t.can_add(who uuid, old uuid default null) returns boolean language plpgsql as $$
+begin perform t.add_cabinet(who, 'M9 9', old); return true; exception when insufficient_privilege then return false; end $$;
+select t.be(:'anna') as x \gset
+select t.add_cabinet(:'anna', 'M0 0H600') as cab \gset
+select t.ok(not t.can_add(:'boss') and not t.can_add(:'anna', :'cab'),
+  'cabinets: a colleague adds them, not in the name of somebody else and not in place of another');
+select t.ok(t.changed('update public.cabinets set hidden_at = now()') = 0 and t.changed('delete from public.cabinets') = 0,
+  '… and neither hides nor deletes one');
+insert into public.cabinet_lines (brand, series, lines, updated_by) values ('ACME', 'EX', '{RAL 7032}', :'anna');
+select t.be(:'typo') as x \gset
+select t.ok(t.changed(format('update public.cabinet_lines set lines = ''{RAL 7035}'', updated_by = %L', :'typo')) = 1
+  and t.changed('update public.cabinet_lines set updated_by = null') = 0 and t.changed('delete from public.cabinet_lines') = 0,
+  'the lines of a series: every colleague changes them, with their own name');
+select t.be(:'boss') as x \gset
+select t.ok(t.changed('update public.cabinets set pictures = ''{}''') = 0 and t.changed('update public.cabinets set model = ''x''') = 0
+  and t.changed('delete from public.cabinets') = 0, 'nobody changes or deletes a cabinet, not even an admin');
+select t.add_cabinet(:'boss', 'M0 0H601', :'cab') as cab2 \gset
+select t.ok((select count(*) = 1 and bool_and(id = :'cab2') from public.cabinets where hidden_at is null)
+  and (select pictures->>'front' = 'M0 0H600' from public.cabinets where id = :'cab'),
+  'an admin edits one: that is a new cabinet, the old one is hidden and as it was');
+select t.ok(t.changed(format('update public.cabinets set hidden_at = now() where id = %L', :'cab2')) = 1, 'an admin takes one off the list');
+
+-- ═══ a cabinet and the share link ═══
+reset role;
+update public.projects set library = '{"own":{},"lamp":{},"spare":{}}',
+  layout = jsonb_build_object('elements', '[{"lib_key":"up_1"},{"lib_key":"own"}]'::jsonb, 'groups', '[{"cap_end_key":"up_1"}]'::jsonb,
+    'cabinet', jsonb_build_object('drawing', jsonb_build_object('id', :'cab', 'model', 'SECRET'), 'lines', '["SECRET"]'::jsonb,
+      'parts', '[{"lib_key":"up_2"},{"lib_key":"lamp"}]'::jsonb)) where id = :'rtu';
+select t.be(null) as x \gset
+select t.ok((select not layout ? 'cabinet' and jsonb_array_length(layout->'elements') = 2 and cabinet_pictures is null
+    and to_jsonb(s)::text not like '%SECRET%' and library = '{"own":{}}' and catalog ? 'up_1' and not catalog ? 'up_2'
+    from public.shared_project('token-1') s),
+  'a link shows only the panel: nothing of the cabinet leaves the server, not even a part of it');
+reset role;
+update public.projects set share_view = 'cabinet' where id = :'rtu';
+select t.be(null) as x \gset
+select t.ok((select layout->'cabinet'->'lines' is not null and cabinet_pictures->>'front' = 'M0 0H600'
+    and library ?& array['own', 'lamp'] and not library ? 'spare' and catalog ?& array['up_1', 'up_2'] from public.shared_project('token-1')),
+  '… unless the team chose to show it: then with its pictures and parts, also when it is not in the list any more');
+select t.ok(t.visible() = 0, '… and the visitor still sees no table');
+
 -- ═══ taken off the list ═══
 reset role;
 delete from public.allowed_emails where lower(email) in ('anna@example.com', 'boss@example.com');
@@ -155,7 +201,7 @@ select t.ok(:n = 1 and (select count(*) from public.project_revisions) = 0
 -- ═══ the backup job ═══
 reset role;
 set role service_role;
-select t.ok(t.visible() >= 11 and t.changed('update public.system_status set updated_at = now()') = 1, 'the backup job reads all and writes its time');
+select t.ok(t.visible() >= 14 and t.changed('update public.system_status set updated_at = now()') = 1, 'the backup job reads all and writes its time');
 reset role;
 
 -- ═══ the file runs again, as after each change of it ═══

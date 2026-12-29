@@ -30,6 +30,9 @@ export type Status =
 /** A layout on its way into the editor; `row` = its cloud row (null: a file, a new layout). */
 export interface Incoming { model: LayoutModel; library: Library; row: OpenRow | null }
 
+/** A save that worked. What it couldn't store besides counts more than the ✓. */
+const saved = (r: { warning?: string }, label: string): Status => (r.warning ? { kind: "error", message: r.warning } : { kind: "done", label });
+
 /** `events: null` = the activity didn't load. */
 export interface HistoryTarget { id: string; folderId: string | null; name: string; revs: RevisionSummary[]; events: ProjectEvent[] | null }
 
@@ -183,7 +186,7 @@ export function useCloudProjects({
       return;
     }
     setRow({ id: r.id, folderId: row?.folderId ?? null, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
-    if (now.current === doc) setStatus({ kind: "done", label: "Saved" });
+    if (now.current === doc || r.warning) setStatus(saved(r, "Saved"));
     setCleanDoc(doc); // what we just saved is the new clean baseline; edits made meanwhile stay unsaved
   }
 
@@ -207,7 +210,7 @@ export function useCloudProjects({
     if (opened.current !== mine) return;
     if (!("id" in r)) { setStatus({ kind: "error", message: `Not saved. ${"error" in r ? r.error : "Try again."}` }); return; }
     setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: auth.profile?.display_name || auth.email } });
-    setStatus({ kind: "done", label: "Saved as a new layout" });
+    setStatus(saved(r, "Saved as a new layout"));
     setCleanDoc(doc);
   }
 
@@ -229,7 +232,7 @@ export function useCloudProjects({
     // the editor is now on the copy: its name in every Undo step, edits made meanwhile stay
     rewrite(renamed);
     setRow({ id: r.id, folderId: r.folderId, base: { updatedAt: r.updatedAt, updatedByName: me.display_name || auth.email } });
-    setStatus({ kind: "done", label: "Duplicated" });
+    setStatus(saved(r, "Duplicated"));
     setCleanDoc(copy); // the saved copy is clean
   }
 

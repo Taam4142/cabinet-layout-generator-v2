@@ -819,3 +819,21 @@ The engineer chose the order: lost work first. The theme: every function was rig
   by side, so it can be done at any time and in any order.
 - **Code:** nothing to change, as far as their docs say. A new key isn't a token, but it may stand in `Authorization` when it is the same
   as in `apikey`, and `store.py` and `backup.yml` send it like that; `auth.py` sends the person's own token there. **Not tried.**
+
+## R6-32. Room for the cabinet around a panel: what could go wrong — ✅ BUILT (2026-12-30), needs one schema re-run
+One optional key in a layout, `cabinet.drawing`: the numbers of one row of the new table `cabinets`. Its pictures stay in the table.
+- **Pictures fill the free storage.** They can be over 1 MB for one cabinet. In every layout, its 20 old versions and 31 backup files that would
+  be more than the 1 GB there is. So a row never changes and is never deleted (the database refuses it, for admins too), a layout points to it by its
+  id, and the backup saves each picture file once, `backups/cabinets/<id>.json`. **To restore, both are needed:** `backup-NN.json` and that folder.
+- **A cabinet is edited and old layouts change.** They can't: an edit is a new row that hides the old one, and the numbers are in the layout.
+- **A link shows more than the team wants.** `shared_project` takes the cabinet out before it answers, with the parts that only the cabinet uses.
+  `projects.share_view` is `panel` for every link until somebody chooses otherwise. **A new key of the cabinet that names a part has to call
+  it `lib_key`**, then the function finds it.
+- **A file from another team.** Its cabinet isn't in this database: the first save stores it there, hidden from the list. If that fails the work is
+  saved anyway, and the app says that the pictures are missing.
+- **The app is live before `schema.sql` was run.** Layouts save as before, and the backup warns instead of failing.
+- **Pictures are not in the safety copy of the browser** (5 MB for everything). After a reload the app asks for the file again when they are nowhere else.
+- **Something else than lines in a picture.** `readPictures` lets through path data only. Everything that draws a cabinet has to use it.
+- **Guard:** `cabinet.test.ts`, `cabinetStore.test.ts`, `test_build.py` (same DXF with a cabinet), `test_schema.sql`, `test_backup.sh` (two nights, a full
+  storage, no tables yet). By hand: every export of the version before against this one, and layouts made by all seven releases.
+- **Not tested:** the real project. The upload to Storage has a stand-in in the test.

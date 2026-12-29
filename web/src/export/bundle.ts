@@ -5,14 +5,17 @@
  * vendor-free copy of the drawing even if a free tier disappears.
  *
  * The DXFs come from the ezdxf service block store (the browser never held them);
- * a missing block fails the bundle loudly rather than shipping an incomplete ZIP.
+ * a missing block, or no pictures for the cabinet, fails the bundle loudly rather than
+ * shipping an incomplete ZIP.
  */
 import JSZip from "jszip";
 import type { LayoutModel, Library } from "../model/types";
 import { bundleParts, partFileNames } from "../model/bundle";
 import { fileStem } from "../model/filename";
 import { layoutEnvelopeJson } from "../store/localFile";
+import { picturesOf } from "../store/cabinetStore";
 import { fetchBlock } from "../service/dxfClient";
+import { Plain } from "../lib/why";
 
 function readme(model: LayoutModel, n: number): string {
   return [
@@ -31,8 +34,10 @@ function readme(model: LayoutModel, n: number): string {
  *  missing block so the user never gets a silently-incomplete bundle. */
 export async function downloadBundle(model: LayoutModel, library: Library): Promise<void> {
   const parts = bundleParts(model, library);
+  const pictures = model.cabinet && await picturesOf(model.cabinet.drawing.id);
+  if (pictures === null) throw new Plain("The pictures of the cabinet didn't load. Check your internet connection and try again.");
   const zip = new JSZip();
-  zip.file("layout.json", layoutEnvelopeJson(model, library));
+  zip.file("layout.json", layoutEnvelopeJson(model, library, pictures));
   zip.file("README.txt", readme(model, parts.length));
   // fetch sequentially — free-tier service; a bundle has a handful of parts
   const names = partFileNames(parts);

@@ -17,6 +17,7 @@ import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
+import { rememberPictures } from "./store/cabinetStore";
 import { useDraft } from "./store/useDraft";
 import { useLastOpen } from "./store/useLastOpen";
 import { useSharedParts } from "./store/useSharedParts";
@@ -158,13 +159,15 @@ export default function App() {
     if (dirty && !window.confirm("Open another layout? Unsaved changes here will be lost.")) return;
     const res = await pickLayoutFile();
     if (!res) { setStatus({ kind: "error", message: "This isn't a layout file. Choose one that was made with ⬇: its name ends with .json." }); return; }
-    await cloud.open(async () => ({ ...res, row: null }));
+    const { model: m, library: lib, pictures } = res;
+    if (await cloud.open(async () => ({ model: m, library: lib, row: null })) && m.cabinet && pictures) rememberPictures(m.cabinet.drawing.id, pictures);
   }
 
   /** The layout as a file. Without a cloud that is the save. With one the team doesn't have it yet, so it stays unsaved. */
-  function doDownload() {
-    downloadLayout(model, library);
+  async function doDownload() {
+    const whole = await downloadLayout(model, library);
     if (!cloudEnabled) setCleanDoc(doc);
+    if (!whole) setStatus({ kind: "error", message: "The pictures of the cabinet are not in the file: they didn't load. Everything else is in it." });
   }
 
   function doSignOut() {
@@ -178,7 +181,7 @@ export default function App() {
     if (cloud.cloudBusy) return;
     if (!dirty) setStatus({ kind: "done", label: "Nothing new to save" });
     else if (ready) void cloud.doSaveCloud();
-    else doDownload();
+    else void doDownload();
   }
   const saveNow = useRef(saveByKey);
   useEffect(() => { saveNow.current = saveByKey; });

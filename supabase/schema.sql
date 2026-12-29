@@ -254,36 +254,110 @@ drop policy if exists "owner or admin delete folders" on public.folders;
 create policy "owner or admin delete folders" on public.folders
   for delete using (public.is_member() and (owner = auth.uid() or public.is_admin()));
 
+-- ── cabinets: the list of cabinets a panel can be built into ──────────────────
+-- A row NEVER changes and is never deleted: layouts keep its numbers and find its pictures here by the id. An admin who
+-- edits a cabinet adds a new row that `replaces` the old one, and deleting only hides it. So old layouts stay as they are.
+create table if not exists public.cabinets (
+  id         uuid primary key default gen_random_uuid(),
+  brand      text not null,
+  series     text not null,
+  model      text not null,
+  type       text not null check (type in ('floor', 'wall', 'pole')),
+  width_mm   double precision not null,          -- the size it is sold with, rounded
+  height_mm  double precision not null,
+  depth_mm   double precision not null,
+  geometry   jsonb not null,                     -- real sizes, views, panel, nuts (web/src/model/types.ts)
+  pictures   jsonb not null,                     -- the lines of each view; can be over 1 MB, so a list doesn't ask for it
+  replaces   uuid references public.cabinets (id),
+  hidden_at  timestamptz,                        -- not in the list: deleted, replaced, or it came with a file
+  created_by uuid references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.hide_replaced_cabinet()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  update public.cabinets set hidden_at = now() where id = new.replaces;
+  return new;
+end $$;
+drop trigger if exists hide_replaced on public.cabinets;
+create trigger hide_replaced after insert on public.cabinets
+  for each row when (new.replaces is not null) execute function public.hide_replaced_cabinet();
+
+alter table public.cabinets enable row level security;
+-- like the shared parts: any member may add, only admins edit (replace) and delete (hide).
+drop policy if exists "members read cabinets" on public.cabinets;
+create policy "members read cabinets" on public.cabinets
+  for select using (public.is_member());
+drop policy if exists "members add cabinets" on public.cabinets;
+create policy "members add cabinets" on public.cabinets
+  for insert with check (public.is_member() and created_by = auth.uid() and (replaces is null or public.is_admin()));
+drop policy if exists "admins hide cabinets" on public.cabinets;
+create policy "admins hide cabinets" on public.cabinets
+  for update using (public.is_admin()) with check (public.is_admin());
+revoke update, delete on public.cabinets from anon, authenticated;
+grant update (hidden_at) on public.cabinets to authenticated; -- the policy is about rows, not about what is in them
+
+-- The text lines a team prints on the cabinet page, saved per series. Saving again replaces them; no layout changes by it.
+create table if not exists public.cabinet_lines (
+  id         uuid primary key default gen_random_uuid(),
+  brand      text not null,
+  series     text not null,
+  lines      text[] not null check (cardinality(lines) <= 10), -- box 1 to 10, empty ones too
+  updated_by uuid references public.profiles (id),
+  updated_at timestamptz not null default now(),
+  unique (brand, series)
+);
+alter table public.cabinet_lines enable row level security;
+drop policy if exists "members read cabinet lines" on public.cabinet_lines;
+create policy "members read cabinet lines" on public.cabinet_lines
+  for select using (public.is_member());
+drop policy if exists "members add cabinet lines" on public.cabinet_lines;
+create policy "members add cabinet lines" on public.cabinet_lines
+  for insert with check (public.is_member() and updated_by = auth.uid());
+drop policy if exists "members change cabinet lines" on public.cabinet_lines;
+create policy "members change cabinet lines" on public.cabinet_lines
+  for update using (public.is_member()) with check (public.is_member() and updated_by = auth.uid());
+
 -- ── Phase 3: read-only share links ─────────────────────────────────────────
 -- A project with a share_token is viewable (read-only) by ANYONE holding the
 -- exact token — via the RPC below only. RLS stays closed; clearing the token
 -- revokes the link instantly. Members create/clear it through the normal
 -- "members update projects" policy.
 alter table public.projects add column if not exists share_token text unique;
+-- what the link shows: only the panel (every link until somebody chooses otherwise), or the cabinet too
+alter table public.projects add column if not exists share_view text not null default 'panel' check (share_view in ('panel', 'cabinet'));
 
 -- The ONLY anonymous door: exact-token lookup returning just what the viewer
 -- needs (never listable, no member/owner data beyond the display name).
--- `catalog` carries the shared library_items the layout actually references
--- (anonymous viewers can't read the members-only catalog table) — only those,
--- never the whole catalog.
-create or replace function public.shared_project(token text)
-returns table (name text, layout jsonb, library jsonb, catalog jsonb, updated_at timestamptz)
+-- With 'panel' the cabinet stays here, with everything that belongs to it: hiding it in the browser would not be enough.
+-- `library` and `catalog` (the shared library_items, a members-only table) carry only the parts that what is
+-- shown refers to: every `lib_key` of the panel, and any `lib_key` inside the cabinet when that is shown.
+drop function if exists public.shared_project(text); -- `create or replace` can't add a column to the answer
+create function public.shared_project(token text)
+returns table (name text, layout jsonb, library jsonb, catalog jsonb, updated_at timestamptz, cabinet_pictures jsonb)
 language sql security definer stable set search_path = public as $$
-  select p.name, p.layout, p.library,
+  with shown as (
+    select p.name, p.library, p.updated_at,
+      case when p.share_view = 'cabinet' then p.layout else p.layout - 'cabinet' end as layout
+    from public.projects p
+    where p.share_token is not null and p.share_token = token
+  ), used as (
+    select e->>'lib_key' as key from shown s, jsonb_array_elements(coalesce(s.layout->'elements', '[]'::jsonb)) e
+    union
+    select unnest(array[g->>'lib_key', g->>'cap_start_key', g->>'cap_end_key'])
+    from shown s, jsonb_array_elements(coalesce(s.layout->'groups', '[]'::jsonb)) g
+    union
+    select k #>> '{}' from shown s, jsonb_path_query(s.layout, '$.cabinet.**.lib_key') k
+  )
+  select s.name, s.layout,
+    (select coalesce(jsonb_object_agg(l.key, l.value), '{}'::jsonb)
+     from jsonb_each(s.library) l where l.key in (select u.key from used u)),
     (select coalesce(jsonb_object_agg(li.lib_key, to_jsonb(li)), '{}'::jsonb)
-     from public.library_items li
-     where li.lib_key in (
-       select e->>'lib_key' from jsonb_array_elements(coalesce(p.layout->'elements', '[]'::jsonb)) e
-       union
-       select g->>'lib_key' from jsonb_array_elements(coalesce(p.layout->'groups', '[]'::jsonb)) g
-       union
-       select g->>'cap_start_key' from jsonb_array_elements(coalesce(p.layout->'groups', '[]'::jsonb)) g
-       union
-       select g->>'cap_end_key' from jsonb_array_elements(coalesce(p.layout->'groups', '[]'::jsonb)) g
-     )),
-    p.updated_at
-  from public.projects p
-  where p.share_token is not null and p.share_token = token
+     from public.library_items li where li.lib_key in (select u.key from used u)),
+    s.updated_at,
+    (select c.pictures from public.cabinets c where c.id::text = s.layout->'cabinet'->'drawing'->>'id')
+  from shown s
 $$;
 revoke all on function public.shared_project(text) from public;
 grant execute on function public.shared_project(text) to anon, authenticated;
@@ -341,6 +415,9 @@ grant select, insert, update, delete on
   public.folders, public.library_items, public.system_status
   to authenticated, service_role;
 grant select on public.profiles to authenticated, service_role; -- and update of display_name, see above
+grant select, insert on public.cabinets to authenticated; -- and update of hidden_at, see above
+grant select, insert, update on public.cabinet_lines to authenticated;
+grant select, insert, update, delete on public.cabinets, public.cabinet_lines to service_role;
 
 -- ───────────────────────── who can get in now ─────────────────────────
 -- The answer you see after Run. To change it: supabase/README.md, "Who can get in".

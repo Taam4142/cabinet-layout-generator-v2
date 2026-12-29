@@ -123,6 +123,13 @@ auditor = doc.audit()
 print("AUDIT errors:", len(auditor.errors))
 assert not auditor.errors, "assembled DXF must audit clean"
 
+# a layout with a cabinet around the panel (the browser sends the whole layout): the panel only, exactly as without
+def _drawn(d) -> list:
+    return [(tab, e.dxftype(), sorted((k, str(v)) for k, v in e.dxfattribs().items() if k not in ("handle", "owner")))
+            for tab in d.layout_names() for e in d.layout(tab)]
+_cabinet = {"drawing": {"model": "EX-06", "width_mm": 600, "geometry": {"views": {"front": {"x_mm": -10, "width_mm": 620}}}}}
+assert _drawn(dxf_build.assemble({**model, "cabinet": _cabinet}, library, scale=1.0, bom=bom_rows)) == _drawn(doc), "the cabinet changed the DXF"
+
 # 5) every part is now a named block (EQ_<lib_key>) so CAD can Count Block
 msp = doc.modelspace()
 all_inserts = [e for e in msp if e.dxftype() == "INSERT"]

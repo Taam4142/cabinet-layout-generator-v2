@@ -67,6 +67,11 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
      sets with caps + insert-beside, marquee/select-row/Ctrl+A, folders + revisions + drafts,
      the BOM (CSV / PDF sheet / DXF tab), drawing sheets + title block, Thai support.
 
+## Now: the panel in its cabinet
+- ✅ **Step 1, room for it** — DONE (2026-12-30): model, checks, database, backup, layout file, share link ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-32).
+  Nothing on the screen yet. **To do by the engineer:** run `supabase/schema.sql` once (docs/PHASE2_SETUP.md, "Room for cabinets").
+- Next: read a cabinet drawing (DXF), the list of cabinets, and the panel drawn in it. Each step can go live alone.
+
 ## Backlog (deferred, in rough priority order)
 
 ### What the real-use test found (2026-12-25) — ✅ DONE, one step by the engineer is left
