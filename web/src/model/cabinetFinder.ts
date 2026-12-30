@@ -38,6 +38,8 @@ export interface FoundPanel {
 
 export interface FoundCabinet {
   views: FoundView[];
+  /** What the maker wrote beside the cabinet, else as it is drawn. d = how deep; null without a side. */
+  size: { w: number; h: number; d: number | null } | null;
   panel: FoundPanel | null;
   /** The maker's logo on the front. It stays off the sheets, so it isn't in the lines of the view. */
   logo: string[];
@@ -188,17 +190,25 @@ function longLines(lines: Line[], upright: boolean, least: number, off: number):
   return out;
 }
 
+/** A dimension of the maker: from where to where, and how long that is by the number beside it. */
+interface Said { span: Span; long: number }
+
 /** What the maker measured inside of a box along one axis. */
-const spansIn = (drawing: CabinetDrawing, box: Box, axis: "x" | "y", by: number): Span[] => drawing.dimensions
+const saidIn = (drawing: CabinetDrawing, box: Box, axis: "x" | "y", by: number, factor: number): Said[] => drawing.dimensions
   .filter((d) => d.axis === axis && contains(box, { x: d.x1, y: d.y1 }, by) && contains(box, { x: d.x2, y: d.y2 }, by))
-  .map((d) => (axis === "x" ? [d.x1, d.x2] : [d.y1, d.y2])).map(([a, b]) => [Math.min(a, b), Math.max(a, b)]);
+  .map((d) => ({ d, ends: axis === "x" ? [d.x1, d.x2] : [d.y1, d.y2] }))
+  .map(({ d, ends: [a, b] }) => {
+    const drawn = Math.abs(b - a), says = d.says / factor;
+    // less than half or more than twice as long: the number of a part, or a slip
+    return { span: [Math.min(a, b), Math.max(a, b)], long: says > drawn / 2 && says < 2 * drawn ? says : drawn };
+  });
 
 /**
  * The two edges of the body in each of these views, which all show the same size. The smallest one has nothing in the way
  * (hooks, a lamp, a dimension line out of a PDF): so the others are as big, if they have two edges like that. A dimension
- * of the maker from edge to edge is more exact than any line.
+ * of the maker from edge to edge is more exact than any line, and the number in it is how `long` the body is.
  */
-function sameSize(views: { edges: number[]; spans: Span[] }[], high: number): Span[] {
+function sameSize(views: { edges: number[]; said: Said[] }[], high: number): { spans: Span[]; long: number } {
   const own = views.map(({ edges }): Span => [edges[0], edges[edges.length - 1]]);
   const least = Math.min(...own.map(([a, b]) => b - a)), off = ([a, b]: Span) => Math.abs(b - a - least);
   const spans = views.map(({ edges }, i) => {
@@ -209,14 +219,18 @@ function sameSize(views: { edges: number[]; spans: Span[] }[], high: number): Sp
     });
     return smallest(pairs.filter((s) => off(s) < high / 500), off) ?? own[i];
   });
-  const beside = ([a, b]: Span) => Math.abs(a) + Math.abs(b);
-  const said = views.map((v, i) => smallest(
-    v.spans.map(([p, q]): Span => [p - spans[i][0], q - spans[i][1]]).filter((s) => s.every((d) => Math.abs(d) < high / 200)), beside));
-  const other = smallest(said.flatMap((s) => (s ? [s] : [])), beside) ?? [0, 0];
-  return spans.map(([from, to], i) => {
-    const [a, b] = said[i] ?? other;
-    return [from + a, to + b];
-  });
+  const beside = ({ a, b }: { a: number; b: number }) => Math.abs(a) + Math.abs(b);
+  const exact = views.map((v, i) => smallest(
+    v.said.map(({ span: [p, q], long }) => ({ a: p - spans[i][0], b: q - spans[i][1], long }))
+      .filter(({ a, b }) => Math.abs(a) < high / 200 && Math.abs(b) < high / 200), beside));
+  const best = smallest(exact.flatMap((e) => (e ? [e] : [])), beside) ?? { a: 0, b: 0, long: spans[0][1] - spans[0][0] };
+  return {
+    spans: spans.map(([from, to], i) => {
+      const { a, b } = exact[i] ?? best;
+      return [from + a, to + b];
+    }),
+    long: best.long,
+  };
 }
 
 /**
@@ -279,7 +293,7 @@ function panelIn({ box, body }: Pick<FoundView, "box" | "body">, lines: Line[], 
   });
   const upright = longLines(lines, true, 0.3 * body.h, body.h / 5000), flat = longLines(lines, false, 0.3 * body.w, body.h / 5000);
   const edges = (all: LongLine[], side: number) => all.filter((l) => l.long >= 0.75 * side).map((l) => l.at);
-  const spans = { x: spansIn(drawing, box, "x", off), y: spansIn(drawing, box, "y", off) };
+  const said = (axis: "x" | "y") => saidIn(drawing, box, axis, off, 1).map((s) => s.span), spans = { x: said("x"), y: said("y") };
   const found = rows.flatMap((top) => rows.flatMap((low) => {
     const w = top.r.x - top.l.x, h = low.l.y - top.l.y;
     if (h < 0.4 * body.h || !same(top.l.x, low.l.x) || !same(top.r.x, low.r.x) || !alike(top.l.d, low.l.d)) return [];
@@ -301,13 +315,17 @@ const logoOn = (lines: Line[], body: Box): Line[] => groupsOf(lines, body.h / 40
 
 const UNIT: Record<string, number> = { mm: 1, cm: 10, m: 1000, inches: 25.4, feet: 304.8 };
 
-/** One unit in mm. The dimensions know if it is drawn smaller than it is. What makes no cabinet of 0.2 to 3 m is wrong. */
-function mmOf(drawing: CabinetDrawing, body: Box): number | null {
-  const factors = drawing.dimensions.map((d) => ({ d, drawn: Math.abs(d.axis === "x" ? d.x2 - d.x1 : d.y2 - d.y1) }))
-    .filter(({ drawn }) => drawn > body.h / 20).map(({ d, drawn }) => d.says / drawn).sort((a, b) => a - b);
-  const said = factors.length ? Number(factors[factors.length >> 1].toPrecision(4)) : 1;
-  return [said * (UNIT[drawing.units] ?? 1), said].find((mm) => [body.w, body.h].every((v) => v * mm > 200 && v * mm < 3000)) ?? null;
+/** How much bigger it is than it is drawn: 1, or 10 in a drawing of 1:10. The dimensions know it, but one can be typed. */
+function factorOf(drawing: CabinetDrawing, high: number): number {
+  const all = drawing.dimensions.map((d) => ({ d, drawn: Math.abs(d.axis === "x" ? d.x2 - d.x1 : d.y2 - d.y1) }))
+    .filter(({ drawn }) => drawn > high / 20).map(({ d, drawn }) => d.says / drawn).sort((a, b) => a - b);
+  const middle = all[all.length >> 1] ?? 1, round = Number(middle.toPrecision(2)); // 1.003 is 1, and 25.4 stays 25.4
+  return Math.abs(round / middle - 1) < 0.005 ? round : middle;
 }
+
+/** One unit in mm. What makes no cabinet of 0.2 to 3 m is wrong. */
+const mmOf = (units: string, factor: number, body: Box): number | null =>
+  [factor * (UNIT[units] ?? 1), factor].find((mm) => [body.w, body.h].every((v) => v * mm > 200 && v * mm < 3000)) ?? null;
 
 export function findCabinet(drawing: CabinetDrawing): FoundCabinet {
   const lines = drawing.lines.map(readLine), size = lines.length ? sizeOf(lines) : 1, groups = groupsOf(lines, size / 400);
@@ -315,27 +333,28 @@ export function findCabinet(drawing: CabinetDrawing): FoundCabinet {
   const titled = byTitle(big, drawing, size), known = titled.some((v) => v.kind === "front") ? titled : byPlace(big);
   const named = known.filter((v) => v.kind !== "other");
   const front = smallest(named.filter((v) => v.kind === "front"), ({ group: { box } }) => -box.w * box.h);
-  if (!front) return { views: [], panel: null, logo: [], mm: null };
+  if (!front) return { views: [], size: null, panel: null, logo: [], mm: null };
 
-  const heights = named.map((v) => v.group.box.h).sort((a, b) => a - b), high = heights[heights.length >> 1];
+  const heights = named.map((v) => v.group.box.h).sort((a, b) => a - b), high = heights[heights.length >> 1], factor = factorOf(drawing, high);
   const whole = named.filter((v) => v === front || (v.kind !== "front" && Math.abs(v.group.box.h - high) < 0.15 * high)).map((v) => {
     // a window in a door touches nothing, and still belongs to it
     const own = groups.filter((g) => g === v.group || inside(v.group.box, g.box, high / 500)).flatMap((g) => g.lines);
-    const spans = (axis: "x" | "y") => spansIn(drawing, v.group.box, axis, high / 200), edges = edgesOf(v.group, own);
-    return { ...v, own, x: { edges: edges.x, spans: spans("x") }, y: { edges: edges.y, spans: spans("y") } };
+    const said = (axis: "x" | "y") => saidIn(drawing, v.group.box, axis, high / 200, factor), edges = edgesOf(v.group, own);
+    return { ...v, own, x: { edges: edges.x, said: said("x") }, y: { edges: edges.y, said: said("y") } };
   }).sort((a, b) => a.group.box.x - b.group.box.x);
 
   const isSide = (v: Named) => v.kind !== "front" && v.kind !== "inner", ys = sameSize(whole.map((v) => v.y), high);
-  const xs = new Map([true, false].flatMap((side) => {
-    const some = whole.filter((v) => isSide(v) === side);
-    return some.length ? sameSize(some.map((v) => v.x), high).map((x, i) => [some[i], x] as const) : [];
-  }));
+  const across = (side: boolean) => {
+    const some = whole.filter((v) => isSide(v) === side), same = some.length ? sameSize(some.map((v) => v.x), high) : null;
+    return { long: same?.long ?? null, of: new Map(some.map((v, i) => [v, same!.spans[i]])) };
+  };
+  const faces = across(false), sides = across(true);
   const views = whole.map((v, i) => {
-    const [x, y] = [xs.get(v)!, ys[i]], body = { x: x[0], y: y[0], w: x[1] - x[0], h: y[1] - y[0] };
+    const x = (isSide(v) ? sides : faces).of.get(v)!, y = ys.spans[i], body = { x: x[0], y: y[0], w: x[1] - x[0], h: y[1] - y[0] };
     const own = withoutNotes(v.own, body);
     return { ...v, own, body, box: own.map((l) => l.box).reduce(both, body) };
   });
-  const face = views.find((v) => v.kind === "front")!, logo = logoOn(face.own, face.body), mm = mmOf(drawing, face.body);
+  const face = views.find((v) => v.kind === "front")!, logo = logoOn(face.own, face.body), mm = mmOf(drawing.units, factor, face.body);
 
   const open = views.filter((v) => v.kind === "inner").map((v) => ({ v, panel: panelIn(v, v.own, drawing, mm) }))
     .sort((a, b) => (a.v.title ?? "").localeCompare(b.v.title ?? "", undefined, { numeric: true }));
@@ -353,6 +372,7 @@ export function findCabinet(drawing: CabinetDrawing): FoundCabinet {
     views: [...names].map(([view, v]) => ({
       view, ...(v.title && { title: v.title }), lines: v.own.filter((l) => !logo.includes(l)).map((l) => l.d), box: v.box, body: v.body,
     })),
+    size: { w: faces.long!, h: ys.long, d: sides.long },
     panel: inner?.panel ?? null,
     logo: logo.map((l) => l.d),
     mm,
@@ -360,15 +380,14 @@ export function findCabinet(drawing: CabinetDrawing): FoundCabinet {
 }
 
 /** The numbers and the pictures for the list, in real mm; null while a view, the panel or the scale is still missing. */
-export function drawnCabinet({ views, panel, mm }: FoundCabinet): { geometry: CabinetGeometry; pictures: CabinetPictures } | null {
-  const [front, inner, left, other] = (["front", "inner", "left", "right"] as const).map((name) => views.find((v) => v.view === name));
-  const side = left ?? other;
-  if (!front || !inner || !side || !panel || !mm) return null;
+export function drawnCabinet({ views, size, panel, mm }: FoundCabinet): { geometry: CabinetGeometry; pictures: CabinetPictures } | null {
+  const inner = views.find((v) => v.view === "inner");
+  if (!inner || !size?.d || !panel || !mm) return null;
   const n = (v: number) => Math.round(v * mm * 100) / 100 + 0;
   const rect = (b: Box, zero: Point): Rect => ({ x_mm: n(b.x - zero.x), y_mm: n(b.y - zero.y), width_mm: n(b.w), height_mm: n(b.h) });
   return {
     geometry: {
-      body: { width_mm: n(front.body.w), height_mm: n(front.body.h), depth_mm: n(side.body.w) },
+      body: { width_mm: n(size.w), height_mm: n(size.h), depth_mm: n(size.d) },
       views: Object.fromEntries(views.map((v) => [v.view, rect(v.box, v.body)])),
       panel: rect(panel.box, inner.body),
       nuts: panel.nuts.map((o) => ({ x_mm: n(o.x - panel.box.x), y_mm: n(o.y - panel.box.y), d_mm: n(o.d) })),

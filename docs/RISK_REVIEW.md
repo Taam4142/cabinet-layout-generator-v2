@@ -846,7 +846,7 @@ need many small tests.
   found stays empty: no panel without the same nut in all four corners, no scale when it would make a cabinet of 40 metres or of 5 cm.
 - **A line of a note, the logo or the frame of the sheet counts as cabinet.** Lines that stick out further than any roof are dropped, all views have the
   same height, and front, second door and inside have the same width: the view with nothing in the way decides. The maker's own dimension counts more
-  than any line.
+  than any line, and the size is the number in it, also when it was typed over a line of another length. The pictures stay as they are drawn.
 - **Something is missing and nobody knows.** `unread` counts what could not be read (a missing block, a 3D body, things of other programs). People have
   to be told. Left out on purpose: fills, lines to a note, hidden layers.
 - **The service runs out of memory.** Reading takes about 12 times the size of the file, and there are 512 MB. So: 20 MB at most, one drawing at a time

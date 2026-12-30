@@ -47,7 +47,8 @@ describe("the invented cabinet EX-06, as the service reads it out of its DXF (se
 
   it("is found again: body, views, panel and nuts", () => {
     const { body, views, panel, nuts: four } = exampleCabinet().geometry;
-    expect(done.geometry).toEqual({ body, views, panel, nuts: expect.arrayContaining(four) });
+    // it is drawn 901 mm high, and the maker typed 900: the number counts, and the pictures stay as they are drawn
+    expect(done.geometry).toEqual({ body: { ...body, height_mm: 900 }, views, panel, nuts: expect.arrayContaining(four) });
     expect(done.geometry.nuts).toHaveLength(4);
     expect(found.mm).toBe(1);
     expect(Object.fromEntries(found.views.map((v) => [v.view, v.title]))).toEqual(
@@ -128,6 +129,7 @@ describe("which view is which", () => {
       { texts: [title("Front view", 300, 960), title("Side view", 1125, 960)] }));
     expect(found.views.map((v) => v.view)).toEqual(["front", "right"]);
     expect([found.panel, drawnCabinet(found)]).toEqual([null, null]);
+    expect(findCabinet({ ...wall(), texts: wall().texts.slice(0, 2) }).size).toEqual({ w: 600, h: 900, d: null }); // no side either
   });
 
   it("a line to a note takes nothing of a roof with it", () => {
@@ -145,6 +147,15 @@ describe("which view is which", () => {
     expect(said.views.map((v) => [v.body.x, v.body.w])).toEqual([[0, 600], [1000, 600]]);
   });
 
+  it("a size is what the maker wrote, in whatever view, and not what the line measures", () => {
+    const found = findCabinet({ ...wall(), dimensions: [across(0, 600, 0), across(1000, 1600, 0), across(2000, 2250, 0, 240), upright(0, 900, 1600, 890)] });
+    expect(found.size).toEqual({ w: 600, h: 890, d: 240 });
+    expect(found.views.map((v) => [v.body.w, v.body.h])).toEqual([[600, 900], [600, 900], [250, 900]]);
+    expect(findCabinet(wall()).size).toEqual({ w: 600, h: 900, d: 250 });
+    const one = findCabinet({ ...wall(), dimensions: [across(0, 600, 0, 602)] }); // the only one, and typed: no other scale
+    expect([one.mm, one.size]).toEqual([1, { w: 602, h: 900, d: 250 }]);
+  });
+
   it("views without a second edge across are as high as their lines go", () => {
     const comb = (x: number) => [...line(x, 0, x + 600, 0), ...[0, 300, 600].flatMap((i) => line(x + i, 0, x + i, 900))];
     expect(sizes(drawing([...comb(0), ...comb(1000)]))).toEqual({ front: "600 × 900", inner: "600 × 900" });
@@ -156,7 +167,7 @@ describe("which view is which", () => {
   });
 
   it("nothing that looks like a cabinet: nothing is found", () => {
-    const nothing = { views: [], panel: null, logo: [], mm: null };
+    const nothing = { views: [], size: null, panel: null, logo: [], mm: null };
     expect(findCabinet(drawing([]))).toEqual(nothing);
     expect(findCabinet(drawing([...circle(0, 0, 50), ...line(200, 0, 300, 80)]))).toEqual(nothing);
   });
@@ -195,18 +206,27 @@ describe("a PDF that was turned into CAD: 1:15, loose lines, no titles, no dimen
 });
 
 describe("how big one unit is", () => {
-  const mmOf = (scale: number, units: string, says?: (drawn: number) => number) => {
+  const drawnIn = (scale: number, units: string, says?: (drawn: number) => number) => {
     const lines = wall().lines.map((d) => moveLine(d, { x: 0, y: 0 }, scale));
-    const wrong = across(0, 250 * scale, 0, 1); // one that says nonsense changes nothing
+    const wrong = across(2000 * scale, 2250 * scale, 0, 1); // the number of a part instead of a length
     const dimensions = says ? [across(0, 600 * scale, 0, says(600 * scale)), upright(0, 900 * scale, 0, says(900 * scale)), wrong] : [];
-    return findCabinet({ ...wall(), lines, texts: wall().texts.map((t) => ({ ...t, x: t.x * scale, y: t.y * scale })), units, dimensions }).mm;
+    return findCabinet({ ...wall(), lines, texts: wall().texts.map((t) => ({ ...t, x: t.x * scale, y: t.y * scale })), units, dimensions });
   };
   it.each([
     ["mm", 1, "mm", undefined, 1], ["cm", 0.1, "cm", undefined, 10],
+    ["drawn in inches, and nobody said so", 1 / 25.4, "mm", (v: number) => v * 25.4, 25.4],
     ["drawn 1:10, the dimensions know it", 0.1, "mm", (v: number) => v * 10, 10],
     ["says inches, but nobody builds a cabinet of 15 metres", 1, "inches", (v: number) => v, 1],
     ["drawn 1:10 and nothing says so", 0.1, "mm", undefined, null], ["no unit, real size", 1, "not given", undefined, 1],
-  ] as const)("%s", (_what, scale, units, says, mm) => expect(mmOf(scale, units, says)).toBe(mm));
+  ] as const)("%s", (_what, scale, units, says, mm) => {
+    const found = drawnIn(scale, units, says).mm;
+    if (mm) expect(found).toBeCloseTo(mm, 6); else expect(found).toBeNull();
+  });
+
+  it("the size is in units of the drawing too, and a number that can't be a length doesn't count", () => {
+    const { mm, size } = drawnIn(0.1, "mm", (v) => (v === 60 ? 598 : v * 10));
+    expect([mm, size]).toEqual([10, { w: 59.8, h: 90, d: 25 }]);
+  });
 });
 
 describe("the panel", () => {
