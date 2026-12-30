@@ -6,7 +6,7 @@
  *
  * It starts at the element with `data-focus`, else at the window itself, so that a screen reader begins with the title.
  */
-import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 interface Props {
   title: string;
@@ -17,6 +17,7 @@ interface Props {
   /** what didn't work; stands above the buttons */
   problem?: string | null;
   className?: string;
+  /** Somebody wants to close it. It stays open as long as it is in the page, so this can also ask first, or go one step back. */
   onClose: () => void;
   /** A click beside the window closes it too. Not where people type: a wrong click would lose that. */
   closeOutside?: boolean;
@@ -45,10 +46,25 @@ export default function Modal({ title, action, actions, problem, className = "",
     return e.target === box.current && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
   };
 
+  /** Not left to the browser: that one asks only the first time, the next Escape closes the window whatever the answer was. */
+  const escape = (e: KeyboardEvent) => {
+    const on = e.target as HTMLInputElement;
+    if (e.key !== "Escape" || e.defaultPrevented || on.closest("dialog") !== box.current) return;
+    if (on.type === "search" && on.value) return; // the first one clears the text
+    e.preventDefault();
+    e.stopPropagation(); // it means nothing for the drawing behind
+    onClose();
+  };
+  /** The same with the Back key of a phone. */
+  const closed = () => {
+    if (!box.current || box.current.open) return;
+    onClose();
+    setTimeout(() => { if (box.current && !box.current.open) box.current.showModal(); });
+  };
+
   return (
-    <dialog ref={box} tabIndex={-1} className={`modal ${className}`} aria-labelledby={id}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClose={() => { if (box.current && !box.current.open) onClose(); }} // the browser may close it without asking (Escape twice)
+    <dialog ref={box} tabIndex={-1} className={`modal ${className}`} aria-labelledby={id} onKeyDown={escape}
+      onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={closed}
       onMouseDown={(e) => { pressedOutside.current = isOutside(e); }}
       onClick={(e) => { if (closeOutside && pressedOutside.current && isOutside(e)) onClose(); }}>
       <div className="modal-head"><h3 id={id}>{title}</h3>{action}</div>
