@@ -70,7 +70,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 ## Now: the panel in its cabinet
 - ✅ **Step 1, room for it** — DONE (2026-12-30): model, checks, database, backup, layout file, share link ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-32).
   Nothing on the screen yet. **To do by the engineer:** run `supabase/schema.sql` once (docs/PHASE2_SETUP.md, "Room for cabinets").
-- Next: read a cabinet drawing (DXF), the list of cabinets, and the panel drawn in it. Each step can go live alone.
+- ✅ **Step 2, reading a cabinet drawing** — DONE (2026-12-30): `POST /cabinet` of the DXF service and `web/src/model/cabinetFinder.ts`
+  (RISK_REVIEW R6-33). Nothing on the screen yet.
+- Next: the list of cabinets, where a person checks what was found, and the panel drawn in its cabinet. Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

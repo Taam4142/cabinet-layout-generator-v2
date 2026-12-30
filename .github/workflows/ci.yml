@@ -52,6 +52,8 @@ jobs:
         run: python test_block.py
       - name: upload harness (wrong files, a store that doesn't answer)
         run: python test_upload.py
+      - name: cabinet harness (an invented cabinet drawing, wrong files)
+        run: python test_cabinet.py
 
   database:
     name: database (${{ matrix.project }} Supabase project · schema twice · access rules)

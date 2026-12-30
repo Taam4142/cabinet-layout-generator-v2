@@ -26,7 +26,7 @@ Follow it every session so quality stays repeatable. Companions: [REFERENCE.md](
 
 4. **Verify — all of it, every time.**
    - web: `npm run typecheck` · `npm run lint` · `npm test` · `npm run build` (in `web/`)
-   - service: `python test_build.py` · `test_auth.py` · `test_upload_rail.py`
+   - service: every `test_*.py` in `service/` (listed in service/README.md)
      (local venv lives in the **Phase-1** clone: `C:\dev\cabinet-layout-generator\service\.venv`)
    - New logic gets new tests in the same commit — including a regression test for every bug fix.
 

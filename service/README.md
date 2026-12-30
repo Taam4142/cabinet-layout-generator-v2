@@ -2,6 +2,7 @@
 
 Python (FastAPI + ezdxf) service that does the DXF jobs the browser can't:
 **upload** (equipment DXF → measured bbox + clean SVG + retained block),
+**cabinet** (the drawing of a cabinet → its lines, texts and dimensions; nothing is kept),
 **export** (layout model + library → assembled `.dxf` with plot-ready "A3 SHEET"
 + "BOM" layout tabs, for GstarCAD), and **block** (serve a retained DXF for the
 portable bundle). Stateless w.r.t. layouts; touched only on DXF up/download. When
@@ -20,6 +21,8 @@ py -m venv .venv
 - `GET  /health` — liveness + ezdxf version + `{storage, auth, require_auth}` config booleans,
   `access_list` (`false`: the database gave no answer, so every signed-in person gets in; `null`: not asked since the start), `commit`
 - `POST /upload` — multipart `file=<dxf>` (≤20 MB), optional `to_mm=25.4` (one unit of the drawing in mm; it is kept in mm then) → `{ block_ref, width_mm, height_mm, rail_offset_mm, units, svg, confirm_message }`
+- `POST /cabinet` — multipart `file=<dxf>` (≤20 MB, one at a time) → `{ units, lines, texts, dimensions, unread }`: `lines` is SVG path data
+  (M, L, Z and A), y down, in units of the drawing; `unread` counts what is missing. `web/src/model/cabinetFinder.ts` finds the views in it
 - `POST /export` — JSON `{ model, library, scale, bom }` (scale 1.0=1:1, 0.01=1:100) → `.dxf` download
 - `GET  /block/{id}` — a retained equipment DXF by block ref (bundle export; id regex-validated)
 
@@ -30,6 +33,7 @@ py -m venv .venv
 .venv\Scripts\python test_upload_rail.py # rail datum from the DXF origin
 .venv\Scripts\python test_block.py       # /block download + block-id validation (traversal blocked)
 .venv\Scripts\python test_upload.py      # what a wrong file is told; a store that doesn't answer
+.venv\Scripts\python test_cabinet.py     # an invented cabinet drawing; after a wanted change: --write, then the web tests
 ```
 
 ## Notes

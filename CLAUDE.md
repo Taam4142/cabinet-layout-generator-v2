@@ -116,9 +116,12 @@ When/if AI is enabled, its output is **always** the validated JSON schema (SKILL
 - **Pure, testable core.** Re-flow, auto-pack, bbox/rotation math, and the coordinate transform are
   pure functions with unit tests — no Fabric or DOM dependency. The riskiest logic must be testable
   without the UI.
-- **ezdxf service is stateless and minimal.** Two endpoints only: `upload` (DXF → SVG + bbox + retained
-  block) and `export` (model + block IDs → assembled .dxf). It validates the auth token and restricts
-  CORS. Keep it free-host-friendly (cold start tolerated; show "waking service…").
+- **ezdxf service is stateless and minimal.** It reads and writes DXF files and nothing else: `upload` (a part →
+  SVG + bbox + retained block), `block` (that part again), `cabinet` (a cabinet drawing → its lines, texts and
+  dimensions; nothing is kept) and `export` (model + block IDs → assembled .dxf). What the lines of a cabinet mean is
+  worked out in the web (`model/cabinetFinder.ts`): pure, tested, and a person sees and corrects it. It validates the
+  auth token and restricts CORS. Keep it free-host-friendly (512 MB: one drawing at a time; cold start tolerated; show
+  "waking service…").
 - **Free + portable, every layer.** No paid dependency on any path. Layouts persist as JSON, equipment
   as raw DXF — nothing traps the engineer if a free tier changes.
 - **Degrade gracefully.** The editor + in-browser exports work with no backend; ezdxf asleep →

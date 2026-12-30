@@ -10,6 +10,17 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — a cabinet drawing can be read
+Nothing on the screen yet. This is the second step: the app finds a cabinet in the DXF drawing of its maker.
+- **It finds the views** (front, second door, inside, left, right side), **the cabinet itself** without its roof, **the panel** and **the nuts**
+  that hold it. By the titles in English or Thai, or by their place when there are none.
+- **It only proposes.** A person will check every size before a cabinet goes into the list. What isn't found stays empty instead of being
+  guessed, and what could not be read is counted.
+- **The real size comes from the dimensions in the drawing**, also when it is drawn smaller, and the number that the maker wrote counts, not the
+  length of the line. When the file doesn't say how big it is, the app knows that it doesn't know.
+- **The drawing isn't kept** on the DXF service, and the maker's logo stays out of the pictures.
+- **Uploading parts and every export are as before.**
+
 ### Added — room for the cabinet around a panel (needs one re-run of `supabase/schema.sql`)
 Nothing on the screen yet. This is the first step: a layout can have a cabinet, and it is safe in every place where a layout is kept.
 - **Layouts and drawings are as before.** PDF, PNG, SVG, DXF and the parts list are the same with and without a cabinet.
