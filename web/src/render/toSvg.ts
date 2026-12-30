@@ -104,11 +104,13 @@ export const VERTICAL_TEXT_DEG = -90;
  * (only when there is such a part). MUST match dxf_build.py.
  */
 export const UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED";
+/** The same where the nuts of the cabinet are drawn, too: those have short dashes. */
+export const UNCONFIRMED_NOTE_NUTS = "LONG DASHES = SIZE NOT CONFIRMED";
 export const UNCONFIRMED_DASH_MM = [8, 5];
 /** Room under the plate for that line; the text sits in the middle of it. */
 export const NOTE_MARGIN_MM = 30;
 /** Same height as the row dimensions, smaller on a plate too narrow for it. */
-export const noteFontMm = (plateW: number): number => Math.min(16, (0.95 * plateW) / (UNCONFIRMED_NOTE.length * 0.62));
+export const noteFontMm = (plateW: number, note = UNCONFIRMED_NOTE): number => Math.min(16, (0.95 * plateW) / (note.length * 0.62));
 const dash = (on: boolean) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.join(" ")}"` : "");
 
 /**

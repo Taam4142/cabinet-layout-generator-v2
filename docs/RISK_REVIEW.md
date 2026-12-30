@@ -879,7 +879,7 @@ the drawing itself. So there is one way only from a drawing to a cabinet, by han
   at the second Escape without asking the app, and so does the Back key of a phone. `Modal.tsx` now takes Escape itself, and a window that is still
   needed opens again. This is for every window of the app. In a search field the first Escape still only clears the text.
 - **The top bar is too full** with one more button. The project name gives way before anything overlaps, and for admins the "More" list starts at
-  1000 px. Measured at every 10 px from 900 to 1700, with a mistake, unsaved changes, a long user name, and the DXF service on and off.
+  1020 px (1000 was too narrow by a few pixels as soon as the backup was ten hours old). Measured at every 10 px from 900 to 1700, with a mistake, unsaved changes, a long user name, and the DXF service on and off.
 - **A big drawing makes the window slow.** Each drawing is worked out once for the table. One with 22,000 lines takes 0.2 seconds after a change, and the
   outline under the mouse follows without a pause.
 - **Somebody who may not.** Members don't see the button, but the database decides: replacing and hiding are for admins. Members may add a row, because
@@ -888,3 +888,27 @@ the drawing itself. So there is one way only from a drawing to a cabinet, by han
 - **Guard:** unit tests of `cabinetMarks`, `cabinetEntry`, `cabinetList` and `cabinetStore`, with invented drawings. By hand: 22 runs through the windows in a
   browser with a stand-in database, four of them with fingers, and 28 real drawings (not in the repo).
 - **Not tested:** the real server with many files in a row, the real database, a real phone.
+
+## R6-35. A cabinet for a project: what could go wrong — ✅ BUILT (2026-12-30)
+The rules are in `cabinetPanel.ts`. The two windows (`NewProjectModal`, `ChooseCabinetModal`) are the list of cabinets with other buttons, so there is one
+list only. The layout gets the numbers of the cabinet under `cabinet.drawing` (R6-32).
+- **Choosing a cabinet changes the work.** It changes this one key. The panel gets another size only when a person says so; then the app asks about the
+  ducts as it does for a typed size, and all of it is one step of Undo. Nothing on the panel moves.
+- **The nuts are in the wrong place.** They belong to the cabinet, not to the panel. The panel is always in the middle of the place where the cabinet has
+  its own one, so with another size the nuts stay where they are in the cabinet, also beside a panel that is too small for them. Somebody who mounts
+  a panel out of the middle can't say so yet.
+- **Dashes mean two things.** Long ones are a size that nobody confirmed. Nuts have thin, short ones that look the same at every zoom, with a key above the
+  drawing, and the note under the panel says LONG DASHES as soon as there are nuts. The exports have no nuts, so there the note is as before.
+- **A nut can't be clicked** and never gets in the way of the part under it: it is in front of the parts only so that people see what is on it.
+- **"Too big" is wrong or gets in the way.** It compares with the panel that the cabinet is made for, not with the outside, in whole mm: a drawing out of a
+  PDF says 700.1. It is a warning. Nobody is stopped.
+- **A new project gets lost.** With a name or a cabinet it counts as unsaved from the start. The question about the unsaved project before it comes at the
+  end, when something would really be lost, and Cancel goes back to the window.
+- **The list doesn't load.** "Start without a cabinet" is always there.
+- **The cabinet is edited or deleted in the list.** The project keeps its own (R6-32). The window says that there is a newer one, or that it is gone.
+- **Old projects change.** The new start size is only for new ones. All exports of the version before were compared with this one.
+- **Somebody who may not.** Members see the name, the size and the nuts, without buttons. This is about the screen, not about rights: every member may save
+  a layout with a cabinet, because a layout file can bring one along.
+- **Guard:** `cabinetPanel.test.ts`, and the checks of the cabinet in `validate`. By hand: 21 runs through the windows in a browser with a stand-in database,
+  one of them on a phone.
+- **Not tested:** the real database, a real phone.

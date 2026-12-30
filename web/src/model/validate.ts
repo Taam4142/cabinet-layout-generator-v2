@@ -17,6 +17,7 @@ import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName,
 import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
 import { cabinetDamage, cabinetProblems } from "./cabinet";
+import { ownPanel, tooBig } from "./cabinetPanel";
 import { isObject } from "./json";
 
 export type IssueLevel = "error" | "warning";
@@ -78,8 +79,14 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     add("error", "BAD_PLATE_SIZE", `the plate is ${mm(plateSize.w, plateSize.h)}`, "plate");
   }
 
-  // --- cabinet: sizes ---
-  for (const problem of model.cabinet ? cabinetProblems(model.cabinet.drawing) : []) add("error", "BAD_CABINET", problem);
+  // --- cabinet: sizes, and a panel that it isn't made for (warn-but-allow) ---
+  if (model.cabinet) {
+    const { drawing } = model.cabinet, problems = cabinetProblems(drawing), own = ownPanel(drawing);
+    for (const problem of problems) add("error", "BAD_CABINET", problem, "plate");
+    if (!problems.length && tooBig(model.plate, drawing)) {
+      add("warning", "PANEL_TOO_BIG", `the panel, ${mm(plateSize.w, plateSize.h)}, is bigger than the panel of this cabinet, ${mm(own.width_mm, own.height_mm)}`, "plate");
+    }
+  }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---
   for (const key of usedKeys(model)) {

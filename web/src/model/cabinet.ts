@@ -36,11 +36,12 @@ export function cabinetDamage(c: unknown): string | null {
 export function cabinetProblems(c: Cabinet): string[] {
   const name = `the cabinet ${c.model || "without a name"}`;
   const size = (what: string, ...mm: number[]) => (mm.every((n) => n > 0) ? [] : [`${what} is ${mm.join(" × ")} mm`]);
-  const { body, views, panel } = c.geometry;
+  const { body, views, panel, nuts } = c.geometry;
   return [
     ...size(name, c.width_mm, c.height_mm, c.depth_mm),
     ...size(`the drawing of ${name}`, body.width_mm, body.height_mm, body.depth_mm),
     ...size(`the panel of ${name}`, panel.width_mm, panel.height_mm),
+    ...size(`a nut of ${name}`, Math.min(...nuts.map((n) => n.d_mm))),
     ...VIEWS.flatMap((v) => { const r = views[v]; return r ? size(`a view of ${name}`, r.width_mm, r.height_mm) : []; }),
   ];
 }

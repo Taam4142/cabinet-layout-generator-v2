@@ -9,6 +9,7 @@ import type { Library, LibItem, RectLibItem, LayoutModel, Element, Duct, Group }
 import { refusal, type NumberRule } from "../model/numberRule";
 import { STOPPER_BANDS } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
+import { withCabinet } from "../model/cabinetPanel";
 import type { Issue } from "../model/validate";
 import { marks } from "../model/marks";
 import { allPlaces, placesOf, type Place } from "../model/places";
@@ -54,15 +55,18 @@ interface Props {
   /** Change a library part: here, or for everyone when it is shared. */
   savePart: (libKey: string, fields: PartFields) => void;
   onInsertFor: (t: InsertTarget) => void;
+  /** Choose the cabinet, or another one. null = only for admins. */
+  onCabinet: (() => void) | null;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor,
+  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinet,
 }: Props) {
   const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
   const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
+  const cabinet = model.cabinet?.drawing;
 
   // exactly-one selection drives the per-entity editor; >1 shows a multi panel
   const single = selections.length === 1 ? selections[0] : null;
@@ -122,7 +126,7 @@ export default function PropertiesPanel({
 
   return (
     <aside className="panel" ref={panel}>
-      {own.map((i) => <p key={i.code} className="mistake">{i.message}.</p>)}
+      {own.map((i) => <p key={i.message} className="mistake">{i.message}.</p>)}
       {multi ? (
         <>
           <h3>{selections.length} objects selected</h3>
@@ -246,7 +250,21 @@ export default function PropertiesPanel({
         </Fragment>
       ) : (
         <Fragment key="plate">
-          <h3>Plate</h3>
+          {(cabinet || onCabinet) && (
+            <>
+              <h3>Cabinet</h3>
+              <div className="prow cabinet-row">
+                {cabinet ? <span><strong>{cabinet.brand} {cabinet.model}</strong><br />{cabinet.width_mm} × {cabinet.height_mm} × {cabinet.depth_mm} mm</span> : <span className="muted">None yet</span>}
+                {onCabinet && (
+                  <span className="pval">
+                    <button type="button" onClick={onCabinet}>{cabinet ? "Change…" : "Choose…"}</button>
+                    {cabinet && <button type="button" title="The panel stays as it is" onClick={() => set((m) => withCabinet(m, null))}>Remove</button>}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          <h3 className={cabinet || onCabinet ? "mt" : ""}>Plate</h3>
           <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => onPlateSize({ width_mm: v })} />
           <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => onPlateSize({ height_mm: v })} />
           <p className="muted small">Select something on the drawing to change it here. Press a part in the library to add it, or drag it to its place.</p>

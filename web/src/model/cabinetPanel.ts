@@ -1,0 +1,35 @@
+/**
+ * The panel of a layout in its cabinet (pure). The panel can have any size and is never stretched: it is always in the
+ * middle of the place where the cabinet has its own one.
+ */
+import type { Cabinet, CabinetGeometry, LayoutModel } from "./types";
+
+export type PanelSize = Pick<LayoutModel["plate"], "width_mm" | "height_mm">;
+
+/** The panel that this cabinet is made for. Whole mm, as the list shows it: a drawing out of a PDF says 700.1 × 1499.7. */
+export function ownPanel({ geometry: { panel } }: Cabinet): PanelSize {
+  return { width_mm: Math.round(panel.width_mm), height_mm: Math.round(panel.height_mm) };
+}
+
+/** Is this panel bigger than the cabinet's own one? */
+export function tooBig({ width_mm, height_mm }: PanelSize, cabinet: Cabinet): boolean {
+  const own = ownPanel(cabinet);
+  return Math.round(width_mm) > own.width_mm || Math.round(height_mm) > own.height_mm;
+}
+
+/** The nuts behind the panel, from its top left corner. They belong to the cabinet: a panel that is too small for them
+ *  has them outside. */
+export function nutsBehind({ plate, cabinet }: LayoutModel): CabinetGeometry["nuts"] {
+  if (!cabinet) return [];
+  const { panel, nuts } = cabinet.drawing.geometry;
+  const dx = (plate.width_mm - panel.width_mm) / 2, dy = (plate.height_mm - panel.height_mm) / 2;
+  return nuts.filter((n) => n.d_mm > 0).map((n) => ({ ...n, x_mm: +(n.x_mm + dx).toFixed(2), y_mm: +(n.y_mm + dy).toFixed(2) }));
+}
+
+/** The layout in this cabinet, in place of the one before, or in none. Nothing on the panel moves. */
+export function withCabinet(model: LayoutModel, drawing: Cabinet | null): LayoutModel {
+  if (drawing) return { ...model, cabinet: { ...model.cabinet, drawing } };
+  const without = { ...model };
+  delete without.cabinet;
+  return without;
+}

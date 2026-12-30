@@ -34,7 +34,7 @@ BOM table** (§7). No extractable text layer — read visually. Source CAD: **Gs
 ## 2. Two enclosure form factors (became Project 01's templates)
 
 - **A — Tall floor-standing:** exterior ≈ 2000 H × 800 W; **mounting plate ≈ 1500 mm tall**; 7–9 rows;
-  side ducts 60×60. **[as-built]** = the `tall_floor` template (plate 800 × 1500, side duct 60×60).
+  side ducts 60×60. **[as-built]** = the `tall_floor` template (plate 700 × 1500, 800 until 2026-12-30; side duct 60×60).
 - **B — Short / wide ventilated box (outdoor):** exterior ≈ 1200 H × 800 W; 4–5 rows; side ducts 40×60;
   INLET/OUTLET/FAN. **[as-built]** = the wide-box template.
 

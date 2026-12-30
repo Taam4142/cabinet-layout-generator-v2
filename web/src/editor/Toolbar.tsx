@@ -117,7 +117,7 @@ export default function Toolbar({
           </button>
         </span>
 
-        <Menu label="More" below={onCabinets ? 1000 : 900}>
+        <Menu label="More" below={onCabinets ? 1020 : 900}>
           {backup && (
             <a className={`bk bk-${backup.level}`} href={BACKUP_ACTIONS_URL} target="_blank" rel="noopener noreferrer"
               title={`${backup.detail}\n\n(Admins only.)`}>

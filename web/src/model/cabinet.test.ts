@@ -18,9 +18,12 @@ const inCabinet = (change: (c: Cabinet) => void = () => {}): LayoutModel => {
 };
 
 describe("a layout with a cabinet", () => {
-  it("opens, and has the same problems as without", () => {
+  it("opens, and has the same problems as without, but for the size of the panel", () => {
+    const big = buildDemo().plate;
+    const fitting = inCabinet((c) => { Object.assign(c.geometry.panel, { width_mm: big.width_mm, height_mm: big.height_mm }); });
     expect(unreadable(JSON.parse(JSON.stringify(inCabinet())))).toBeNull();
-    expect(validate(inCabinet(), SEED_LIBRARY)).toEqual(validate(buildDemo(), SEED_LIBRARY));
+    expect(validate(fitting, SEED_LIBRARY)).toEqual(validate(buildDemo(), SEED_LIBRARY));
+    expect(validate(inCabinet(), SEED_LIBRARY).filter((i) => i.code !== "PANEL_TOO_BIG")).toEqual(validate(buildDemo(), SEED_LIBRARY));
   });
 
   it("panel only: every sheet, picture and list is the same as without a cabinet", () => {
