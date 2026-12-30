@@ -33,7 +33,7 @@ class NotReadable(ValueError):
     """This isn't a DXF that can be read. The text is for the person who uploads it."""
 
 
-def _read(data: bytes):
+def read_dxf(data: bytes):
     if data[:4] == b"AC10":  # a DWG starts with its version: AC1015, AC1032, …
         raise NotReadable("This is a DWG file with the ending .dxf. Save it as DXF in your CAD program and upload that file.")
     # from a file: ezdxf.readfile finds the encoding ($DWGCODEPAGE / BOM) reliably, unlike decoding bytes ourselves
@@ -71,7 +71,7 @@ def _in_mm(doc, to_mm: float) -> bytes:
 
 def process_upload(data: bytes, to_mm: float = 1.0) -> dict[str, Any]:
     """`to_mm`: how many mm one unit of the drawing is, chosen by the engineer (25.4 for inches)."""
-    doc = _read(data)
+    doc = read_dxf(data)
     if to_mm != 1:
         data = _in_mm(doc, to_mm)
     msp = doc.modelspace()

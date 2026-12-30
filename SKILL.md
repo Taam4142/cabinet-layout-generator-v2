@@ -260,7 +260,7 @@ cabinet-layout-generator/
     src/editor/             ← Fabric.js view bindings + upload modal + undo/redo
     src/export/             ← in-browser PDF/PNG/SVG
     src/service/            ← thin client for the ezdxf service
-  service/                  ← Python ezdxf service (upload → SVG+bbox+block; export → .dxf); FastAPI
+  service/                  ← Python ezdxf service (upload → SVG+bbox+block; cabinet → its lines; export → .dxf); FastAPI
   shared/                   ← JSON schema + component library seed shared by both tiers
 ```
 

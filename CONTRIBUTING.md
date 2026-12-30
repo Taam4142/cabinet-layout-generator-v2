@@ -44,8 +44,8 @@ npm run build         # tsc -b && vite build
 
 CI runs all four on every push and PR (see `.github/workflows/ci.yml`). Keep the build green.
 
-The Python service has a manual verification harness, `service/test_build.py`, that assembles a DXF and
-audits placement (it needs a sample equipment DXF locally — it is not part of CI).
+The Python service has its own checks, `service/test_*.py`: each is a script that ends with an error when something is
+wrong ([service/README.md](service/README.md)). CI runs all of them, with invented drawings only.
 
 ## Coding conventions (from CLAUDE.md §5)
 

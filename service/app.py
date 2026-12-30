@@ -1,4 +1,5 @@
-"""ezdxf service — FastAPI. Two jobs only: DXF upload and DXF export.
+"""ezdxf service — FastAPI. It reads and writes DXF files and nothing else: a part comes in (/upload) and can be
+fetched again (/block), a cabinet drawing is read (/cabinet), a layout goes out (/export).
 
 Stateless w.r.t. layouts; touched ONLY on DXF up/download (SKILL.md §2). Phase 1
 runs locally with no auth; Phase 2 will validate the Supabase token per request
@@ -10,6 +11,7 @@ import io
 import logging
 import os
 import re
+import threading
 from typing import Any
 
 import ezdxf
@@ -19,6 +21,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 import dxf_build
+import dxf_cabinet
 import dxf_upload
 import store
 from auth import require_user, access_list_answers, auth_enabled, require_auth_configured
@@ -101,6 +104,28 @@ async def upload(file: UploadFile = File(...), to_mm: float = Form(1.0, gt=0, le
     if not result["ok"]:
         raise HTTPException(422, result["error"])
     return result
+
+
+# Reading a drawing takes about 12 times its size in memory: two big ones at once are too much for the free server.
+_one_at_a_time = threading.Lock()
+
+
+@app.post("/cabinet")
+def cabinet(file: UploadFile = File(...), _user: str | None = Depends(require_user)) -> dict[str, Any]:
+    """The lines, texts and dimensions of a cabinet drawing. Nothing is kept: the web finds the views and the panel, a
+    person checks them, and only then the cabinet goes into the list. No `async`, so that a long drawing stops nobody."""
+    if not (file.filename or "").lower().endswith(".dxf"):
+        raise HTTPException(400, "This is not a .dxf file.")
+    if (file.size or 0) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "This file is bigger than 20 MB. The drawing of one cabinet is usually under 7 MB: save only the cabinet as DXF.")
+    try:
+        with _one_at_a_time:  # until then it waits on the disk
+            return dxf_cabinet.read_cabinet(file.file.read())
+    except dxf_upload.NotReadable as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        log.exception("cabinet")
+        raise HTTPException(500, f"This drawing couldn't be read ({type(exc).__name__}).") from exc
 
 
 # block ids are store-generated slugs; reject anything else so the id can never

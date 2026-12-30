@@ -1,0 +1,64 @@
+/**
+ * The lines of a cabinet drawing (pure). One line is SVG path data as the DXF service writes it (service/dxf_cabinet.py):
+ * M, L, Z and A, absolute, y down. An A is a part of a circle and never more than a quarter of it.
+ */
+import type { Box, Point } from "./geometry";
+
+export interface Line {
+  d: string;
+  /** Its corners. A bend has one more every 15 degrees, so also where it reaches furthest. */
+  points: Point[];
+  box: Box;
+}
+
+export function boxOf(points: readonly Point[]): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of points) {
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** The corners of a bend between its two ends. */
+function bend(p: Point, q: Point, r: number, clockwise: boolean): Point[] {
+  const turn = clockwise ? 1 : -1, dx = (q.x - p.x) / 2, dy = (q.y - p.y) / 2, half = Math.hypot(dx, dy);
+  if (!half) return [];
+  const k = (turn * Math.sqrt(Math.max(0, r * r - half * half))) / half;
+  const cx = p.x + dx - k * dy, cy = p.y + dy + k * dx, step = Math.PI / 12;
+  const from = Math.atan2(p.y - cy, p.x - cx) / step;
+  let to = Math.atan2(q.y - cy, q.x - cx) / step;
+  if ((to - from) * turn < 0) to += turn * 24;
+  const out: Point[] = [];
+  for (let i = turn * (Math.floor(from * turn + 1e-6) + 1); (to - i) * turn > 1e-6; i += turn) {
+    out.push({ x: cx + r * Math.cos(i * step), y: cy + r * Math.sin(i * step) });
+  }
+  return out;
+}
+
+export function readLine(d: string): Line {
+  const words = d.match(/[MLAZ]|-?[\d.]+/g) ?? [], points: Point[] = [];
+  for (let i = 0; i < words.length;) {
+    const what = words[i];
+    if (what === "Z") {
+      points.push(points[0]);
+      i += 1;
+    } else if (what === "A") { // A radius radius 0 0 clockwise x y
+      const to = { x: Number(words[i + 6]), y: Number(words[i + 7]) };
+      points.push(...bend(points[points.length - 1], to, Number(words[i + 1]), words[i + 5] === "1"), to);
+      i += 8;
+    } else {
+      points.push({ x: Number(words[i + 1]), y: Number(words[i + 2]) });
+      i += 3;
+    }
+  }
+  return { d, points, box: boxOf(points) };
+}
+
+/** The same line in mm from another zero point: one unit of the drawing is `mm` mm. */
+export function moveLine(d: string, zero: Point, mm: number): string {
+  const n = (v: number) => String(Math.round(v * mm * 100) / 100 + 0); // + 0: never "-0"
+  const at = (x: string, y: string) => `${n(Number(x) - zero.x)} ${n(Number(y) - zero.y)}`;
+  return d.replace(/([ML])(\S+?) ([^MLAZ\s]+)|A(\S+) \S+ 0 0 ([01]) (\S+) ([^MLAZ\s]+)/g, (_all, to, x, y, r, turn, ax, ay) =>
+    to ? to + at(x, y) : `A${n(Number(r))} ${n(Number(r))} 0 0 ${turn} ${at(ax, ay)}`);
+}

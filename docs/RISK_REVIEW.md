@@ -837,3 +837,25 @@ One optional key in a layout, `cabinet.drawing`: the numbers of one row of the n
 - **Guard:** `cabinet.test.ts`, `cabinetStore.test.ts`, `test_build.py` (same DXF with a cabinet), `test_schema.sql`, `test_backup.sh` (two nights, a full
   storage, no tables yet), `test_update.sh` (the new `schema.sql` over every older version). By hand: every export of the version before against this one, and layouts made by all seven releases.
 - **Not tested:** the real project. The upload to Storage has a stand-in in the test.
+
+## R6-33. Reading a cabinet drawing: what could go wrong — ✅ BUILT (2026-12-30)
+`POST /cabinet` gives the lines, texts and dimensions of a DXF as they are. `cabinetFinder.ts` in the web finds the views, the body, the panel and
+the nuts in them. Finding is not done in the service, because it is guesswork that a person has to see and correct, and because rules like that
+need many small tests.
+- **A wrong size goes into the list.** Every maker draws differently, so all of it is a proposal, and a person checks each size (next step). What isn't
+  found stays empty: no panel without the same nut in all four corners, no scale when it would make a cabinet of 40 metres or of 5 cm.
+- **A line of a note, the logo or the frame of the sheet counts as cabinet.** Lines that stick out further than any roof are dropped, all views have the
+  same height, and front, second door and inside have the same width: the view with nothing in the way decides. The maker's own dimension counts more
+  than any line.
+- **Something is missing and nobody knows.** `unread` counts what could not be read (a missing block, a 3D body, things of other programs). People have
+  to be told. Left out on purpose: fills, lines to a note, hidden layers.
+- **The service runs out of memory.** Reading takes about 12 times the size of the file, and there are 512 MB. So: 20 MB at most, one drawing at a time
+  (the next one waits on the disk), 100,000 things at most. A drawing of 6.5 MB takes 2 to 3 seconds here, on the free server maybe 20.
+  `/health` and the parts still answer meanwhile.
+- **A file made to do harm.** Blocks inside blocks without end stop at 100,000 things. The lines leave the service as path data with M, L, Z and A only, and
+  `readPictures` checks them again before they are stored. Texts are plain text. Only people on the access list get in.
+- **The browser freezes** on a door that is filled with thousands of thin lines, as they come out of a PDF. Each edge looks for its partner only where
+  it has to be, and a test with 4,000 such lines watches that.
+- **Guard:** `test_cabinet.py` writes an invented cabinet as DXF and compares the answer with `cabinetDrawing.example.json`; `cabinetFinder.test.ts` finds the
+  cabinet in the same file. So neither side can change alone. By hand: 28 real drawings (not in the repo) against sizes that were measured another way.
+- **Not tested:** the real server, and drawings of other makers. A cabinet whose side is as wide as its front needs titles.
