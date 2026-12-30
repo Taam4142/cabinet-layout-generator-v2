@@ -4,10 +4,11 @@
  */
 import {
   contains, inside, longLines, middle, nutSize, roundThings, saidIn, smallest,
-  type CabinetDrawing, type FoundPanel, type FoundView, type Marks, type Span,
+  type CabinetDrawing, type FoundCabinet, type FoundPanel, type FoundView, type Marks, type Span,
 } from "./cabinetFinder";
 import type { Line } from "./cabinetLines";
 import type { Box, Point } from "./geometry";
+import type { CabinetView } from "./types";
 
 type Piece = [Point, Point];
 
@@ -47,12 +48,14 @@ export interface Place { drawing: CabinetDrawing; view: Pick<FoundView, "box" | 
 /**
  * The two edges of the panel along one axis, when somebody means about these. A dimension of the maker from edge to edge
  * counts more than any line. The edge of a panel is bent, that is more than one line close together: the outer one counts.
+ * The edges of the cabinet itself are none of its panel, also when they are within reach.
  */
 function exactly({ drawing, view: { box, body }, lines }: Place, upright: boolean, about: (at: number[]) => Span, reach: number): Span | null {
-  const at = longLines(lines, upright, 0.3 * (upright ? body.h : body.w), body.h / 5000).map((l) => l.at), [from, to] = about(at);
+  const start = upright ? body.x : body.y, end = start + (upright ? body.w : body.h), between = (v: number) => Math.min(v - start, end - v) > body.w / 100;
+  const at = longLines(lines, upright, 0.3 * (upright ? body.h : body.w), body.h / 5000).map((l) => l.at).filter(between), [from, to] = about(at);
   if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
   const off = ([a, b]: Span) => Math.max(Math.abs(a - from), Math.abs(b - to)), bent = body.h / 400;
-  const said = saidIn(drawing, box, upright ? "x" : "y", body.h / 200, 1).map((s) => s.span).filter((s) => off(s) <= reach);
+  const said = saidIn(drawing, box, upright ? "x" : "y", body.h / 200, 1).map((s) => s.span).filter((s) => off(s) <= reach && s.every(between));
   return smallest(said, off) ?? [Math.min(from, ...at.filter((l) => l >= from - bent)), Math.max(to, ...at.filter((l) => l <= to + bent))];
 }
 const boxFrom = (x: Span | null, y: Span | null): Box | null =>
@@ -94,3 +97,67 @@ export function turnLines(marks: Marks, picked: readonly Line[], views: readonly
 /** The cabinet itself in one view, as somebody showed it. */
 export const withBody = (marks: Marks, { box }: FoundView, body: Box): Marks =>
   ({ ...marks, bodies: [...(marks.bodies ?? []).filter((b) => !contains(box, middle(b))), body] });
+
+/* ------------------------------- One thing after the other ------------------------------- */
+
+/** What can be shown by hand: a view (a side that isn't known yet: "side"), where the cabinet ends, and the rest. */
+export type Tool = CabinetView | "side" | "edges" | "panel" | "nuts" | "lines";
+export interface Scene { drawing: CabinetDrawing; /** all of it */ lines: readonly Line[]; marks: Marks; found: FoundCabinet }
+
+/** What has to be shown by hand next, because the app didn't find it. null = nothing. */
+export function toMark({ marks, found }: Pick<Scene, "marks" | "found">): "front" | "inner" | "side" | "panel" | null {
+  const open = (...views: CabinetView[]) => !found.views.some((v) => views.includes(v.view)) && views.some((v) => marks.views?.[v] !== null);
+  if (open("front")) return "front";
+  if (open("inner")) return "inner";
+  if (open("left", "right")) return "side";
+  return !found.panel && found.views.some((v) => v.view === "inner") ? "panel" : null;
+}
+
+/** The view that shows the panel: the inside, or the front of a cabinet without one. */
+export const panelView = ({ marks, found }: Pick<Scene, "marks" | "found">): FoundView | undefined =>
+  found.views.find((v) => v.view === "inner") ?? (marks.views?.inner === null ? found.views.find((v) => v.view === "front") : undefined);
+
+/** The marks after a click, or after a box that was drawn. A text = it meant nothing, and why. */
+export function mark(tool: Tool, where: Point | Box, { drawing, lines, marks, found }: Scene, reach: number): Marks | string {
+  const box = "w" in where ? where : null, p = box ? middle(box) : where;
+  const linesOf = (v: FoundView) => { const own = new Set(v.lines); return lines.filter((l) => own.has(l.d)); };
+
+  if (tool === "lines") {
+    const one = box ? null : lineAt(lines, p, reach), picked = box ? lines.filter((l) => inside(box, l.box)) : one ? [one] : [];
+    if (!picked.length) return box ? "No line lies completely in this box." : "There is no line here.";
+    return turnLines(marks, picked, found.views);
+  }
+  if (tool === "edges") {
+    const view = smallest(found.views.filter((v) => contains(v.box, p, reach)), (v) => v.box.w), body = view && edgeTo(linesOf(view), view.body, p, reach);
+    if (!view) return "There is no view here.";
+    return body ? withBody(marks, view, body) : "There is no straight line here.";
+  }
+  if (tool === "panel") {
+    const view = panelView({ marks, found });
+    if (!view) return "Mark the inside view first.";
+    if (!contains(view.body, p)) return view.view === "inner" ? "That is not in the inside view." : "That is not in the front view.";
+    const place = { drawing, view, lines: linesOf(view) }, panel = box ? onLines(place, box, reach) : outlineAt(place, p);
+    return panel ? { ...marks, panel } : "There is no outline round this place. Draw a box along the edges of the panel instead.";
+  }
+  if (tool === "nuts") {
+    const view = panelView({ marks, found });
+    if (!view || !found.panel) return "Mark the panel first.";
+    const nuts = contains(found.panel.box, p) ? nutsAfter(found.panel.nuts, linesOf(view), view.body, found.mm, p) : null;
+    return nuts ? { ...marks, nuts } : "There is nothing round here. Zoom in and click into a nut of the panel.";
+  }
+  if (!box) return "Press at one corner of the view, drag to the other corner, and let go.";
+  if (!lines.some((l) => inside(box, l.box, box.h / 100))) return "There is nothing in this box.";
+  const front = found.views.find((v) => v.view === "front"), side = front && p.x < middle(front.box).x ? "left" : "right"; // seen from there
+  return { ...marks, views: { ...marks.views, [tool === "side" ? side : tool]: box } };
+}
+
+/** This file has no such view. */
+export function without(view: CabinetView | "side", { marks, found }: Pick<Scene, "marks" | "found">): Marks {
+  const other = view === "left" ? "right" : view === "right" ? "left" : null; // else the app takes the same drawing for the other side
+  const noSide = view === "side" || (other && !found.views.some((v) => v.view === other));
+  return { ...marks, views: { ...marks.views, ...(noSide ? { left: null, right: null } : { [view]: null }) } };
+}
+
+/** The side view shows the other side. */
+export const turnSides = ({ views = {}, turned, ...rest }: Marks): Marks =>
+  ({ ...rest, turned: !turned, views: { ...views, left: views.right, right: views.left } });

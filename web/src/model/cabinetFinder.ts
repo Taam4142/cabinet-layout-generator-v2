@@ -394,7 +394,7 @@ export function findCabinet(drawing: CabinetDrawing, marks: Marks = {}): FoundCa
   const known = titled.length && [...titled, ...hand].some((v) => v.kind === "front") ? titled : byPlace(all);
   const auto = known.filter((v) => v.kind !== "other" && isOpen(v.kind, marks) && !hand.some((h) => h.group === v.group));
   const front = hand.find((v) => v.mark === "front") ?? smallest(auto.filter((v) => v.kind === "front"), ({ group: { box } }) => -box.w * box.h);
-  if (!front && !hand.length) return { views: [], size: null, panel: null, logo: [], mm: null };
+  if (!hand.length && !auto.length) return { views: [], size: null, panel: null, logo: [], mm: null };
 
   const heights = [...hand, ...auto].map((v) => v.group.box.h).sort((a, b) => a - b), high = heights[heights.length >> 1], factor = factorOf(drawing, high);
   const like = auto.filter((v) => v === front || (v.kind !== "front" && Math.abs(v.group.box.h - high) < 0.15 * high));

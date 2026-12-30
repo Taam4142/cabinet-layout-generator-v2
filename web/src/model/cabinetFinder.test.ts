@@ -6,7 +6,7 @@ import {
   across, at, circle, drawing, FRONT, fromPdf, INSIDE, line, nut, nuts, outline, PDF_SCALE, SIDE, title, upright, wall, type Shape,
 } from "./cabinetDrawing.example";
 import { drawnCabinet, findCabinet, kindOf, type CabinetDrawing, type Marks } from "./cabinetFinder";
-import { boxOf, moveLine, readLine } from "./cabinetLines";
+import { boxOf, mainPart, moveLine, readLine } from "./cabinetLines";
 import type { Box } from "./geometry";
 
 const sizes = (d: CabinetDrawing, k = 1) => Object.fromEntries(findCabinet(d).views.map(({ view, body }) =>
@@ -241,6 +241,23 @@ describe("one line", () => {
   });
 });
 
+describe("the part of a drawing to look at", () => {
+  const box = (x: number, y: number, w = 10, h = 10) => ({ x, y, w, h }), sheet = [box(0, 0, 500, 300), box(20, 20), box(400, 200)];
+
+  it("a line that somebody forgot far away isn't in it, on every side", () => {
+    for (const lost of [box(2000, 100), box(-1100, 0), box(30, 5000), box(30, -1100), box(2000, 5000)]) expect(mainPart([lost, ...sheet])).toEqual(box(0, 0, 500, 300));
+    expect(mainPart([...sheet, box(2000, 0), box(-6000, 0)])).toEqual(box(0, 0, 500, 300));
+  });
+
+  it("what is near stays, and so does the one of two pieces that has more lines", () => {
+    expect(mainPart([...sheet, box(1400, 0)])).toEqual(box(0, 0, 1410, 300)); // the side view, and the one before it is missing
+    expect(mainPart([box(0, 0), ...sheet.map((b) => ({ ...b, x: b.x + 9000 }))])).toEqual(box(9000, 0, 500, 300));
+    expect(mainPart([box(3, 4)])).toEqual(box(3, 4));
+  });
+
+  it("the invented cabinet: the frame of its sheet", () => expect(mainPart((example as CabinetDrawing).lines.map((l) => readLine(l).box))).toMatchObject({ x: 0, w: 5000 }));
+});
+
 describe("what a person shows by hand", () => {
   const boxes = (d: CabinetDrawing) => Object.fromEntries(findCabinet(d).views.map((v) => [v.view, v.box]));
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
@@ -342,6 +359,11 @@ describe("what a person shows by hand", () => {
     expect([names(wall(), {}), names(wall(), { turned: true })]).toEqual(["front inner right", "front inner left"]);
     const said = wall([], [title("Front view", 300, 960), title("Inside view", 1300, 960), title("LEFT SIDE VIEW", 2125, 960)]);
     expect([names(said, {}), names(said, { turned: true })]).toEqual(["front inner left", "front inner right"]);
+  });
+
+  it("there is no front view in this file: the other views stay", () => {
+    expect(findCabinet(wall(), { views: { front: null } }).views.map((v) => v.view).sort()).toEqual(["inner", "right"]);
+    expect(findCabinet(wall(), { views: { front: null, inner: null, door2: null, left: null, right: null } }).views).toEqual([]);
   });
 
   describe("sizes that somebody typed", () => {

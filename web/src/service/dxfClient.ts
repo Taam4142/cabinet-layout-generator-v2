@@ -6,6 +6,7 @@
  * service is on a free host that sleeps on idle, so the first call after idle is
  * slow — callers surface a "waking service…" state.
  */
+import type { CabinetDrawing } from "../model/cabinetFinder";
 import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
@@ -150,6 +151,14 @@ export async function uploadDxf(file: File, toMm = 1): Promise<UploadResult> {
   const result = (await res.json()) as UploadResult;
   if (toMm !== 1 && !result.units_confirmed) throw new Plain("The DXF service can't convert yet: its new version is still starting. Try again in a few minutes.");
   return result;
+}
+
+/** The drawing of a cabinet as it is: its lines, texts and dimensions. What is what in it, the web finds (cabinetFinder.ts). */
+export async function readCabinet(file: File): Promise<CabinetDrawing> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await ask(`/cabinet`, { method: "POST", body: form, headers: await authHeader() });
+  return (await res.json()) as CabinetDrawing;
 }
 
 /** Quick liveness check (used to show "waking service…" proactively). */

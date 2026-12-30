@@ -3,7 +3,7 @@ import { buildDemo } from "../demo";
 import { composeBomPagesSvg, composePageSvg } from "../render/page";
 import { renderToSvg } from "../render/toSvg";
 import { bomToCsv, buildBom } from "./bom";
-import { cabinetProblems, readPictures } from "./cabinet";
+import { cabinetProblems, readPictures, sideBySide } from "./cabinet";
 import { exampleCabinet, examplePictures } from "./cabinet.example";
 import { SEED_LIBRARY } from "./library";
 import { marks } from "./marks";
@@ -65,6 +65,23 @@ describe("a damaged cabinet: the layout says what is missing", () => {
 
   it("what a cabinet doesn't need: a second door, the area on the side, parts that the maker has drawn", () => {
     for (const path of ["views.door2", "side_area", "drawn"]) expect(without(`drawing.geometry.${path}`)).toBeNull();
+  });
+});
+
+describe("the views beside each other", () => {
+  const { geometry } = exampleCabinet(), of = (views: Cabinet["geometry"]["views"]) => sideBySide({ ...geometry, views }, 100);
+
+  it("one after the other, whatever sticks out on the left", () => {
+    const places = sideBySide(geometry, 100);
+    expect(places.map((p) => p.view)).toEqual(["front", "door2", "inner", "right"]);
+    places.forEach((p, i) => expect(p.x + p.box.x_mm).toBe(i ? places[i - 1].x + places[i - 1].box.x_mm + places[i - 1].box.width_mm + 100 : 0));
+    expect(places[3].body).toEqual({ width_mm: geometry.body.depth_mm, height_mm: geometry.body.height_mm });
+  });
+
+  it("without a drawing of the inside there is still a place for it", () => {
+    const { width_mm, height_mm } = geometry.body, plain = { x_mm: 0, y_mm: 0, width_mm, height_mm };
+    expect(of({}).map((p) => [p.view, p.box])).toEqual([["inner", plain]]);
+    expect(of({ front: plain, left: plain }).map((p) => [p.view, p.x])).toEqual([["front", 0], ["inner", width_mm + 100], ["left", 2 * (width_mm + 100)]]);
   });
 });
 

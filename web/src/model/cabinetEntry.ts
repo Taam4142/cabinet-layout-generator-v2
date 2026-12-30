@@ -2,8 +2,10 @@
  * A cabinet on its way into the list (pure): what a person types beside the picture, and what is still missing. And the
  * way back, from a cabinet of the list to a drawing that can be checked again.
  */
-import { drawnCabinet, type CabinetDrawing, type FoundCabinet, type FoundSize, type Marks } from "./cabinetFinder";
+import { VIEW_NAME, VIEWS } from "./cabinet";
+import { drawnCabinet, inside, type CabinetDrawing, type FoundCabinet, type FoundSize, type Marks } from "./cabinetFinder";
 import { moveLine } from "./cabinetLines";
+import { toMark } from "./cabinetMarks";
 import type { Box } from "./geometry";
 import type { Cabinet, CabinetPictures, CabinetView, Rect } from "./types";
 
@@ -38,24 +40,42 @@ const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.tri
 export const namesake = (list: readonly Cabinet[], { brand, model }: Pick<Cabinet, "brand" | "model">): Cabinet | undefined =>
   list.find((c) => same(c.brand, brand) && same(c.model, model));
 
+const round = (mm: number): number => Math.round(mm / 10) * 10;
+
 /** The size for the list: what somebody typed, else as it is drawn, rounded to 10 mm. */
 export function listSize({ size, mm }: FoundCabinet, form: CabinetForm): FoundSize {
-  const of = (k: keyof FoundSize) => form.size[k] ?? (size?.[k] && mm ? Math.round((size[k] * mm) / 10) * 10 : null);
+  const of = (k: keyof FoundSize) => form.size[k] ?? (size?.[k] && mm ? round(size[k] * mm) : null);
   return { w: of("w"), h: of("h"), d: of("d") };
+}
+
+/** The view from which the place of the panel counts. */
+const panelOn = ({ views }: FoundCabinet) => views.find((v) => v.view === "inner") ?? views.find((v) => v.view === "front");
+
+/** The panel in mm from the top left corner of the cabinet. {} = not known yet. */
+export function panelMm(found: FoundCabinet): Partial<Rect> {
+  const { panel, mm } = found, on = panelOn(found), n = (v: number) => +(v * mm!).toFixed(2);
+  if (!on || !panel || !mm) return {};
+  return { x_mm: n(panel.box.x - on.body.x), y_mm: n(panel.box.y - on.body.y), width_mm: n(panel.box.w), height_mm: n(panel.box.h) };
+}
+
+/** The same the other way round, for the marks. null = one of the four numbers isn't known yet. */
+export function panelBox(found: FoundCabinet, { x_mm, y_mm, width_mm, height_mm }: Partial<Rect>): Box | null {
+  const { mm } = found, on = panelOn(found);
+  if (!on || !mm || x_mm === undefined || y_mm === undefined || !width_mm || !height_mm) return null;
+  return { x: on.body.x + x_mm / mm, y: on.body.y + y_mm / mm, w: width_mm / mm, h: height_mm / mm };
 }
 
 /** What has to be done before the cabinet can be saved, or null. The first thing only: one after the other. */
 export function missing(found: FoundCabinet, marks: Marks, form: CabinetForm): string | null {
-  const has = (...views: CabinetView[]) => found.views.some((v) => views.includes(v.view)), none = (v: CabinetView) => marks.views?.[v] === null;
-  const { size, mm, panel } = found;
-  if (!has("front") && !none("front")) return "The front view is missing. Mark it by hand.";
-  if (!has("inner") && !none("inner")) return "The inside view is missing. Mark it by hand.";
-  if (!has("front", "inner")) return "Mark the front view or the inside view. One of them is needed.";
-  if (!has("left", "right") && !(none("left") && none("right"))) return "The side view is missing. Mark it by hand.";
+  const { size, mm, panel } = found, next = toMark({ marks, found });
+  if (marks.views?.front === null && marks.views.inner === null) return "Mark the front view or the inside view. One of them is needed.";
+  if (next && next !== "panel") return `The ${next === "inner" ? "inside" : next} view is missing. Mark it by hand.`;
   if (!mm) return "The file doesn't say how big the cabinet is. Type the width.";
   if (!size?.d) return "Type the depth. The file has no side view.";
-  if (!panel) return has("inner") ? "The panel is missing. Mark it by hand, or type its size." : "Type the size of the panel. The file has no inside view.";
+  if (!panel) return next ? "The panel is missing. Mark it by hand, or type its size." : "Type the size and the place of the panel. The file has no inside view.";
   if (panel.box.w > size.w! || panel.box.h > size.h!) return "The panel is bigger than the cabinet. Check the sizes.";
+  const { body } = panelOn(found)!;
+  if (!inside(body, panel.box, body.w / 100)) return "The panel is partly outside of the cabinet. Check its place.";
   const listed = listSize(found, form), far = (["w", "h", "d"] as const).some((k) => Math.abs(listed[k]! / (size[k]! * mm) - 1) > 0.2);
   if (far) return "The size in the list is far from the size of the drawing. Check it.";
   if (!form.brand.trim()) return "Type the brand first.";
@@ -63,6 +83,15 @@ export function missing(found: FoundCabinet, marks: Marks, form: CabinetForm): s
   if (!form.model.trim()) return "Type the model first.";
   if (!form.type) return "Choose the type first.";
   return null;
+}
+
+/** For the table of files: "Front, inside, right side", or which of them the app didn't find. */
+export function viewsFound({ views }: FoundCabinet, marks: Marks): { ok: boolean; text: string } {
+  const has = (...some: CabinetView[]) => views.some((v) => some.includes(v.view)) || some.every((v) => marks.views?.[v] === null);
+  const gone = [!has("front") && "front", !has("inner") && "inside", !has("left", "right") && "side"].filter((v) => v !== false);
+  const names = VIEWS.filter((v) => views.some((o) => o.view === v)).map((v) => VIEW_NAME[v].toLowerCase());
+  const text = gone.length ? `${gone.join(", ").replace(/, (?=\w+$)/, " and ")} not found` : names.join(", ");
+  return { ok: !gone.length, text: text[0].toUpperCase() + text.slice(1) };
 }
 
 export type NewCabinet = Omit<Cabinet, "id">;
@@ -84,11 +113,11 @@ export function entryOf(found: FoundCabinet, marks: Marks, form: CabinetForm): {
 /** A cabinet of the list as a drawing again: its views side by side, in mm, with everything marked the way it was saved.
  *  null = its pictures are made of something else than the lines that the DXF service writes. */
 export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: CabinetDrawing; marks: Marks; form: CabinetForm } | null {
-  const { body, views, panel, nuts, drawn } = cabinet.geometry, names = (["front", "door2", "inner", "left", "right"] as const);
+  const { body, views, panel, nuts, drawn } = cabinet.geometry;
   if (!Object.values(pictures).every((d) => /^[MLAZ\d\s.-]*$/.test(d))) return null;
   const boxes: Partial<Record<CabinetView, Box | null>> = {}, bodies: Partial<Record<CabinetView, Box>> = {}, lines: string[] = [];
   let x = 0;
-  for (const v of names) {
+  for (const v of VIEWS) {
     const box = views[v];
     boxes[v] = null;
     if (!box || !pictures[v]) continue;
@@ -102,14 +131,15 @@ export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: 
   }
   const on = bodies.inner ?? bodies.front;
   if (!on) return null;
-  const box = moved(panel, on), w = cabinet.width_mm, h = cabinet.height_mm, d = cabinet.depth_mm;
+  const box = moved(panel, on), listed = { w: cabinet.width_mm, h: cabinet.height_mm, d: cabinet.depth_mm };
+  const real = { w: body.width_mm, h: body.height_mm, d: body.depth_mm }, typed = (["w", "h", "d"] as const).filter((k) => listed[k] !== round(real[k]));
   return {
     drawing: { units: "mm", lines, texts: [], dimensions: [], unread: 0 },
     marks: {
       views: boxes, bodies: Object.values(bodies), panel: box, nuts: nuts.map((n) => ({ x: box.x + n.x_mm, y: box.y + n.y_mm, d: n.d_mm })),
-      lines: new Map(lines.map((l) => [l, true])), real: { w: body.width_mm, h: body.height_mm, d: body.depth_mm },
+      lines: new Map(lines.map((l) => [l, true])), real,
     },
-    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: { w, h, d }, drawn: counted(drawn) },
+    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: Object.fromEntries(typed.map((k) => [k, listed[k]])), drawn: counted(drawn) },
   };
 }
 const moved = (r: Rect, by: { x: number; y: number }): Box => ({ x: r.x_mm + by.x, y: r.y_mm + by.y, w: r.width_mm, h: r.height_mm });

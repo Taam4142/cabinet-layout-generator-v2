@@ -26,6 +26,6 @@ describe("the search looks at the name and at all sizes", () => {
     ["", "EX-13 B-2 EX-7 EA-7 ex-10"], ["ex13", "EX-13"], ["acme 7", "EX-13 EX-7 EA-7 ex-10"], ["bolt", "B-2"],
     ["800", "EX-13"], ["800x1200", "EX-13"], ["800 × 1200 × 300", "EX-13"], ["ex 600", "EX-7"], ["800 mm", "EX-13"],
     ["750", "EX-13 ex-10"], // the panel of the one, the height of the other
-    ["12", "EX-13"], ["2000", ""], ["800 450", ""], ["other", ""],
+    ["12", "EX-13"], ["200", ""], ["2000", ""], ["800 450", ""], ["other", ""],
   ])("%s", (typed, found) => expect(names(lookFor(typed, all))).toBe(found));
 });
