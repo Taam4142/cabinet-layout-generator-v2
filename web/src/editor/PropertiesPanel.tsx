@@ -270,7 +270,10 @@ export default function PropertiesPanel({
           <p className="muted small">Select something on the drawing to change it here. Press a part in the library to add it, or drag it to its place.</p>
 
           <h3 className="mt">Title block</h3>
-          <p className="muted small">Prints on the PDF/PNG sheet and the DXF "A3 SHEET" layout. Blank fields stay blank.</p>
+          <p className="muted small">
+            Prints on the PDF/PNG sheet and the DXF "A3 SHEET" layout. Blank fields stay blank
+            {onCabinet && model.cabinet ? ", but with the cabinet a blank Sheet says 1 OF 2 and 2 OF 2." : "."}
+          </p>
           <Field label="Title line 2" value={model.project.title2 ?? ""} onChange={(v) => patchProject({ title2: v })} />
           <Field label="Project no." value={model.project.project_no ?? ""} onChange={(v) => patchProject({ project_no: v })} />
           <Field label="Drawing no." value={model.project.drawing_no ?? ""} onChange={(v) => patchProject({ drawing_no: v })} />

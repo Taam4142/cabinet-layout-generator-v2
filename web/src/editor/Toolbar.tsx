@@ -10,6 +10,7 @@ import { timeAgo } from "../lib/timeAgo";
 import { clampZoom } from "./zoom";
 import Menu from "./Menu";
 import TextInput from "./TextInput";
+import type { FileType } from "../export/inBrowser";
 import type { DxfScale } from "../service/dxfClient";
 import type { Paper } from "../render/page";
 import type { Status } from "../store/useCloudProjects";
@@ -62,9 +63,7 @@ interface Props {
   onDxfScale: (s: DxfScale) => void;
   onPaper: (p: Paper) => void;
   onExportDxf: () => void;
-  onPdf: () => void;
-  onPng: () => void;
-  onSvg: () => void;
+  onDrawing: (file: FileType) => void;
   onBom: () => void;
 }
 
@@ -73,7 +72,7 @@ export default function Toolbar({
   zoom, alignEnabled, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
-  onExportDxf, onPdf, onPng, onSvg, onBom,
+  onExportDxf, onDrawing, onBom,
 }: Props) {
   return (
     <header className="topbar">
@@ -188,9 +187,9 @@ export default function Toolbar({
               <option value="A4">A4</option><option value="A3">A3</option>
             </select>
           </label>
-          <button type="button" className="ghost" disabled={busy} onClick={onPdf}>PDF</button>
-          <button type="button" className="ghost" disabled={busy} onClick={onPng}>PNG</button>
-          <button type="button" className="ghost" disabled={busy} onClick={onSvg}>SVG</button>
+          {(["PDF", "PNG", "SVG"] as const).map((file) => (
+            <button key={file} type="button" className="ghost" disabled={busy} onClick={() => onDrawing(file)}>{file}</button>
+          ))}
         </Menu>
         <span className="group">
           <button type="button" className="ghost" title="Bill of Materials — counts the placed parts; for Excel, as CSV or PDF" onClick={onBom}>BOM</button>

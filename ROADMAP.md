@@ -76,7 +76,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
   mark by hand what the app didn't find, edit, delete (RISK_REVIEW R6-34). **To do by the engineer:** add the first cabinets.
 - ✅ **Step 4, a cabinet for a project** — DONE (2026-12-30): New asks for it (admins), choose, change and remove it on the right side, the nuts on the
   drawing, a warning for a panel that is too big (RISK_REVIEW R6-35). For everybody: a new project starts with a panel of 700 × 1500.
-- Next: the panel drawn in its cabinet, first in PDF, PNG and SVG, then in DXF. Each step can go live alone.
+- ✅ **Step 5, the panel in its cabinet as PDF, PNG and SVG** — DONE (2026-12-30): two sheets with an exact scale, and a window that asks what the file
+  should show (admins, projects with a cabinet). "Panel only" is as before (RISK_REVIEW R6-36).
+- Next: the same in DXF, with the scale and the places of `model/cabinetSheet.ts`. Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

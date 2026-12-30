@@ -5,15 +5,19 @@
  *  - SVG : the lightweight "renders anywhere" serialize of the plate (no page frame).
  *  - PNG : compose a paper page → rasterise via <canvas> at a chosen DPI (capped).
  *  - PDF : compose a paper page → vector PDF via svg2pdf.js into a mm-unit jsPDF.
+ *
+ * The panel in its cabinet is two of each: two pages, two pictures, two drawings.
  */
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
 import JSZip from "jszip";
-import type { LayoutModel, Library } from "../model/types";
+import type { CabinetPictures, LayoutModel, Library } from "../model/types";
+import type { InCabinet } from "../model/cabinetPanel";
 import { fileStem } from "../model/filename";
 import { bomToCsv, bomToXlsx, buildBom } from "../model/bom";
 import { renderToSvg } from "../render/toSvg";
 import { composePageSvg, composeBomPagesSvg, type Paper } from "../render/page";
+import { cabinetSvgs, composeCabinetPages } from "../render/cabinetPages";
 import { pdfFont } from "./pdfFont";
 import { needsPdfFont, restoreCharacters, setInPdfFont } from "./pdfText";
 import { Plain } from "../lib/why";
@@ -37,10 +41,11 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+const saveSvg = (svg: string, name: string) => downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}.svg`);
+
 /** Lightweight vector SVG of the plate (editor mm coordinates). */
 export function downloadSvg(model: LayoutModel, library: Library): void {
-  const svg = renderToSvg(model, library, { unitsPerMm: 1 });
-  downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${safeName(model)}.svg`);
+  saveSvg(renderToSvg(model, library, { unitsPerMm: 1 }), safeName(model));
 }
 
 function loadSvgImage(svg: string): Promise<HTMLImageElement> {
@@ -60,13 +65,11 @@ function loadSvgImage(svg: string): Promise<HTMLImageElement> {
 }
 
 /** Paper-fitted PNG at the requested DPI (auto-reduced if it would exceed the cap). */
-export async function downloadPng(
-  model: LayoutModel,
-  library: Library,
-  paper: Paper,
-  dpi = 150,
-): Promise<void> {
-  const page = composePageSvg(model, library, paper);
+export function downloadPng(model: LayoutModel, library: Library, paper: Paper): Promise<void> {
+  return savePng(composePageSvg(model, library, paper), safeName(model));
+}
+
+async function savePng(page: { svg: string; pageW: number; pageH: number }, name: string, dpi = 150): Promise<void> {
   let pxPerMm = dpi / MM_PER_INCH;
   let wPx = Math.round(page.pageW * pxPerMm);
   let hPx = Math.round(page.pageH * pxPerMm);
@@ -90,7 +93,7 @@ export async function downloadPng(
   const blob: Blob = await new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(noPicture())), "image/png"),
   );
-  downloadBlob(blob, `${safeName(model)}.png`);
+  downloadBlob(blob, `${name}.png`);
 }
 
 /** svg2pdf needs the element in the DOM to measure text/layout; render off-screen. */
@@ -112,27 +115,43 @@ async function svgIntoPdf(pdf: jsPDF, svg: string, wMm: number, hMm: number): Pr
   if (font) restoreCharacters(font);
 }
 
-/** Paper-fitted vector PDF (svg2pdf into a mm-unit jsPDF). */
+/** Sheets as one PDF (svg2pdf into a mm-unit jsPDF). */
+async function savePdf(svgs: string[], pageW: number, pageH: number, paper: Paper, name: string, compress = false): Promise<void> {
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: paper.toLowerCase(), compress });
+  for (const [i, svg] of svgs.entries()) {
+    if (i > 0) pdf.addPage(paper.toLowerCase(), "landscape");
+    await svgIntoPdf(pdf, svg, pageW, pageH);
+  }
+  pdf.save(`${name}.pdf`);
+}
+
+/** Paper-fitted vector PDF. */
 export async function downloadPdf(model: LayoutModel, library: Library, paper: Paper): Promise<void> {
-  const page = composePageSvg(model, library, paper);
-  const pdf = new jsPDF({
-    orientation: page.orientation === "landscape" ? "landscape" : "portrait",
-    unit: "mm",
-    format: paper.toLowerCase(),
-  });
-  await svgIntoPdf(pdf, page.svg, page.pageW, page.pageH);
-  pdf.save(`${safeName(model)}.pdf`);
+  const { svg, pageW, pageH } = composePageSvg(model, library, paper);
+  await savePdf([svg], pageW, pageH, paper, safeName(model));
 }
 
 /** The BOM as a multi-page vector PDF of drawing sheets (frame + title block). */
 export async function downloadBomPdf(model: LayoutModel, library: Library, paper: Paper): Promise<void> {
   const { svgs, pageW, pageH } = composeBomPagesSvg(model, library, paper);
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: paper.toLowerCase() });
-  for (const [i, svg] of svgs.entries()) {
-    if (i > 0) pdf.addPage(paper.toLowerCase(), "landscape");
-    await svgIntoPdf(pdf, svg, pageW, pageH);
+  await savePdf(svgs, pageW, pageH, paper, `${safeName(model)}_BOM`);
+}
+
+export type FileType = "PDF" | "PNG" | "SVG";
+
+/** The panel in its cabinet, then the panel alone. The drawing of a cabinet can have 1 MB of lines, so this PDF is packed. */
+export async function downloadInCabinet(file: FileType, model: InCabinet, library: Library, pictures: CabinetPictures, paper: Paper): Promise<void> {
+  const name = safeName(model), names = [`${name}_cabinet`, `${name}_panel`];
+  if (file === "SVG") {
+    for (const [i, svg] of cabinetSvgs(model, library, pictures).entries()) {
+      if (i > 0) await new Promise((next) => setTimeout(next, 300)); // some browsers keep only the last of two downloads at once
+      saveSvg(svg, names[i]);
+    }
+    return;
   }
-  pdf.save(`${safeName(model)}_BOM.pdf`);
+  const { svgs, pageW, pageH } = composeCabinetPages(model, library, pictures, paper);
+  if (file === "PDF") await savePdf(svgs, pageW, pageH, paper, name, true);
+  else for (const [i, svg] of svgs.entries()) await savePng({ svg, pageW, pageH }, names[i]);
 }
 
 /** The BOM for Excel. */
