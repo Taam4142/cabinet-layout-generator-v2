@@ -20,6 +20,23 @@ export function boxOf(points: readonly Point[]): Box {
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
+export const around = (boxes: readonly Box[]): Box => boxOf(boxes.flatMap(({ x, y, w, h }) => [{ x, y }, { x: x + w, y: y + h }]));
+
+/** Where the drawing is, without what somebody forgot far away: a few lines, twice as far off as all the rest is wide or high. */
+export function mainPart(boxes: readonly Box[]): Box {
+  for (const [at, size] of [["x", "w"], ["y", "h"]] as const) {
+    const row = [...boxes].sort((a, b) => a[at] - b[at]);
+    let end = -Infinity, gap = 0, cut = 0;
+    row.forEach((b, i) => {
+      if (i && b[at] - end > gap) { gap = b[at] - end; cut = i; }
+      end = Math.max(end, b[at] + b[size]);
+    });
+    const kept = cut * 2 > row.length ? row.slice(0, cut) : row.slice(cut), all = around(kept);
+    if (gap > 2 * Math.max(all.w, all.h)) return mainPart(kept);
+  }
+  return around(boxes);
+}
+
 /** The corners of a bend between its two ends. */
 function bend(p: Point, q: Point, r: number, clockwise: boolean): Point[] {
   const turn = clockwise ? 1 : -1, dx = (q.x - p.x) / 2, dy = (q.y - p.y) / 2, half = Math.hypot(dx, dy);

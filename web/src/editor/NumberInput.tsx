@@ -6,7 +6,8 @@ import { useRef } from "react";
 import { useTyped } from "./useTyped";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type" | "onChange" | "onBlur" | "onKeyDown"> & {
-  value: number;
+  /** null = not known yet, the field is empty */
+  value: number | null;
   /** A finished number, different from `value`. `again`: a held arrow key goes on, it is the same Undo step. */
   onCommit: (v: number, again: boolean) => void;
   /** After Enter, Escape or leaving the field (for a box that closes itself). */
@@ -23,7 +24,7 @@ const isTyping = (e: Event) => {
 
 export default function NumberInput({ value, onCommit, onDone, lazy, ...rest }: Props) {
   const stepping = useRef(false); // the change before this one was an arrow key or the spinner
-  const typed = useTyped(String(value), (t) => {
+  const typed = useTyped(String(value ?? ""), (t) => {
     const v = parseFloat(t);
     if (Number.isFinite(v) && v !== value) onCommit(v, stepping.current);
   });

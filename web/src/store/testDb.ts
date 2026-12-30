@@ -11,12 +11,14 @@ export const db = {
   user: "anna",
   /** requests without an answer */
   down: (() => false) as (table: string, op: Op) => boolean,
+  /** requests that did what they should, but the answer got lost */
+  lost: (() => false) as (table: string, op: Op) => boolean,
   /** what the access rules let this person change or delete */
   may: (() => true) as (table: string, op: Op, row: Row) => boolean,
   /** every request that arrived */
   log: [] as string[],
   reset(tables: Record<string, Row[]>) {
-    Object.assign(db, { tables, rpc: {}, user: "anna", down: () => false, may: () => true, log: [] });
+    Object.assign(db, { tables, rpc: {}, user: "anna", down: () => false, lost: () => false, may: () => true, log: [] });
   },
 };
 
@@ -42,13 +44,14 @@ function query(table: string) {
     if (op === "insert") {
       const row = { id: `new-${all.length}`, ...body };
       all.push(row);
-      return [row];
+      return db.lost(table, op) ? null : [row];
     }
     // a change that the access rules refuse is no error: the row is just not touched
     const hit = all.filter((r) => tests.every((t) => t(r)) && (op === "select" || db.may(table, op, r)));
     if (op === "update") for (const r of hit) Object.assign(r, body);
     if (op === "delete") db.tables[table] = all.filter((r) => !hit.includes(r));
     if (counts) count = hit.length;
+    if (db.lost(table, op)) return null;
     hit.sort((a, b) => sorts.reduce((d, s) => d || s(a, b), 0));
     return hit.slice(first, first + max).map((r) => structuredClone(r));
   };

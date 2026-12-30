@@ -48,13 +48,17 @@ export function sizeIn(measured: Pick<UploadResult, "width_mm" | "height_mm">, t
 export const notAdded = (files: { name: string }[]): string =>
   `${files.map((f) => `"${f.name}"`).join(", ")} ${files.length > 1 ? "were" : "was"} not added.`;
 
+/** Why a file can't be used, or null. */
+export function notDxf(name: string): string | null {
+  const is = (ending: string) => name.toLowerCase().endsWith(ending);
+  if (is(".dxf")) return null;
+  return is(".dwg") ? "A .dwg can't be read. Save it as DXF in your CAD program and use that file." : "Only .dxf files can be used here.";
+}
+
 /** The files that can be sent, and a line for every other one. */
 export function onlyDxf<F extends { name: string }>(files: F[]): { dxf: F[]; problems: string[] } {
-  const is = (f: F, ending: string) => f.name.toLowerCase().endsWith(ending);
   return {
-    dxf: files.filter((f) => is(f, ".dxf")),
-    problems: files.filter((f) => !is(f, ".dxf")).map((f) => `${notAdded([f])} ${is(f, ".dwg")
-      ? "A .dwg can't be read. Save it as DXF in your CAD program and use that file."
-      : "Only .dxf files can be used here."}`),
+    dxf: files.filter((f) => !notDxf(f.name)),
+    problems: files.flatMap((f) => notDxf(f.name) ? [`${notAdded([f])} ${notDxf(f.name)}`] : []),
   };
 }

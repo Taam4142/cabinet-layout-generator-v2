@@ -3,9 +3,11 @@
  * It is optional. Nothing that draws or counts the panel reads it, so a layout gives the same files with and without one.
  */
 import { hasNumbers, isObject } from "./json";
-import type { Cabinet, CabinetPictures, CabinetView } from "./types";
+import type { Cabinet, CabinetGeometry, CabinetPictures, CabinetView, Rect } from "./types";
 
-const VIEWS: readonly CabinetView[] = ["front", "door2", "inner", "left", "right"];
+/** In the order in which they stand beside each other. */
+export const VIEWS: readonly CabinetView[] = ["front", "door2", "inner", "left", "right"];
+export const VIEW_NAME: Record<CabinetView, string> = { front: "Front", door2: "Second door", inner: "Inside", left: "Left side", right: "Right side" };
 const TYPES: readonly string[] = ["floor", "wall", "pole"] satisfies Cabinet["type"][];
 const RECT = ["x_mm", "y_mm", "width_mm", "height_mm"];
 const SIZE = ["width_mm", "height_mm", "depth_mm"];
@@ -41,6 +43,23 @@ export function cabinetProblems(c: Cabinet): string[] {
     ...size(`the panel of ${name}`, panel.width_mm, panel.height_mm),
     ...VIEWS.flatMap((v) => { const r = views[v]; return r ? size(`a view of ${name}`, r.width_mm, r.height_mm) : []; }),
   ];
+}
+
+export interface Placed { view: CabinetView; /** where the left edge of the cabinet itself is */ x: number; box: Rect; body: { width_mm: number; height_mm: number } }
+
+/** The views beside each other, `gap` mm apart; the first one starts at 0. The inside is always there: a cabinet without a
+ *  drawing of it has a plain outline. */
+export function sideBySide({ views, body }: CabinetGeometry, gap: number): Placed[] {
+  const out: Placed[] = [];
+  let end = 0;
+  for (const view of VIEWS) {
+    const own = { width_mm: view === "left" || view === "right" ? body.depth_mm : body.width_mm, height_mm: body.height_mm };
+    const box = views[view] ?? (view === "inner" ? { x_mm: 0, y_mm: 0, ...own } : null);
+    if (!box) continue;
+    out.push({ view, x: end - box.x_mm, box, body: own });
+    end += box.width_mm + gap;
+  }
+  return out;
 }
 
 /** The pictures out of a file or a database; null = there are none, or something else than lines is in them. */

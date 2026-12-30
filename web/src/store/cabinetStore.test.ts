@@ -40,6 +40,84 @@ describe("the pictures of a cabinet", () => {
   });
 });
 
+describe("the list", () => {
+  const row = (n: number, more: object = {}) => ({ ...cabinet, id: cabinet.id.replace(/1$/, String(n)), model: `EX-${n}`, created_at: `2026-12-0${n}`, hidden_at: null, pictures, ...more });
+  const names = (list: { model: string }[] | null) => list?.map((c) => c.model);
+
+  it("has the newest first, without the hidden ones and without damaged ones", async () => {
+    db.tables.cabinets = [row(1), row(3), row(2, { hidden_at: "2026-12-05" }), row(4, { geometry: {} })];
+    const { listCabinets } = await start();
+    expect(names(await listCabinets())).toEqual(["EX-3", "EX-1"]);
+    db.down = () => true;
+    expect(await listCabinets()).toBeNull();
+  });
+
+  describe("a new one", () => {
+    /** Another cabinet, sent by "anna"; `n` is its id. */
+    const add = (app: Awaited<ReturnType<typeof start>>, n: number, model: string, replaces: number | null = null) => {
+      const { id } = row(n), old = replaces === null ? null : { ...cabinet, id: row(replaces).id, model: `EX-${replaces}` };
+      return app.addCabinet({ ...cabinet, id, model }, pictures, "anna", old);
+    };
+
+    it("is stored with its pictures, and they are here at once", async () => {
+      const app = await start();
+      expect(await add(app, 5, "EX-5")).toBeNull();
+      expect(db.tables.cabinets).toEqual([{ ...cabinet, id: row(5).id, model: "EX-5", pictures, replaces: null, created_by: "anna" }]);
+      db.log = [];
+      expect(await app.picturesOf(row(5).id)).toEqual(pictures);
+      expect(db.log).toEqual([]);
+    });
+
+    it("the answer got lost: it looks if the cabinet is there, or the second try finds it", async () => {
+      const app = await start();
+      db.lost = (_table, op) => op === "insert";
+      expect(await add(app, 5, "EX-5")).toBeNull();
+      let gone = false; // and from then on nothing comes back
+      db.lost = (_table, op) => (gone ||= op === "insert");
+      expect(await add(app, 6, "EX-6")).toMatch(/didn't answer/);
+      db.lost = () => false;
+      expect(await add(app, 6, "EX-6")).toBeNull();
+      expect(db.tables.cabinets.map((c) => c.model)).toEqual(["EX-5", "EX-6"]);
+    });
+
+    it("with the name of another one: no, unless it takes its place", async () => {
+      db.tables.cabinets = [row(1), row(2, { hidden_at: "2026-12-05" })];
+      const app = await start();
+      expect(await add(app, 5, "ex-1")).toBe('"ex-1" is in the list already.');
+      expect(await add(app, 6, "EX-2")).toBeNull(); // the other EX-2 was deleted
+      expect(await add(app, 5, "EX-1", 1)).toBeNull();
+      expect(db.tables.cabinets.map((c) => c.replaces)).toEqual([undefined, undefined, null, row(1).id]); // the database hides the old one
+    });
+
+    it("in place of one that somebody else has changed meanwhile: no", async () => {
+      db.tables.cabinets = [row(1, { hidden_at: "2026-12-05" })];
+      const app = await start();
+      expect(await add(app, 5, "EX-1", 1)).toMatch(/^Somebody else has changed or deleted "EX-1"/);
+      expect(db.tables.cabinets).toHaveLength(1);
+    });
+
+    it("no answer: it says why, and nothing is stored", async () => {
+      const app = await start();
+      db.down = () => true;
+      expect(await add(app, 5, "EX-5")).toMatch(/didn't answer/);
+      db.down = (_table, op) => op === "insert";
+      expect(await add(app, 5, "EX-5")).toMatch(/didn't answer/);
+      expect(db.tables.cabinets).toEqual([]);
+    });
+  });
+
+  it("deleting only hides, and only where it is allowed", async () => {
+    db.tables.cabinets = [row(1), row(2)];
+    const { hideCabinet, listCabinets, picturesOf } = await start();
+    expect(await hideCabinet(row(1).id)).toBe(true);
+    expect(names(await listCabinets())).toEqual(["EX-2"]);
+    expect(await picturesOf(row(1).id)).toEqual(pictures); // for the layouts that use it
+    db.may = () => false;
+    expect(await hideCabinet(row(2).id)).toBe(false);
+    expect(names(await listCabinets())).toEqual(["EX-2"]);
+  });
+});
+
 describe("a layout file with a cabinet", () => {
   it("brings the pictures along, and another team can save and open it", async () => {
     const theirs = await start();

@@ -26,9 +26,9 @@
 .appname { font-size: 15px; }
 .appname img { vertical-align: middle; margin-right: 8px; }
 .about { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; } /* gives way first */
-.state { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
-.state > * { flex: none; }
-.state > .status { flex: 0 1 auto; min-width: 0; } /* gives way next: what the app just did */
+.state { display: contents; }
+.state > *, .appname, .bar > .group { flex: none; }
+.state > .status { flex: 0 99 auto; min-width: 0; } /* gives way next: what the app just did; then the name of the layout */
 .right { margin-left: auto; }
 .group { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid #e3e3e3; }
 .group:first-child, .right + .group { border-left: none; padding-left: 0; }
@@ -88,7 +88,7 @@
 .status { font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status.ok { color: #1a7f37; }
 .state > .status.dirty { flex: none; color: #b45309; font-weight: 600; }
-.acct { font-size: 12px; font-weight: 600; color: #444; }
+.acct { max-width: 130px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: #444; }
 
 /* what didn't work: right under the top bar, over the drawing, in full */
 .notice {
@@ -187,6 +187,97 @@
 .modal-note { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: #374151; }
 .rail-note { font-size: 11px; color: #5b6470; margin: 2px 0 6px; line-height: 1.4; }
 
+/* cabinets: the list (CabinetsModal), the files (AddCabinetsModal), the check (CheckCabinetModal) */
+.cabinets-modal { width: 980px; }
+.cabinets-modal .modal-actions .add { margin-right: auto; }
+.cab-list { display: grid; grid-template: "filter filter filter" auto "series sizes preview" minmax(0, 1fr) / 130px minmax(0, 1fr) 300px; gap: 12px; }
+.cab-filter { grid-area: filter; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cab-filter input { width: 260px; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; }
+.seg { display: inline-flex; border: 1px solid #2f6fed; border-radius: 5px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 13px; border: 0; background: #fff; color: #2f6fed; cursor: pointer; }
+.seg button + button { border-left: 1px solid #2f6fed; }
+.seg button[aria-pressed="true"] { background: #2f6fed; color: #fff; }
+.cab-none { grid-column: 1 / -1; font-size: 13px; }
+.cab-series { grid-area: series; max-height: 420px; overflow: auto; }
+.cab-series button {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 6px; width: 100%; margin-bottom: 6px; padding: 8px 10px;
+  font: inherit; font-size: 13px; text-align: left; border: 1px solid #e0e4ea; border-radius: 5px; background: #f8f9fb; cursor: pointer; overflow-wrap: anywhere;
+}
+.cab-series button span { font-size: 11px; color: #5b6470; white-space: nowrap; }
+.cab-series button[aria-pressed="true"] { border-color: #2f6fed; background: #eef4ff; }
+.cab-sizes { grid-area: sizes; max-height: 420px; overflow: auto; border: 1px solid #e0e4ea; border-radius: 6px; }
+.cab-sizes table, .cab-files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cab-sizes th, .cab-files th { position: sticky; top: 0; background: #fff; padding: 7px 8px; font-size: 11px; text-align: left; color: #5b6470; border-bottom: 1px solid #d6d6d6; }
+.cab-sizes td { padding: 3px 8px; border-bottom: 1px solid #eef0f3; cursor: pointer; white-space: nowrap; }
+.cab-sizes tr:hover td { background: #f5f8ff; }
+.cab-sizes tr.chosen td { background: #dbe8ff; }
+.cab-name { font: inherit; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.cab-sizes tr.chosen .cab-name { font-weight: 700; }
+.cab-sizes .cab-tools { width: 62px; text-align: right; cursor: default; }
+.cab-tools .lib-mini + .lib-mini { margin-left: 4px; }
+.cab-preview { grid-area: preview; }
+.cab-preview svg { display: block; width: 100%; height: 230px; box-sizing: border-box; border: 1px solid #e0e4ea; border-radius: 6px; padding: 6px; }
+.cab-preview path { fill: none; stroke: #1f2933; stroke-width: 0.7px; vector-effect: non-scaling-stroke; }
+.cab-preview .plate { fill: #e8f0ff; }
+.cab-preview h4 { margin: 12px 0 6px; font-size: 14px; }
+.cab-preview p { margin: 0 0 5px; font-size: 13px; color: #374151; }
+
+.add-cabinets { width: 760px; }
+.drop-box {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 20px; margin-bottom: 12px; font-size: 13px;
+  border: 1px dashed #2f6fed; border-radius: 6px; background: #f5f8ff;
+}
+.drop-box.over { background: #dbe8ff; outline: 1px solid #2f6fed; }
+.drop-box button, .cab-files button, .check-found button, .check-tools button, .swap {
+  font: inherit; font-size: 13px; padding: 5px 11px; border: 1px solid #2f6fed; border-radius: 5px; background: #fff; color: #2f6fed; cursor: pointer;
+}
+.cab-files td { padding: 7px 8px; border-bottom: 1px solid #eef0f3; }
+.cab-files .name { width: 30%; font-weight: 600; overflow-wrap: anywhere; }
+.cab-files .do { text-align: right; white-space: nowrap; }
+.cab-files button.main { background: #2f6fed; color: #fff; }
+.modal .ok { color: #146c2e; }
+.modal .bad { color: #b42318; }
+.modal .link { font: inherit; padding: 0; border: 0; background: none; color: #1d56c4; text-decoration: underline; cursor: pointer; }
+
+.check-modal { width: 1120px; }
+.check { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; }
+.check-how { min-height: 36px; margin: 0 0 6px; font-size: 13px; line-height: 18px; color: #5b6470; }
+.check-how.now { font-weight: 600; color: #1f2933; }
+.check-how.says { font-weight: 600; color: #8a4b00; }
+.check-how .link { margin-left: 10px; font-weight: 400; }
+.cab-picture { position: relative; height: min(56dvh, 540px); overflow: hidden; border-radius: 6px; background: #20262e; touch-action: none; user-select: none; cursor: grab; }
+.cab-picture.moving { cursor: grabbing; }
+.cab-picture.marking { cursor: crosshair; }
+.cab-picture:focus-visible { outline: 2px solid #2f6fed; outline-offset: 1px; }
+.cab-picture svg { display: block; }
+.cab-picture path { fill: none; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cab-picture .rest { stroke: #66717f; }
+.cab-picture .own { stroke: #f2f4f7; }
+.cab-picture .body { stroke: #6ea8fe; stroke-width: 2px; }
+.cab-picture .panel-line { stroke: #ffd24d; stroke-width: 2px; }
+.cab-picture .hint { stroke: #5dff9b; stroke-width: 3px; }
+.cab-picture .drawn { fill: rgba(255, 210, 77, 0.15); stroke: #ffd24d; stroke-width: 2px; stroke-dasharray: 7 5; }
+.cab-label { position: absolute; transform: translateY(-100%); padding: 2px 7px; font-size: 12px; font-weight: 600; white-space: nowrap; background: #6ea8fe; color: #10151c; pointer-events: none; }
+.check-found { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.check-found ul { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 5px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.check-found button { flex: none; }
+.check-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.check-tools button { padding: 5px 9px; }
+.check-tools button[aria-pressed="true"], .check-tools .done { background: #2f6fed; color: #fff; }
+.check-tools button:disabled { opacity: 0.4; cursor: default; }
+.check-form h4 { display: grid; grid-template-columns: 1fr 74px 74px; gap: 8px; margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid #eee; font-size: 13px; }
+.check-form h4 span { font-size: 11px; font-weight: 400; color: #5b6470; }
+.check .prow > input[type="text"], .check .check-form .prow > select, .check .swap { width: 156px; box-sizing: border-box; font-size: 12px; }
+.check-form .sizes { display: grid; grid-template-columns: 1fr 74px 74px; }
+.check-form .sizes input[type="number"] { width: 100%; box-sizing: border-box; }
+.check-form .needed { border: 2px solid #c77700; border-radius: 3px; background: #fff8e8; }
+.check-form details { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee; font-size: 12px; }
+.check-form summary { cursor: pointer; line-height: 1.5; }
+.check .check-form .prow > input.part { flex: 1; width: auto; min-width: 0; }
+.check-form details .prow input[type="number"] { width: 60px; }
+.check .check-form details .swap { width: auto; }
+.check-next { flex: 1 1 240px; align-self: center; margin: 0; font-size: 13px; line-height: 1.4; color: #8a4b00; }
+
 /* audit-log activity trail (History dialog) */
 .activity { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto;
   font-size: 12px; color: #4b5563; }
@@ -275,8 +366,12 @@
   border: 1px solid #2f6fed; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
+@media (max-width: 1349px) {
+  .bar.admin .appname, .bar.admin .svc-online { display: none; } /* an admin has more buttons there */
+}
 @media (max-width: 1099px) {
   .appname, .topbar button.svc-online { display: none; } /* the tab has the name; "online" is nothing to tell */
+  .bar .projname-field { min-width: 135px; }
 }
 
 /* ── a small screen (phone, upright tablet): one of the three at a time ─────────────────────────────────────────── */
@@ -318,7 +413,24 @@
   /* smaller, and iPhones zoom the page into the field. For every field, so it has to win over the rules of the single ones */
   .app input, .app select, .app textarea { font-size: 16px !important; }
 }
+@media (max-width: 899px) {
+  .cab-list { grid-template: "filter filter" auto "series sizes" auto "preview preview" auto / 118px minmax(0, 1fr); }
+  .check { grid-template-columns: minmax(0, 1fr); }
+  .cab-picture { height: 46dvh; }
+  .check-form { max-width: 440px; }
+}
 @media (max-width: 599px) {
+  .cab-list { grid-template: "filter" auto "series" auto "sizes" auto "preview" auto / minmax(0, 1fr); }
+  .cab-filter input { width: 100%; }
+  .cab-series { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+  .cab-sizes { max-height: none; }
+  .cab-sizes td, .cab-sizes th { padding: 3px; font-size: 12px; }
+  .cab-files, .cab-files tbody { display: block; }
+  .cab-files thead { display: none; }
+  .cab-files tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 0; border-bottom: 1px solid #e3e3e3; }
+  .cab-files td { padding: 2px 4px; border: 0; }
+  .cab-files .name { width: auto; }
+  .cab-files .do { grid-area: 1 / 2 / span 2; }
   .toolbar .align { display: none; } /* it is on, and its room is needed */
   .menu { position: static; } /* a list as wide as the screen, below the whole bar */
   .topbar .menu .menu-list { top: calc(100% + 4px); left: 8px; right: 8px; }

@@ -22,6 +22,12 @@ describe("fitView", () => {
     expect(v.y).toBeCloseTo((800 - 250) / 2, 10);
   });
 
+  it("a part of a drawing: only that one is in sight, in the middle", () => {
+    const v = fitView({ x: 3000, y: 200, w: 800, h: 400 }, { w: 1000, h: 1000 }, 100);
+    expect(v.scale).toBe(1);
+    expect([v.x + 3000, v.y + 200]).toEqual([100, 300]);
+  });
+
   it("degrades to identity on empty sizes instead of NaN/Infinity", () => {
     expect(fitView({ w: 0, h: 100 }, { w: 500, h: 500 })).toEqual({ scale: 1, x: 0, y: 0 });
     expect(fitView({ w: 100, h: 100 }, { w: 0, h: 0 })).toEqual({ scale: 1, x: 0, y: 0 });
@@ -34,6 +40,9 @@ describe("zoomLimits / clampScale", () => {
   });
   it("still allows 2× fit when the fit is already very large", () => {
     expect(zoomLimits(8).max).toBe(16);
+  });
+  it("a drawing whose unit isn't mm: so many times the whole of it", () => {
+    expect(zoomLimits(40, 50)).toEqual({ min: 20, max: 2000 });
   });
   it("clamps both ends", () => {
     const l = { min: 0.5, max: 4 };

@@ -10,6 +10,21 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — the list of cabinets (only admins see it for now)
+The third step: **Cabinets…** in the top bar. No layout can use a cabinet yet; that comes next.
+- **Add cabinets from the DXF drawings of the maker**, many files at once. The app shows what it found in each drawing: the views, the
+  panel, the nuts and all sizes. A person looks at every cabinet before it is saved.
+- **What the app doesn't find is marked by hand:** draw a box round a view, click the panel, a nut, the edge of the cabinet, or a line that
+  doesn't belong to it. With undo. "There is none in this file" is an answer too.
+- **Every size can be typed.** One is enough when the file doesn't say how big the cabinet is. The list shows round sizes, the drawing keeps the
+  exact ones.
+- **The list** has a picture of each cabinet, can be narrowed to floor, wall or pole, and searched by name or any size.
+- **Editing and deleting never change a layout.** An edited cabinet takes the place of the old one in the list, and layouts that use the old
+  one keep it.
+- **Layouts, exports and share links are as before.**
+- **In the top bar nothing lies on top of something else any more.** With a long project name, a mistake and unsaved changes that could happen
+  at about 1100 px. Now the project name gets shorter first.
+
 ### Added — a cabinet drawing can be read
 Nothing on the screen yet. This is the second step: the app finds a cabinet in the DXF drawing of its maker.
 - **It finds the views** (front, second door, inside, left, right side), **the cabinet itself** without its roof, **the panel** and **the nuts**

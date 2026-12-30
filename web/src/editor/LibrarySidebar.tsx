@@ -4,7 +4,7 @@
  * from App.tsx (ROADMAP #8). The add-set form's own field state lives here; the
  * library itself and the upload lifecycle stay in App.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BANDS, byName } from "../model/library";
 import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
@@ -13,6 +13,7 @@ import NoAnswer from "../lib/NoAnswer";
 import NumberInput from "./NumberInput";
 import PartSelect from "./PartSelect";
 import { onlyDxf, type Upload } from "./partFiles";
+import { useFileDrop } from "./useFileDrop";
 
 export interface SetSpec {
   libKey: string;
@@ -47,7 +48,6 @@ export default function LibrarySidebar({
   onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet,
 }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [dragOver, setDragOver] = useState(false);
 
   // Add-Set form state
   const [setLibKey, setSetLibKey] = useState(""); // "" = not chosen yet
@@ -62,45 +62,19 @@ export default function LibrarySidebar({
   };
 
   const { now, of, rest } = upload;
-  const take = useCallback((files: FileList | null) => {
-    if (!files?.length) return;
-    const { dxf, problems } = onlyDxf([...files]);
+  const take = (files: File[]) => {
+    if (!files.length) return;
+    const { dxf, problems } = onlyDxf(files);
     onUpload(dxf, problems);
-  }, [onUpload]);
-
-  // files can be dropped anywhere: beside the box the browser opened them in a new tab, on the drawing nothing happened
-  useEffect(() => {
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
-    const over = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      const other = !now && !!document.querySelector("dialog[open]"); // another window is open
-      e.dataTransfer!.dropEffect = other ? "none" : "copy";
-      setDragOver(!other);
-    };
-    const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragOver(false); };
-    const drop = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      setDragOver(false);
-      take(e.dataTransfer!.files);
-    };
-    window.addEventListener("dragover", over);
-    window.addEventListener("dragleave", leave);
-    window.addEventListener("drop", drop);
-    return () => {
-      window.removeEventListener("dragover", over);
-      window.removeEventListener("dragleave", leave);
-      window.removeEventListener("drop", drop);
-    };
-  }, [now, take]);
+  };
+  const dragOver = useFileDrop({ take, busy: () => !now && !!document.querySelector("dialog[open]") }); // another window is open
 
   return (
     <aside className="library">
       <h3>Library</h3>
 
       <input ref={fileRef} type="file" accept=".dxf" multiple style={{ display: "none" }}
-        onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
+        onChange={(e) => { take([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <button type="button" className={`upload-btn${dragOver ? " dragover" : ""}`} disabled={!!now}
         onClick={() => fileRef.current?.click()}>
         {now ? `${svc === "online" ? "Uploading" : "Waking the DXF service, up to a minute"}…${of > 1 ? ` ${of - rest.length} of ${of}` : ""}`

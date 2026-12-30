@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SIGN_IN_AGAIN } from "../lib/why";
 import type { Library } from "../model/types";
-import { Refused, refusal, uploadDxf, withPartName } from "./dxfClient";
+import { readCabinet, Refused, refusal, uploadDxf, withPartName } from "./dxfClient";
 
+vi.mock("../lib/supabaseClient", () => ({ accessToken: async () => "my-token" }));
 const detail = (text: string) => JSON.stringify({ detail: text });
 
 describe("what the DXF service answers, in words for people", () => {
@@ -23,6 +24,30 @@ describe("what the DXF service answers, in words for people", () => {
       const e = await uploadDxf(new File([], "a.dxf")).catch((x: unknown) => x);
       expect(e instanceof Refused).toBe(toTheFile); // then the next file is tried
       if (status === 403) expect((e as Error).message).toBe("Your email isn't on the access list.");
+    });
+  });
+
+  it.each([["a part", uploadDxf], ["a cabinet", readCabinet]])("%s is sent with the sign-in, else the service says no", async (_what, send) => {
+    const sent = vi.fn(async (..._: Parameters<typeof fetch>) => Response.json({}));
+    vi.stubGlobal("fetch", sent);
+    await send(new File(["0"], "a.dxf"));
+    vi.unstubAllGlobals();
+    expect(sent.mock.calls[0][1]!.headers).toEqual({ Authorization: "Bearer my-token" });
+  });
+
+  describe("the drawing of a cabinet", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    it("is sent as a file, and comes back as it is", async () => {
+      const drawing = { units: "mm", lines: ["M0 0L1 1"], texts: [], dimensions: [], unread: 0 }, sent = vi.fn(async (..._: Parameters<typeof fetch>) => Response.json(drawing));
+      vi.stubGlobal("fetch", sent);
+      const file = new File(["0"], "EX-06.dxf");
+      expect(await readCabinet(file)).toEqual(drawing);
+      expect(sent.mock.calls[0]).toEqual([expect.stringMatching(/\/cabinet$/), expect.objectContaining({ method: "POST" })]);
+      expect((sent.mock.calls[0][1]!.body as FormData).get("file")).toMatchObject({ name: "EX-06.dxf" });
+    });
+    it("no service at all: what still works", async () => {
+      vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
+      await expect(readCabinet(new File([], "a.dxf"))).rejects.toThrow(/DXF service/);
     });
   });
 

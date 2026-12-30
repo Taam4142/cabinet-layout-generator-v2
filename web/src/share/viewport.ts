@@ -9,6 +9,8 @@
 export type View = { scale: number; x: number; y: number };
 export type Size = { w: number; h: number };
 export type Point = { x: number; y: number };
+/** A drawing, or the part of it that counts: that one begins at (x, y). */
+export type Content = Size & Partial<Point>;
 export type Limits = { min: number; max: number };
 
 /** Empty margin (px) kept around the drawing when fitting it to the viewport. */
@@ -22,7 +24,7 @@ export const ZOOM_STEP = 1.25;
 export const MAX_PX_PER_MM = 10;
 
 /** Scale + offset that shows the whole drawing centred in the viewport. */
-export function fitView(content: Size, viewport: Size, pad = FIT_PADDING): View {
+export function fitView(content: Content, viewport: Size, pad = FIT_PADDING): View {
   if (content.w <= 0 || content.h <= 0 || viewport.w <= 0 || viewport.h <= 0) {
     return { scale: 1, x: 0, y: 0 };
   }
@@ -31,18 +33,18 @@ export function fitView(content: Size, viewport: Size, pad = FIT_PADDING): View 
   const scale = Math.min(availW / content.w, availH / content.h);
   return {
     scale,
-    x: (viewport.w - content.w * scale) / 2,
-    y: (viewport.h - content.h * scale) / 2,
+    x: (viewport.w - content.w * scale) / 2 - (content.x ?? 0) * scale,
+    y: (viewport.h - content.h * scale) / 2 - (content.y ?? 0) * scale,
   };
 }
 
 /**
  * Allowed zoom range for a given fit scale: zoom out to half the fit, zoom in
  * to MAX_PX_PER_MM — but never less than 2× fit, so a tiny plate can still be
- * enlarged.
+ * enlarged. `closest` × fit instead: for a drawing whose unit isn't mm.
  */
-export function zoomLimits(fitScale: number): Limits {
-  return { min: fitScale * 0.5, max: Math.max(fitScale * 2, MAX_PX_PER_MM) };
+export function zoomLimits(fitScale: number, closest?: number): Limits {
+  return { min: fitScale * 0.5, max: closest ? fitScale * closest : Math.max(fitScale * 2, MAX_PX_PER_MM) };
 }
 
 export function clampScale(scale: number, limits: Limits): number {

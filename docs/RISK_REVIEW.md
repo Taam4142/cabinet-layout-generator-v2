@@ -859,3 +859,32 @@ need many small tests.
 - **Guard:** `test_cabinet.py` writes an invented cabinet as DXF and compares the answer with `cabinetDrawing.example.json`; `cabinetFinder.test.ts` finds the
   cabinet in the same file. So neither side can change alone. By hand: 28 real drawings (not in the repo) against sizes that were measured another way.
 - **Not tested:** the real server, and drawings of other makers. A cabinet whose side is as wide as its front needs titles.
+
+## R6-34. Adding cabinets and checking them: what could go wrong — ✅ BUILT (2026-12-30)
+**Cabinets…** in the top bar (`CabinetsModal`, only for admins): the list, the files on their way into it (`AddCabinetsModal`), and one window that
+checks a new cabinet and edits an old one (`CheckCabinetModal`). What a person shows by hand goes into the same `findCabinet(drawing, marks)` as
+the drawing itself. So there is one way only from a drawing to a cabinet, by hand or not, and all of it is tested without a browser.
+- **A wrong cabinet goes into the list because nobody looked.** Nothing can be saved from the table of files. The window says what is missing, one
+  thing after the other, and "Save cabinet" stays locked until then; it also refuses a panel that is bigger than the cabinet or partly outside of it,
+  and a size in the list that is far from the drawing. After saving, the next file opens by itself, with its button at the same place: a double
+  click would have saved that one too. So the button waits 0.7 seconds.
+- **A click takes the wrong thing.** The outline under the mouse is shown before the click, a click that means nothing says why, and every step can be
+  undone. The edges of the cabinet itself never count as edges of its panel: a finger reaches 18 px, and on a phone that is from the one to the other.
+- **Two cabinets with one name.** The list is asked right before saving. With a name that is there already, the button says "Replace EX-06". The database
+  doesn't watch it, so two admins in the same second could still add two; one of them can be deleted.
+- **The answer to a save gets lost.** The browser makes the id. It looks if the cabinet is there, and a second try with the same id adds nothing.
+- **Editing breaks a layout.** A row never changes (R6-32): the edited cabinet is a new row that `replaces` the old one, and deleting only hides. Editing
+  works with the stored pictures, without the DXF. Saved again without a change, all sizes and lines are the same; a test watches that.
+- **Work in these windows is lost.** Marks and texts stay with their file when somebody goes back, and closing asks first. The browser closes a window
+  at the second Escape without asking the app, and so does the Back key of a phone. `Modal.tsx` now takes Escape itself, and a window that is still
+  needed opens again. This is for every window of the app. In a search field the first Escape still only clears the text.
+- **The top bar is too full** with one more button. The project name gives way before anything overlaps, and for admins the "More" list starts at
+  1000 px. Measured at every 10 px from 900 to 1700, with a mistake, unsaved changes, a long user name, and the DXF service on and off.
+- **A big drawing makes the window slow.** Each drawing is worked out once for the table. One with 22,000 lines takes 0.2 seconds after a change, and the
+  outline under the mouse follows without a pause.
+- **Somebody who may not.** Members don't see the button, but the database decides: replacing and hiding are for admins. Members may add a row, because
+  a layout file can bring its cabinet along (R6-32).
+- **Without the cloud there is no list.** A second one in the browser would be one more place where a cabinet can be old.
+- **Guard:** unit tests of `cabinetMarks`, `cabinetEntry`, `cabinetList` and `cabinetStore`, with invented drawings. By hand: 22 runs through the windows in a
+  browser with a stand-in database, four of them with fingers, and 28 real drawings (not in the repo).
+- **Not tested:** the real server with many files in a row, the real database, a real phone.
