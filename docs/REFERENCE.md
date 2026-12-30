@@ -118,7 +118,7 @@ cabinet-layout-generator-v2/
 │     │   history (undo) · numberRule · cabinet (what counts as one, its mistakes, which pictures are let in) ·
 │     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines) ·
 │     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·
-│     │   cabinetList (series, search, order) · json (+ *.test.ts)
+│     │   cabinetList (series, search, order) · cabinetPanel (the panel in its cabinet: middle, nuts, too big) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
@@ -129,7 +129,8 @@ cabinet-layout-generator-v2/
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
-│     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture
+│     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
+│     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the
 │     │                            check window of a cabinet) · share.css

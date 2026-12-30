@@ -10,11 +10,21 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — a cabinet for each project (only admins choose it for now)
+The fourth step. PDF, PNG, SVG, DXF and the parts list are as before: the panel drawn in its cabinet comes next.
+- **New asks for a name and a cabinet.** The panel starts in the size that this cabinet is made for, with a wire duct on each side. "Start without
+  a cabinet" is there too. For members, New is as before.
+- **Choose, change or remove the cabinet of a project** at the top of the right side, when nothing is selected. The panel keeps its size, or gets the
+  one of the cabinet. Nothing on it moves, and one Undo takes all of it back.
+- **The nuts that hold the panel are on the drawing**, as small dashed circles, so that nothing gets in their way. Everybody who opens the project sees
+  them. They are not in the exports.
+- **A panel that is bigger than the one of its cabinet** is in the list of checks. It is not blocked.
+
 ### Changed — a new project starts with a panel of 700 × 1500 mm
 It was 800 × 1500. For everybody. Saved projects stay as they are.
 
 ### Added — the list of cabinets (only admins see it for now)
-The third step: **Cabinets…** in the top bar. No layout can use a cabinet yet; that comes next.
+The third step: **Cabinets…** in the top bar.
 - **Add cabinets from the DXF drawings of the maker**, many files at once. The app shows what it found in each drawing: the views, the
   panel, the nuts and all sizes. A person looks at every cabinet before it is saved.
 - **What the app doesn't find is marked by hand:** draw a box round a view, click the panel, a nut, the edge of the cabinet, or a line that

@@ -1,8 +1,10 @@
 /**
  * Build a fresh layout model from an enclosure template, framed with side ducts
- * per the house style (Ref 05 §3/§4). Used for "New project".
+ * per the house style (Ref 05 §3/§4). Used for "New project". With a cabinet the
+ * plate is the panel that this cabinet is made for.
  */
-import type { LayoutModel } from "./types";
+import type { Cabinet, LayoutModel } from "./types";
+import { ownPanel, withCabinet } from "./cabinetPanel";
 import { DEFAULTS, ENCLOSURE_TEMPLATES } from "./library";
 
 let _seq = 0;
@@ -14,12 +16,12 @@ export function nextId(prefix: string): string {
 
 export type EnclosureKey = keyof typeof ENCLOSURE_TEMPLATES;
 
-export function newModel(name: string, enclosure: EnclosureKey = "tall_floor"): LayoutModel {
+export function newModel(name: string, enclosure: EnclosureKey = "tall_floor", cabinet: Cabinet | null = null): LayoutModel {
   const tpl = ENCLOSURE_TEMPLATES[enclosure];
-  const { width_mm: W, height_mm: H } = tpl.plate;
+  const { width_mm: W, height_mm: H } = cabinet ? ownPanel(cabinet) : tpl.plate;
   const sd = tpl.side_duct;
 
-  return {
+  return withCabinet({
     project: { id: nextId("proj_"), name, panel_tag: "", rev: "A" },
     plate: { width_mm: W, height_mm: H, origin: "top_left" },
     defaults: { ...DEFAULTS },
@@ -32,5 +34,5 @@ export function newModel(name: string, enclosure: EnclosureKey = "tall_floor"): 
     groups: [],
     labels: [],
     display: { show_row_clearance_dims: true, snap_enabled: true },
-  };
+  }, cabinet);
 }

@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
-import type { Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
+import { withCabinet, type PanelSize } from "./model/cabinetPanel";
+import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { cloudEnabled } from "./lib/supabaseClient";
 import { useTabTitle } from "./lib/tabTitle";
@@ -47,6 +48,8 @@ import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
 import WelcomeModal from "./editor/WelcomeModal";
 import CabinetsModal from "./editor/CabinetsModal";
+import ChooseCabinetModal from "./editor/ChooseCabinetModal";
+import NewProjectModal from "./editor/NewProjectModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
 import { toFreeSpot } from "./model/spot";
@@ -98,7 +101,7 @@ export default function App() {
   const [upload, setUpload] = useState<Upload>(NO_UPLOAD);
   const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
-  const [plateAsk, setPlateAsk] = useState<LayoutModel["plate"] | null>(null); // the new size, while it asks about the ducts
+  const [plateAsk, setPlateAsk] = useState<{ to: LayoutModel["plate"]; cabinet?: Cabinet } | null>(null); // the new size, while it asks about the ducts
 
   // ── Phase 2: auth + cloud-saved projects ───────────────────────────────────
   // admin-only "Backup: N h ago" chip — a stopped nightly backup can't go unnoticed (RISK_REVIEW R4-1)
@@ -150,10 +153,11 @@ export default function App() {
     none: () => { const id = takeLastOpen(); if (id) void cloud.doOpenCloud(id); }, // after a refresh
   });
 
-  function doNewProject() {
+  function startProject(name: string, cabinet: Cabinet | null) {
     // only nag when there actually is unsaved work
     if (dirty && !window.confirm("Start a new layout? Unsaved changes will be lost.")) return;
-    cloud.openNew({ model: newModel("Untitled", "tall_floor"), parts: {} });
+    setCabinetWindow(null);
+    cloud.openNew({ model: newModel(name.trim() || "Untitled", "tall_floor", cabinet), parts: {} }, { keepDirty: !!name.trim() || !!cabinet });
   }
 
   async function doOpenFile() {
@@ -203,7 +207,9 @@ export default function App() {
   const [svc, setSvc] = useState<"checking" | "online" | "offline">("checking");
   const [showBom, setShowBom] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  const [cabinetsFor, setCabinetsFor] = useState<string | null>(null); // the admin who opened them: they stay open if the server is away for a moment
+  // the cabinets, for admins only. `admin` = who opened the window: it stays open if the server is away for a moment
+  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose"; admin: string } | null>(null);
+  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose") => setCabinetWindow({ what, admin: userId }) : null;
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
   const checkSvc = async () => {
@@ -262,10 +268,15 @@ export default function App() {
     set(m2);
     showAdded({ id, kind: "duct" });
   }
-  /** A new plate size. It asks first if ducts touch the edge that moves. */
-  function resizeThePlate(size: Partial<LayoutModel["plate"]>) {
-    if (resizePlateWithDucts(model, size)) setPlateAsk({ ...model.plate, ...size });
-    else set((m) => resizePlate(m, size));
+  /** A new plate size, with `cabinet` if that is new too: one Undo step. It asks first if ducts touch the edge that moves. */
+  function resizeThePlate(size: Partial<PanelSize>, cabinet?: Cabinet) {
+    if (resizePlateWithDucts(model, size)) setPlateAsk({ to: { ...model.plate, ...size }, cabinet });
+    else putPlate((m) => resizePlate(m, size), cabinet);
+  }
+  function putPlate(resize: (m: LayoutModel) => LayoutModel, cabinet?: Cabinet) {
+    set((m) => (cabinet ? withCabinet(resize(m), cabinet) : resize(m)));
+    setPlateAsk(null);
+    if (cabinet) setCabinetWindow(null);
   }
   function dropPart(libKey: string, x: number, y: number) {
     const { model: m2, id } = addElement(model, libKey, library, x, y);
@@ -503,10 +514,10 @@ export default function App() {
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} onCloseMessage={() => setStatus({ kind: "idle" })} busy={busy}
         mistakes={mistakes(issues)} onMistakes={showMistakes}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
-        onCabinets={ready && isAdmin && userId ? () => setCabinetsFor(userId) : null}
+        onCabinets={openCabinets && (() => openCabinets("list"))}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
-        onRename={renameProject} onNew={doNewProject} onOpenProjects={cloud.openProjectsModal}
+        onRename={renameProject} onNew={() => (openCabinets ? openCabinets("new") : startProject("", null))} onOpenProjects={cloud.openProjectsModal}
         onSave={cloud.doSaveCloud} onSignOut={doSignOut} onDuplicate={cloud.doDuplicateCurrent}
         onDownload={doDownload} onOpenFile={doOpenFile}
         onBundle={() => make("Bundle", () => downloadBundle(model, library), waking)}
@@ -556,7 +567,7 @@ export default function App() {
         selections={selections} setSelections={setSelections}
         rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
         deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-        onInsertFor={setInsertFor}
+        onInsertFor={setInsertFor} onCabinet={openCabinets && (() => openCabinets("choose"))}
       />
 
       <nav className="panes" aria-label="Show">
@@ -586,11 +597,8 @@ export default function App() {
       )}
 
       {plateAsk && (
-        <PlateModal from={model.plate} to={plateAsk} onCancel={() => setPlateAsk(null)}
-          onAnswer={(ductsFollow) => {
-            set((m) => (ductsFollow && resizePlateWithDucts(m, plateAsk)) || resizePlate(m, plateAsk));
-            setPlateAsk(null);
-          }} />
+        <PlateModal from={model.plate} to={plateAsk.to} onCancel={() => setPlateAsk(null)}
+          onAnswer={(ductsFollow) => putPlate((m) => (ductsFollow && resizePlateWithDucts(m, plateAsk.to)) || resizePlate(m, plateAsk.to), plateAsk.cabinet)} />
       )}
       {insertFor && (
         <InsertModal library={library} anchorName={insertFor.name}
@@ -629,7 +637,11 @@ export default function App() {
           onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
 
-      {cabinetsFor && <CabinetsModal userId={cabinetsFor} svc={svc} onClose={() => setCabinetsFor(null)} />}
+      {cabinetWindow?.what === "list" && <CabinetsModal userId={cabinetWindow.admin} svc={svc} onClose={() => setCabinetWindow(null)} />}
+      {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.admin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
+      {cabinetWindow?.what === "choose" && (
+        <ChooseCabinetModal model={model} userId={cabinetWindow.admin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
+      )}
 
       {ready && auth.profile && !auth.profile.display_name && !nameLater && (
         <WelcomeModal onSave={auth.setDisplayName} onLater={() => setNameLater(true)} />

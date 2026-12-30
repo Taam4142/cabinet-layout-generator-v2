@@ -12,8 +12,8 @@
  *  - fingers: a tap selects, a drag pans (or moves what is selected already), two fingers zoom
  *  - zoom buttons/Fit  → driven by the `zoom` / `fitNonce` props from App
  */
-import { useEffect, useRef, useState } from "react";
-import { Canvas, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, Circle, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
@@ -28,9 +28,10 @@ import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
 import {
   contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm,
-  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, VERTICAL_TEXT_DEG,
+  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, UNCONFIRMED_NOTE_NUTS, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
+import { nutsBehind } from "../model/cabinetPanel";
 import { pinchStep } from "../share/viewport";
 import { onTwoFingers } from "./fingers";
 import { PartBox, PartPictures } from "./partPicture";
@@ -102,6 +103,16 @@ class SmallText extends FabricText {
   }
 }
 
+/** A nut of the cabinet, behind the panel. Its line and its short dashes (px) are the same at every zoom. */
+class Nut extends Circle {
+  override _renderStroke(ctx: CanvasRenderingContext2D): void {
+    const px = 1 / (this.canvas?.getZoom() ?? 1);
+    this.strokeWidth = 1.2 * px;
+    this.strokeDashArray = [2.5 * px, 2 * px];
+    super._renderStroke(ctx);
+  }
+}
+
 const EQUIP_OPTS = {
   // Fabric v6 defaults origin to center; we position everything by its TOP-LEFT
   // (matching the model + the SVG renderer), so pin origin explicitly.
@@ -138,6 +149,7 @@ export default function FabricStage(props: Props) {
   // eslint-disable-next-line react-hooks/refs
   ref.current = props;
   const picturesRef = useRef<PartPictures | null>(null);
+  const nuts = useMemo(() => nutsBehind(model), [model]), hasNuts = nuts.length > 0;
   /** the note at the mouse; it is old when the drawing or the zoom has changed since */
   const [tip, setTip] = useState<{ hint: Hint; x: number; y: number; right: number; model: LayoutModel; zoom: number } | null>(null);
   /** The whole plate is in sight, and nobody has moved the view since. Then it stays so when the window changes. */
@@ -152,9 +164,9 @@ export default function FabricStage(props: Props) {
     const W = contentWidth(ref.current.model); // include the row-dimension margin
     const H = contentHeight(ref.current.model, ref.current.library);
     if (cw <= 1 || ch <= 1) return;
-    const pad = 24;
-    const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - 2 * pad) / H));
-    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2, (ch - H * z) / 2]);
+    const pad = 24, top = nutsBehind(ref.current.model).length ? 38 : pad; // the key to the nuts is there
+    const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - top - pad) / H));
+    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2, (ch + top - pad - H * z) / 2]);
     canvas.requestRenderAll();
     ref.current.onZoomChange(z);
   }
@@ -469,7 +481,7 @@ export default function FabricStage(props: Props) {
   // fit-to-view on demand
   useEffect(() => { if (fitNonce > 0) fitToView(); }, [fitNonce]);
   // another plate size: still the whole plate, if it was so before
-  useEffect(() => { if (fitted.current) fitToView(); }, [model.plate.width_mm, model.plate.height_mm]);
+  useEffect(() => { if (fitted.current) fitToView(); }, [model.plate.width_mm, model.plate.height_mm, hasNuts]);
 
   // rebuild objects whenever the model changes (does NOT touch zoom/pan)
   useEffect(() => {
@@ -607,6 +619,14 @@ export default function FabricStage(props: Props) {
       add(t, { data: { id: l.id, kind: "label" }, of: l.anchor.split(":")[1] });
     }
 
+    // in front of ducts and parts, so that you see what is on a nut
+    for (const n of nuts) {
+      add(new Nut({
+        left: n.x_mm, top: n.y_mm, radius: n.d_mm / 2, originX: "center", originY: "center",
+        fill: "transparent", stroke: "#6b7280", objectCaching: false, selectable: false, evented: false,
+      }));
+    }
+
     // mistakes, on top of everything. A whole mark is the thing itself: select, drag, delete.
     for (const m of marks(model, library)) {
       const box = new Rect({ left: m.box.x, top: m.box.y, width: m.box.w, height: m.box.h, ...MARK_STYLE, ...EQUIP_OPTS });
@@ -621,9 +641,10 @@ export default function FabricStage(props: Props) {
     }
 
     if (unconfirmedKeys(model, library).size > 0) {
-      add(new FabricText(UNCONFIRMED_NOTE, {
+      const note = nuts.length ? UNCONFIRMED_NOTE_NUTS : UNCONFIRMED_NOTE;
+      add(new FabricText(note, {
         left: 0, top: model.plate.height_mm + NOTE_MARGIN_MM / 2, originX: "left", originY: "center",
-        fontSize: noteFontMm(model.plate.width_mm), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
+        fontSize: noteFontMm(model.plate.width_mm, note), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
       }));
     }
 
@@ -652,7 +673,7 @@ export default function FabricStage(props: Props) {
     canvas.requestRenderAll();
     // NOTE: selectedIds is intentionally NOT a dependency — selection changes must
     // not recreate objects (that interrupts an in-progress drag). See the effect below.
-  }, [model, library, overlapIds, tightIds]);
+  }, [model, library, overlapIds, tightIds, nuts]);
 
   // update selection visuals on selection change, without recreating objects
   useEffect(() => {
@@ -681,6 +702,11 @@ export default function FabricStage(props: Props) {
     <div ref={wrapRef} className="canvas-wrap"
       onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
       <canvas ref={elRef} />
+      {hasNuts && (
+        <p className="nut-key">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" /></svg> Nuts of the cabinet
+        </p>
+      )}
       {tip && tip.model === model && tip.zoom === zoom && (
         <div className="tip" style={{ // above the middle of the part, but never cut on the left or right
           left: tip.x, top: tip.y, transform: `translate(min(max(-50%, ${4 - tip.x}px), ${tip.right - tip.x}px - 100%), calc(-100% - 6px))`,

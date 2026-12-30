@@ -6,7 +6,7 @@ import type { Cabinet, CabinetPictures } from "../model/types";
 import { picturesOf } from "../store/cabinetStore";
 
 const TYPES = [["", "All"], ["floor", "Floor"], ["wall", "Wall"], ["pole", "Pole"]] as const;
-const isIn = (s: Series, c: Cabinet) => s.cabinets.some((o) => o.id === c.id);
+const key = ({ brand, series }: Pick<Cabinet, "brand" | "series">) => `${brand} ${series}`.toLowerCase();
 const number = (model: string) => /\d.*/.exec(model)?.[0];
 
 interface Props {
@@ -22,8 +22,8 @@ export default function CabinetList({ cabinets, chosen, onChoose, tools }: Props
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(""); // the series that was clicked
   const searching = typed.trim() !== "", ofType = cabinets.filter((c) => !type || c.type === type);
-  const groups = seriesIn(lookFor(typed, ofType)), key = (s: Series) => `${s.brand} ${s.series}`.toLowerCase();
-  const group = groups.find((s) => key(s) === open) ?? groups.find((s) => chosen && isIn(s, chosen)) ?? groups[0];
+  const groups = seriesIn(lookFor(typed, ofType));
+  const group = groups.find((s) => key(s) === open) ?? groups.find((s) => chosen && key(s) === key(chosen)) ?? groups[0];
   const rows = searching ? groups.flatMap((s) => s.cabinets) : group?.cabinets ?? [];
   const shown = rows.find((c) => c.id === chosen?.id);
 

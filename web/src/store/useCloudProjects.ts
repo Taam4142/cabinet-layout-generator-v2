@@ -111,10 +111,10 @@ export function useCloudProjects({
     return true;
   }
 
-  /** New, empty layout: clean, and not a saved one. */
-  function openNew(d: LayoutDoc) {
+  /** A new layout, not a saved one. `keepDirty`: somebody has chosen something for it already, that is unsaved work. */
+  function openNew(d: LayoutDoc, opts: { keepDirty: boolean }) {
     openDoc(d, null);
-    setCleanDoc(d);
+    if (!opts.keepDirty) setCleanDoc(d);
     setStatus({ kind: "idle" }); // "Opened" and problems were about the layout before
   }
 

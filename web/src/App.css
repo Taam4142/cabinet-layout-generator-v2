@@ -190,7 +190,19 @@
 /* cabinets: the list (CabinetsModal), the files (AddCabinetsModal), the check (CheckCabinetModal) */
 .cabinets-modal { width: 980px; }
 .cabinets-modal .modal-actions .add { margin-right: auto; }
-.cab-list { display: grid; grid-template: "filter filter filter" auto "series sizes preview" minmax(0, 1fr) / 130px minmax(0, 1fr) 300px; gap: 12px; }
+.cabinets-modal .modal-actions button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.new-name { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; }
+.new-name span { flex: none; }
+.new-name input { flex: 0 1 320px; min-width: 0; box-sizing: border-box; font: inherit; padding: 6px 8px; }
+.panel-size { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; min-width: 0; margin: 14px 0 0; padding: 0; border: 0; font-size: 13px; }
+.panel-size legend { float: left; padding: 0; font-weight: 600; }
+.panel-size label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.panel-size p, .panel-size input { margin: 0; }
+.panel-size .too-big { color: #8a4b00; }
+.cab-list { /* always as high as this: nothing moves away under the mouse when a cabinet is chosen or a word is typed */
+  display: grid; grid-template: "filter filter filter" auto "series sizes preview" minmax(0, 1fr) / 130px minmax(0, 1fr) 300px; gap: 12px;
+  height: clamp(300px, 100dvh - 270px, 440px);
+}
 .cab-filter { grid-area: filter; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cab-filter input { width: 260px; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; }
 .seg { display: inline-flex; border: 1px solid #2f6fed; border-radius: 5px; overflow: hidden; }
@@ -198,14 +210,14 @@
 .seg button + button { border-left: 1px solid #2f6fed; }
 .seg button[aria-pressed="true"] { background: #2f6fed; color: #fff; }
 .cab-none { grid-column: 1 / -1; font-size: 13px; }
-.cab-series { grid-area: series; max-height: 420px; overflow: auto; }
+.cab-series { grid-area: series; overflow: auto; }
 .cab-series button {
   display: flex; justify-content: space-between; align-items: baseline; gap: 6px; width: 100%; margin-bottom: 6px; padding: 8px 10px;
   font: inherit; font-size: 13px; text-align: left; border: 1px solid #e0e4ea; border-radius: 5px; background: #f8f9fb; cursor: pointer; overflow-wrap: anywhere;
 }
 .cab-series button span { font-size: 11px; color: #5b6470; white-space: nowrap; }
 .cab-series button[aria-pressed="true"] { border-color: #2f6fed; background: #eef4ff; }
-.cab-sizes { grid-area: sizes; max-height: 420px; overflow: auto; border: 1px solid #e0e4ea; border-radius: 6px; }
+.cab-sizes { grid-area: sizes; overflow: auto; border: 1px solid #e0e4ea; border-radius: 6px; }
 .cab-sizes table, .cab-files { width: 100%; border-collapse: collapse; font-size: 13px; }
 .cab-sizes th, .cab-files th { position: sticky; top: 0; background: #fff; padding: 7px 8px; font-size: 11px; text-align: left; color: #5b6470; border-bottom: 1px solid #d6d6d6; }
 .cab-sizes td { padding: 3px 8px; border-bottom: 1px solid #eef0f3; cursor: pointer; white-space: nowrap; }
@@ -215,7 +227,7 @@
 .cab-sizes tr.chosen .cab-name { font-weight: 700; }
 .cab-sizes .cab-tools { width: 62px; text-align: right; cursor: default; }
 .cab-tools .lib-mini + .lib-mini { margin-left: 4px; }
-.cab-preview { grid-area: preview; }
+.cab-preview { grid-area: preview; overflow: auto; }
 .cab-preview svg { display: block; width: 100%; height: 230px; box-sizing: border-box; border: 1px solid #e0e4ea; border-radius: 6px; padding: 6px; }
 .cab-preview path { fill: none; stroke: #1f2933; stroke-width: 0.7px; vector-effect: non-scaling-stroke; }
 .cab-preview .plate { fill: #e8f0ff; }
@@ -310,6 +322,13 @@
 }
 .canvas-wrap canvas { display: block; }
 
+/* what the small dashed circles are, above the drawing */
+.nut-key {
+  position: absolute; top: 8px; right: 10px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 6px;
+  font-size: 12px; line-height: 1.4; color: #374151; background: rgba(238, 240, 242, 0.85); border-radius: 4px; pointer-events: none;
+}
+.nut-key circle { fill: none; stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
+
 /* zoom controls */
 .topbar button.icon { padding: 4px 9px; font-size: 15px; line-height: 1; }
 .zoompct { font-size: 12px; color: #444; min-width: 40px; text-align: center; }
@@ -325,6 +344,8 @@
 .pval select { max-width: 150px; font-size: 12px; }
 .refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
 .pval .ro { color: #111; }
+.cabinet-row { align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }
+.cabinet-row .pval { flex: none; }
 .pval button { font-size: 11px; padding: 2px 7px; border: 1px solid #ccc; background: #f4f4f4; border-radius: 4px; cursor: pointer; }
 .panel button.danger { font-size: 12px; padding: 6px 12px; border: 1px solid #c00; background: #fff; color: #c00; border-radius: 5px; cursor: pointer; }
 .panel-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
@@ -414,10 +435,15 @@
   .app input, .app select, .app textarea { font-size: 16px !important; }
 }
 @media (max-width: 899px) {
-  .cab-list { grid-template: "filter filter" auto "series sizes" auto "preview preview" auto / 118px minmax(0, 1fr); }
+  .cab-list { grid-template: "filter filter" auto "series sizes" auto "preview preview" auto / 118px minmax(0, 1fr); height: auto; }
+  .cab-series, .cab-sizes { max-height: 420px; }
+  .cab-preview { min-height: 303px; } /* also before one is chosen */
   .check { grid-template-columns: minmax(0, 1fr); }
   .cab-picture { height: 46dvh; }
   .check-form { max-width: 440px; }
+}
+@media (max-width: 899px) and (min-height: 500px) {
+  .panel-size { position: sticky; bottom: -16px; margin: 12px 0 -16px; padding: 9px 0 13px; border-top: 1px solid #eee; background: #fff; } /* in sight at the end of the window, the drawing above it is long */
 }
 @media (max-width: 599px) {
   .cab-list { grid-template: "filter" auto "series" auto "sizes" auto "preview" auto / minmax(0, 1fr); }

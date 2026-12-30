@@ -1,5 +1,6 @@
-/** The cabinets of the team, for admins: look, add, edit, delete. A layout that uses one keeps it, whatever happens here. */
-import { useCallback, useEffect, useState } from "react";
+/** The cabinets of the team, for admins: look, add, edit, delete. A layout that uses one keeps it, whatever happens here.
+ *  With `choose` it is a window to choose one (NewProjectModal, ChooseCabinetModal). */
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { reopen } from "../model/cabinetEntry";
 import type { Cabinet } from "../model/types";
@@ -13,12 +14,17 @@ interface Props {
   userId: string;
   svc: "checking" | "online" | "offline";
   onClose: () => void;
+  title?: string;
+  /** What stands around the list, and the buttons. `chosen`: null = none yet. `list`: null = not here yet. */
+  choose?: (chosen: Cabinet | null, list: readonly Cabinet[] | null) => { above?: ReactNode; below?: ReactNode; buttons: ReactNode };
+  /** the one that is chosen at the start */
+  start?: Cabinet;
 }
 
-export default function CabinetsModal({ userId, svc, onClose }: Props) {
+export default function CabinetsModal({ userId, svc, onClose, title = "Cabinets", choose, start }: Props) {
   const [list, setList] = useState<Cabinet[] | null>(null); // null = not here yet
   const [failed, setFailed] = useState(false);
-  const [chosen, setChosen] = useState<Cabinet | null>(null);
+  const [chosen, setChosen] = useState<Cabinet | null>(start ?? null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ old: Cabinet; opened: NonNullable<ReturnType<typeof reopen>> } | null>(null);
   const [busy, setBusy] = useState("");
@@ -52,13 +58,16 @@ export default function CabinetsModal({ userId, svc, onClose }: Props) {
     else setProblem(`"${c.model}" was not deleted: the server said no or didn't answer.`);
   }
 
+  // only one that is still in the list
+  const { above, below, buttons } = choose?.(list?.find((c) => c.id === chosen?.id) ?? null, list) ?? {};
   return (
     <>
-      <Modal title="Cabinets" className="cabinets-modal" onClose={onClose} problem={problem}
+      <Modal title={title} className="cabinets-modal" onClose={onClose} problem={problem}
         actions={<>
           <button type="button" className="ghost add" disabled={!list} onClick={() => setAdding(true)}>+ Add cabinets…</button>
-          <button type="button" onClick={onClose}>Close</button>
+          {buttons ? <><button type="button" className="ghost" onClick={onClose}>Cancel</button>{buttons}</> : <button type="button" onClick={onClose}>Close</button>}
         </>}>
+        {above}
         {failed && <NoAnswer onRetry={load}>{list ? "This list may be old: the server didn't answer." : "The cabinets didn't load."}</NoAnswer>}
         {!list ? !failed && <p className="muted small">Loading the cabinets…</p>
           : !list.length ? <p className="muted">There are no cabinets in the list yet. Add the DXF drawings of your cabinets.</p>
@@ -68,6 +77,7 @@ export default function CabinetsModal({ userId, svc, onClose }: Props) {
                 <button type="button" className="lib-mini" disabled={!!busy} title="Delete" aria-label={`Delete ${c.model}`} onClick={() => void remove(c)}>✕</button>
               </>
             )} />}
+        {below}
       </Modal>
       {adding && list && <AddCabinetsModal list={list} userId={userId} svc={svc} onSaved={saved} onListOld={() => void load()} onClose={() => setAdding(false)} />}
       {editing && (
