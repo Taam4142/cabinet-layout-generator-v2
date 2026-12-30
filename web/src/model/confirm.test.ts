@@ -52,7 +52,7 @@ describe("a drawing with an unconfirmed size", () => {
       expect(svg.match(/stroke-dasharray="8 5"/g)).toHaveLength(1);
       expect(svg).toContain(`>${UNCONFIRMED_NOTE}</text>`);
       expect(contentHeight(m, library)).toBe(m.plate.height_mm + NOTE_MARGIN_MM);
-      expect(svg).toContain(`viewBox="0 0 800 ${m.plate.height_mm + NOTE_MARGIN_MM}"`); // room for the line
+      expect(svg).toContain(`viewBox="0 0 ${m.plate.width_mm} ${m.plate.height_mm + NOTE_MARGIN_MM}"`); // room for the line
       expect(validate(m, library).filter((i) => i.code === "SIZE_UNCONFIRMED").map((i) => i.message))
         .toEqual([`"Custom part": the size 60 × 60 mm is not confirmed`]);
       expect(buildBom(m, library).rows.filter((r) => r.confirm).map((r) => r.key)).toEqual(["est"]);

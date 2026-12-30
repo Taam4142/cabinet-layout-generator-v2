@@ -12,7 +12,7 @@ const LIB: Library = {
   tall: { lib_key: "tall", source: "rect", name: "PSU", band: 1, width_mm: 40, height_mm: 180 },
   term: { lib_key: "term", source: "rect", name: "DS2.5", band: 4, width_mm: 5.2, height_mm: 52 },
 };
-const duct = (id: string, y: number): Duct => ({ id, x_mm: 60, y_mm: y, length_mm: 680, width_mm: 40, label_h_mm: 60, rot_deg: 0 });
+const duct = (id: string, y: number): Duct => ({ id, x_mm: 60, y_mm: y, length_mm: 580, width_mm: 40, label_h_mm: 60, rot_deg: 0 });
 /** rows: 40..200 (centre 120), 240..400 (320), 440..600 (520) */
 const withRows = (): LayoutModel => {
   const m = newModel("T");
@@ -78,8 +78,8 @@ describe("a new part finds a free place", () => {
   it("takes the next row when it doesn't fit: too wide or too high", () => {
     let r = add(withRows(), "mcb");
     for (let i = 0; i < 25; i += 1) r = add(r.model, "mcb", r.id);
-    expect(r.model.elements.filter((e) => e.y_mm === 77.5)).toHaveLength(18); // 677 mm of room, 36.1 each
-    expect(r.model.elements.filter((e) => e.y_mm === 277.5)).toHaveLength(8);
+    expect(r.model.elements.filter((e) => e.y_mm === 77.5)).toHaveLength(15); // 577 mm of room, 36.1 each
+    expect(r.model.elements.filter((e) => e.y_mm === 277.5)).toHaveLength(11);
     const m = withRows();
     const high = { ...m, ducts: m.ducts.map((d) => (d.id === "h4" ? { ...d, y_mm: 640 } : d)) }; // only row 3 is 200 high
     expect(last(add(high, "tall").model)).toEqual([63, 450]);

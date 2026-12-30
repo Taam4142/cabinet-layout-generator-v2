@@ -30,7 +30,7 @@ export const DEFAULTS: LayoutDefaults = {
 export const ENCLOSURE_TEMPLATES = {
   tall_floor: {
     label: "Tall floor-standing (≈2000×800)",
-    plate: { width_mm: 800, height_mm: 1500 },
+    plate: { width_mm: 700, height_mm: 1500 }, // what fits into a cabinet 800 wide (the engineer, 2026-12-30)
     side_duct: { width_mm: 60, label_h_mm: 60 }, // 60×60 both sides
     row_duct: { width_mm: 40, label_h_mm: 60 }, // 40×60 (confirm vs 40×80)
   },

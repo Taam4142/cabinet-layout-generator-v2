@@ -8,8 +8,12 @@ import type { Duct, LayoutModel } from "./types";
 
 const h = (id: string, y: number, over: Partial<Duct> = {}): Duct =>
   ({ id, x_mm: 60, y_mm: y, length_mm: 680, width_mm: 40, label_h_mm: 60, rot_deg: 0, ...over });
+const side = (id: string, x: number) => h(id, 0, { x_mm: x, length_mm: 1500, width_mm: 60, rot_deg: 90 });
 /** 800 × 1500: side ducts 0..60 and 740..800, row ducts between them, the last one along the bottom edge */
-const m: LayoutModel = { ...newModel("T"), ducts: [...newModel("T").ducts, h("top", 0), h("mid", 500), h("low", 1460)] };
+const m: LayoutModel = {
+  ...resizePlate(newModel("T"), { width_mm: 800, height_mm: 1500 }),
+  ducts: [side("WW_L", 0), side("WW_R", 740), h("top", 0), h("mid", 500), h("low", 1460)],
+};
 const d = (r: LayoutModel | null, id: string) => r!.ducts.find((x) => x.id === id)!;
 
 describe("the ducts follow a new plate size", () => {

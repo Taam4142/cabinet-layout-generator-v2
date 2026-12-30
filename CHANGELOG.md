@@ -10,6 +10,9 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Changed — a new project starts with a panel of 700 × 1500 mm
+It was 800 × 1500. For everybody. Saved projects stay as they are.
+
 ### Added — the list of cabinets (only admins see it for now)
 The third step: **Cabinets…** in the top bar. No layout can use a cabinet yet; that comes next.
 - **Add cabinets from the DXF drawings of the maker**, many files at once. The app shows what it found in each drawing: the views, the

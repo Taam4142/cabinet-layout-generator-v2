@@ -174,7 +174,7 @@ datasheet values before production use.
 
 ## 5. Domain rules baked in
 
-- **Two enclosure templates:** Tall floor — plate ≈ **800 × 1500 mm**, 7–9 rows, side ducts **60×60**;
+- **Two enclosure templates:** Tall floor — plate **700 × 1500 mm** (the start size; 800 until 2026-12-30), 7–9 rows, side ducts **60×60**;
   Wide box — exterior ≈ 1200×800, 4–5 rows, side ducts **40×60**. Horizontal row ducts **40×60**.
 - **Fixed band order top→bottom** (the default for auto-pack): Power & protection → Control/comms
   (PLC, IO, modem) → Relays → Terminal blocks (bulk) → Power distribution → Ground bar.

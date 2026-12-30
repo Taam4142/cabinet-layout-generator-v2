@@ -62,7 +62,7 @@ describe("validate", () => {
     m.groups = [];
     expect(off()).toEqual([]);
     m.plate.width_mm = 600; // the ducts stay where they are
-    expect(off()).toEqual([["warning", "WW_R", "Wire duct at X 740, Y 0 extends beyond the plate"]]);
+    expect(off()).toEqual([["warning", "WW_R", "Wire duct at X 640, Y 0 extends beyond the plate"]]);
   });
 
   it("warns about a tag that is used twice, and says where", () => {
