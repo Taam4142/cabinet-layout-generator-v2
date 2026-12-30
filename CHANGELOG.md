@@ -20,6 +20,10 @@ The fourth step. PDF, PNG, SVG, DXF and the parts list are as before: the panel 
   them. They are not in the exports.
 - **A panel that is bigger than the one of its cabinet** is in the list of checks. It is not blocked.
 
+### Fixed — one panel with two sizes in the list of cabinets
+- For a cabinet whose drawing came out of a PDF, the text below the picture said 700.1 × 1499.7 and the list 700 × 1500. Both have whole mm now, as the
+  panel of a new project does.
+
 ### Changed — a new project starts with a panel of 700 × 1500 mm
 It was 800 × 1500. For everybody. Saved projects stay as they are.
 
