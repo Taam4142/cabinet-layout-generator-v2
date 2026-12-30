@@ -244,7 +244,7 @@ describe("the panel", () => {
   });
 
   it("a small plate with four nuts isn't the panel, and a bigger hole is no nut", () => {
-    const small = [...outline(100, 300, 300, 200), ...nuts([115, 385], [315, 485])];
+    const small = [...outline(150, 300, 300, 320), ...nuts([165, 435], [315, 605])];
     const d = inside([...outline(25, 50, 550, 800), ...nuts([45, 555], [65, 835]), ...small, ...circle(45, 450, 12), ...circle(555, 450, 12)]);
     expect(panelOf(d)).toEqual({ x: 1025, y: 50, w: 550, h: 800, nuts: 4 });
   });
