@@ -116,7 +116,9 @@ cabinet-layout-generator-v2/
 │     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap ·
 │     │   gap ("Gap before") · spot (a free place for a new part) · plate (size, ducts follow) ·
 │     │   history (undo) · numberRule · cabinet (what counts as one, its mistakes, which pictures are let in) ·
-│     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines) · json (+ *.test.ts)
+│     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines) ·
+│     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·
+│     │   cabinetList (series, search, order) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
@@ -126,9 +128,11 @@ cabinet-layout-generator-v2/
 │     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar · PropertiesPanel · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
-│     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog
+│     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
+│     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
-│     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · share.css
+│     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the
+│     │                            check window of a cabinet) · share.css
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
 │     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·

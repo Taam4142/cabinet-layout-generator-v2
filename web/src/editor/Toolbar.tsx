@@ -33,6 +33,8 @@ interface Props {
   svc: "checking" | "online" | "offline";
   /** admin-only backup-age chip; null = don't show (members, no cloud) */
   backup: BackupHealth | null;
+  /** the list of cabinets, for admins only; null = don't show */
+  onCabinets: (() => void) | null;
   dxfScale: DxfScale;
   paper: Paper;
   zoom: number;
@@ -67,7 +69,7 @@ interface Props {
 }
 
 export default function Toolbar({
-  model, auth, ready, dirty, status, onCloseMessage, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, dxfScale, paper,
+  model, auth, ready, dirty, status, onCloseMessage, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, onCabinets, dxfScale, paper,
   zoom, alignEnabled, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
@@ -75,7 +77,7 @@ export default function Toolbar({
 }: Props) {
   return (
     <header className="topbar">
-      <div className="bar">
+      <div className={onCabinets ? "bar admin" : "bar"}>
         <strong className="appname"><img src="/favicon.svg" width={24} height={24} alt="" />Cabinet Layout Generator</strong>
         <span className="projname-field" title="Click to rename this project">
           <span className="projname-ico" aria-hidden="true">✎</span>
@@ -115,18 +117,19 @@ export default function Toolbar({
           </button>
         </span>
 
-        <Menu label="More" below={900}>
+        <Menu label="More" below={onCabinets ? 1000 : 900}>
           {backup && (
             <a className={`bk bk-${backup.level}`} href={BACKUP_ACTIONS_URL} target="_blank" rel="noopener noreferrer"
               title={`${backup.detail}\n\n(Admins only.)`}>
               <span className="dot" /> {backup.label}
             </a>
           )}
+          {onCabinets && <button type="button" className="ghost" title="The cabinets of the team: look, add, edit (admins only)" onClick={onCabinets}>Cabinets…</button>}
           <button type="button" className="ghost" title="How to use this tool (opens in a new tab)"
             onClick={() => window.open("/guide.html", "_blank", "noopener")}>? Guide</button>
           {cloudEnabled && ready && auth.profile ? (
             <>
-              <span className="acct" title={auth.email ?? ""}>{auth.profile.display_name || auth.email}</span>
+              <span className="acct" title={[auth.profile.display_name, auth.email].filter(Boolean).join("\n")}>{auth.profile.display_name || auth.email}</span>
               <button type="button" className="ghost" onClick={onSignOut}>Sign out</button>
             </>
           ) : !cloudEnabled ? (

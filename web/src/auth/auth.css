@@ -52,7 +52,7 @@
 
 /* editable project name in the top bar — a clear field with a pencil affordance */
 .projname-field {
-  display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+  display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; box-sizing: border-box; min-width: 215px;
   border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; padding: 2px 8px;
 }
 .projname-field:hover { border-color: #b3bcc9; }
@@ -61,7 +61,7 @@
 .projname {
   font: inherit; font-size: 13px; font-weight: 600; color: #1a1a1a;
   border: none; background: transparent; outline: none; padding: 2px 0;
-  field-sizing: content; min-width: 180px; max-width: clamp(180px, 26vw, 420px); /* as wide as the name, where there is room */
+  field-sizing: content; flex: 1 1 auto; min-width: 0; max-width: clamp(180px, 26vw, 420px); /* as wide as the name, where there is room */
 }
 .projname::placeholder { color: #5b6470; font-weight: 400; }
 /* projects "Open" modal list */

@@ -46,6 +46,7 @@ import EditPartModal, { type PartEdit } from "./editor/EditPartModal";
 import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
 import WelcomeModal from "./editor/WelcomeModal";
+import CabinetsModal from "./editor/CabinetsModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
 import { toFreeSpot } from "./model/spot";
@@ -202,6 +203,7 @@ export default function App() {
   const [svc, setSvc] = useState<"checking" | "online" | "offline">("checking");
   const [showBom, setShowBom] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [cabinetsFor, setCabinetsFor] = useState<string | null>(null); // the admin who opened them: they stay open if the server is away for a moment
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
   const checkSvc = async () => {
@@ -501,6 +503,7 @@ export default function App() {
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} onCloseMessage={() => setStatus({ kind: "idle" })} busy={busy}
         mistakes={mistakes(issues)} onMistakes={showMistakes}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
+        onCabinets={ready && isAdmin && userId ? () => setCabinetsFor(userId) : null}
         dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
         canUndo={canUndo} canRedo={canRedo}
         onRename={renameProject} onNew={doNewProject} onOpenProjects={cloud.openProjectsModal}
@@ -625,6 +628,8 @@ export default function App() {
           events={cloud.historyFor.events} busy={cloud.cloudBusy} problem={problem}
           onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
+
+      {cabinetsFor && <CabinetsModal userId={cabinetsFor} svc={svc} onClose={() => setCabinetsFor(null)} />}
 
       {ready && auth.profile && !auth.profile.display_name && !nameLater && (
         <WelcomeModal onSave={auth.setDisplayName} onLater={() => setNameLater(true)} />

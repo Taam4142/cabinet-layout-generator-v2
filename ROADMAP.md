@@ -72,7 +72,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
   Nothing on the screen yet. **To do by the engineer:** run `supabase/schema.sql` once (docs/PHASE2_SETUP.md, "Room for cabinets").
 - ✅ **Step 2, reading a cabinet drawing** — DONE (2026-12-30): `POST /cabinet` of the DXF service and `web/src/model/cabinetFinder.ts`
   (RISK_REVIEW R6-33). Nothing on the screen yet.
-- Next: the list of cabinets, where a person checks what was found, and the panel drawn in its cabinet. Each step can go live alone.
+- ✅ **Step 3, the list of cabinets** — DONE (2026-12-30): **Cabinets…** in the top bar, for admins only: add DXF drawings, check them and
+  mark by hand what the app didn't find, edit, delete (RISK_REVIEW R6-34). **To do by the engineer:** add the first cabinets.
+- Next: choosing a cabinet for a layout, then the panel drawn in it (PDF, PNG, SVG, DXF). Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 
