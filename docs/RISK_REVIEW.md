@@ -879,7 +879,7 @@ the drawing itself. So there is one way only from a drawing to a cabinet, by han
   at the second Escape without asking the app, and so does the Back key of a phone. `Modal.tsx` now takes Escape itself, and a window that is still
   needed opens again. This is for every window of the app. In a search field the first Escape still only clears the text.
 - **The top bar is too full** with one more button. The project name gives way before anything overlaps, and for admins the "More" list starts at
-  1000 px. Measured at every 10 px from 900 to 1700, with a mistake, unsaved changes, a long user name, and the DXF service on and off.
+  1020 px (1000 was too narrow by a few pixels as soon as the backup was ten hours old). Measured at every 10 px from 900 to 1700, with a mistake, unsaved changes, a long user name, and the DXF service on and off.
 - **A big drawing makes the window slow.** Each drawing is worked out once for the table. One with 22,000 lines takes 0.2 seconds after a change, and the
   outline under the mouse follows without a pause.
 - **Somebody who may not.** Members don't see the button, but the database decides: replacing and hiding are for admins. Members may add a row, because
