@@ -6,7 +6,7 @@ import {
   across, at, circle, drawing, FRONT, fromPdf, INSIDE, line, nut, nuts, outline, PDF_SCALE, SIDE, title, upright, wall, type Shape,
 } from "./cabinetDrawing.example";
 import { drawnCabinet, findCabinet, kindOf, type CabinetDrawing, type Marks } from "./cabinetFinder";
-import { boxOf, mainPart, moveLine, readLine } from "./cabinetLines";
+import { boxOf, linesOutside, mainPart, moveLine, readLine } from "./cabinetLines";
 import type { Box } from "./geometry";
 
 const sizes = (d: CabinetDrawing, k = 1) => Object.fromEntries(findCabinet(d).views.map(({ view, body }) =>
@@ -416,5 +416,24 @@ describe("what a person shows by hand", () => {
     expect(findCabinet(wall(), { nuts: [] }).panel).toEqual({ box: box(1025, 50, 550, 800), nuts: [] });
     expect(findCabinet(wall(), { panel: box(1100, 100, 400, 600) }).panel!.nuts).toEqual([]); // none in there
     expect(findCabinet(wall(), { panel: box(100, 100, 400, 600) }).panel!.box.x).toBe(1025); // that is the front: the app looks itself
+  });
+});
+
+describe("the lines outside of a box", () => {
+  const box = { x: 100, y: 200, w: 500, h: 300 };
+  it("the ones that are completely inside, or on its edge, are gone; all others stay whole", () => {
+    const edge = "M100 200L600 200L600 500L100 500Z", inside = "M150 250L151 251", over = "M90 250L110 250", beside = "M0 0L50 50", around = "M0 0L900 0L900 900Z";
+    expect(linesOutside([edge, over, inside, beside, around].join(""), box)).toBe([over, beside, around].join(""));
+  });
+  it("a bend counts as far as it reaches", () => {
+    expect(linesOutside("M150 200A50 50 0 0 1 200 250", box)).toBe(""); // stays below the edge
+    expect(linesOutside("M150 210A50 50 0 0 1 250 210", box)).toBe("M150 210A50 50 0 0 1 250 210"); // goes over it in the middle
+  });
+  it("half a mm doesn't count: a drawing out of a PDF isn't exact", () => {
+    expect(linesOutside("M99.6 199.6L600.4 500.4", box)).toBe("");
+    for (const d of ["M99.4 300L200 300", "M200 199.4L200 300", "M300 300L600.6 300", "M300 300L300 500.6"]) expect(linesOutside(d, box)).toBe(d);
+  });
+  it("a picture that this app didn't write stays as it is, and so does an empty one", () => {
+    for (const d of ["M110 210h20v20h-20z", "m110 210 L 120 220", "M110 210H120", ""]) expect(linesOutside(d, box)).toBe(d);
   });
 });

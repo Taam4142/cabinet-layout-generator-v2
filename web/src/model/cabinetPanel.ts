@@ -6,6 +6,10 @@ import type { Cabinet, CabinetGeometry, LayoutModel } from "./types";
 
 export type PanelSize = Pick<LayoutModel["plate"], "width_mm" | "height_mm">;
 
+/** A layout that has a cabinet. */
+export type InCabinet = LayoutModel & Required<Pick<LayoutModel, "cabinet">>;
+export const inCabinet = (m: LayoutModel): m is InCabinet => !!m.cabinet;
+
 /** The panel that this cabinet is made for. Whole mm, as the list shows it: a drawing out of a PDF says 700.1 × 1499.7. */
 export function ownPanel({ geometry: { panel } }: Cabinet): PanelSize {
   return { width_mm: Math.round(panel.width_mm), height_mm: Math.round(panel.height_mm) };
@@ -15,6 +19,11 @@ export function ownPanel({ geometry: { panel } }: Cabinet): PanelSize {
 export function tooBig({ width_mm, height_mm }: PanelSize, cabinet: Cabinet): boolean {
   const own = ownPanel(cabinet);
   return Math.round(width_mm) > own.width_mm || Math.round(height_mm) > own.height_mm;
+}
+
+/** Where the top left corner of the panel is in the cabinet. */
+export function panelPlace({ width_mm, height_mm }: PanelSize, { geometry: { panel } }: Cabinet): { x_mm: number; y_mm: number } {
+  return { x_mm: panel.x_mm + (panel.width_mm - width_mm) / 2, y_mm: panel.y_mm + (panel.height_mm - height_mm) / 2 };
 }
 
 /** The nuts behind the panel, from its top left corner. They belong to the cabinet: a panel that is too small for them
