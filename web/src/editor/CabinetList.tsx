@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { sideBySide, VIEW_NAME } from "../model/cabinet";
 import { lookFor, seriesIn, type Series } from "../model/cabinetList";
+import { ownPanel } from "../model/cabinetPanel";
 import type { Cabinet, CabinetPictures } from "../model/types";
 import { picturesOf } from "../store/cabinetStore";
 
@@ -62,12 +63,12 @@ export default function CabinetList({ cabinets, chosen, onChoose, tools }: Props
               <thead><tr><th>Cabinet</th><th>Outside W × H × D</th><th>Panel W × H</th>{tools && <th />}</tr></thead>
               <tbody>
                 {rows.map((c) => {
-                  const { panel } = c.geometry;
+                  const panel = ownPanel(c);
                   return (
                     <tr key={c.id} className={c === shown ? "chosen" : ""} onClick={() => onChoose(c)}>
                       <td><button type="button" className="cab-name" aria-pressed={c === shown}>{c.model}</button></td>
                       <td>{c.width_mm} × {c.height_mm} × {c.depth_mm}</td>
-                      <td>{Math.round(panel.width_mm)} × {Math.round(panel.height_mm)}</td>
+                      <td>{panel.width_mm} × {panel.height_mm}</td>
                       {tools && <td className="cab-tools" onClick={(e) => e.stopPropagation()}>{tools(c)}</td>}
                     </tr>
                   );
@@ -91,7 +92,7 @@ function Preview({ cabinet }: { cabinet: Cabinet }) {
     return () => { here = false; };
   }, [cabinet.id, again]);
 
-  const { panel, body: { height_mm } } = cabinet.geometry, places = sideBySide(cabinet.geometry, height_mm / 8), last = places[places.length - 1];
+  const own = ownPanel(cabinet), { panel, body: { height_mm } } = cabinet.geometry, places = sideBySide(cabinet.geometry, height_mm / 8), last = places[places.length - 1];
   const top = Math.min(...places.map((p) => p.box.y_mm)), foot = Math.max(...places.map((p) => p.box.y_mm + p.box.height_mm));
   const letter = Math.max((last.x + last.box.x_mm + last.box.width_mm) / 24, (foot - top) / 18);
   const end = Math.max(...places.flatMap((p) => [p.x + p.box.x_mm + p.box.width_mm, p.x + p.body.width_mm / 2 + (VIEW_NAME[p.view].length * letter) / 3.4])); // a name can be wider than its view
@@ -113,7 +114,7 @@ function Preview({ cabinet }: { cabinet: Cabinet }) {
       )}
       <h4>{cabinet.brand} {cabinet.model}</h4>
       <p>Outside {cabinet.width_mm} × {cabinet.height_mm} × {cabinet.depth_mm} mm</p>
-      <p>Panel {+panel.width_mm.toFixed(1)} × {+panel.height_mm.toFixed(1)} mm</p>
+      <p>Panel {own.width_mm} × {own.height_mm} mm</p>
     </>
   );
 }
