@@ -3,7 +3,7 @@
  * front door. The app finds them in the lines, nobody has to mark them.
  */
 import type { Line } from "./cabinetLines";
-import type { Box, Size } from "./geometry";
+import type { Box, Point, Size } from "./geometry";
 import { hmiOf } from "./hmi";
 import type { CabinetGeometry, DoorPart } from "./types";
 
@@ -26,10 +26,20 @@ function straight(lines: readonly Line[], long: Size): { upright: Side[]; flat: 
   return { upright, flat };
 }
 
+const middleOf = ({ x, y, w, h }: Box): Point => ({ x: x + w / 2, y: y + h / 2 });
+const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+/** A closed ring, also one of short straight lines. The round corner of a frame is none. */
+const isRing = ({ points, box }: Line): boolean => far(points[0], points[points.length - 1]) < 1 && points.length > 8 && points.every((p) => Math.abs(far(p, middleOf(box)) - box.w / 2) < 1);
+/** The same middle, but another size: a lock has rings in each other, a hole for a lamp has not. */
+const inEachOther = (a: Box, b: Box): boolean => far(middleOf(a), middleOf(b)) < 2 && Math.abs(a.w - b.w) > 2;
+
 /** Where the maker drew such a hole in a door: a circle, or four sides. In a drawing out of a PDF a side can be in pieces, with gaps. */
 export function holesIn(lines: readonly Line[], hole: ReturnType<typeof holeOf>): Box[] {
   if (!hole) return [];
-  if ("round" in hole) return lines.map((l) => l.box).filter((b) => Math.abs(b.w - hole.round) < 1.5 && Math.abs(b.h - hole.round) < 1.5);
+  if ("round" in hole) {
+    const rings = lines.filter(isRing).map((l) => l.box);
+    return rings.filter((b) => Math.abs(b.w - hole.round) < 1.5 && !rings.some((o) => inEachOther(o, b)));
+  }
   const near = 1.5, { upright, flat } = straight(lines, { w: 5, h: 5 });
   /** Two lines as far from each other as this. */
   const pairs = (sides: Side[], far: number) => { const at = [...new Set(sides.map((s) => +s.at.toFixed(1)))]; return at.flatMap((a) => at.filter((b) => Math.abs(b - a - far) < near).map((b) => [a, b])); };

@@ -255,6 +255,16 @@ export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictur
   return { model: { ...model, cabinet: { ...model.cabinet, drawing: { ...drawing, geometry: { ...drawing.geometry, views } } } }, pictures: shown, inFront, movable };
 }
 
+/** The pictures as the maker drew them, with the lock on the side that this project has: without all that the project adds. */
+export const makersPictures = ({ cabinet: { drawing, side }, plate }: PlateIn, pictures: CabinetPictures): CabinetPictures =>
+  withOptions({ cabinet: { drawing, ...(side && { side }) }, plate }, pictures).pictures;
+
+/** Where the locks of the front door are: the maker's round ones, or what this project has. */
+export function lockAreas(layout: PlateIn, pictures: CabinetPictures): Box[] {
+  const { pictures: { front = "" }, movable } = withOptions(layout, pictures);
+  return [...movable.map((m) => m.area), ...roundLocks(readLines(front), layout.cabinet.drawing.geometry.body).map(({ x, y, r }) => ({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }))];
+}
+
 const WORDS: Record<Exclude<keyof CabinetOptions, "handle_y_mm">, string> = {
   side: "The lock is on the side where the maker drew it.", lock: "The handle is not drawn.", master_key: "The master key lock is not drawn.",
   limit_switch: "The limit switch is not drawn.", lamp: "The lamp is not drawn.",

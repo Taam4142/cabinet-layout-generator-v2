@@ -70,6 +70,15 @@ describe("the holes in a door", () => {
 
   it("are round for lamps, buttons and selectors", () => {
     expect(holes(DOOR + circle(300, 400, 11.4) + circle(340, 400, 30) + circle(380, 400, 5), { round: 22.5 })).toEqual([{ x: 288.6, y: 388.6, w: expect.closeTo(22.8, 5), h: expect.closeTo(22.8, 5) }]);
+    expect(holes(circle(300, 400, 11) + circle(300, 400, 11), { round: 22.5 }), "drawn twice").toHaveLength(2);
+    expect(holes(circle(50, 90, 13.5) + circle(50, 90, 11) + circle(50, 90, 5) + circle(50.5, 810, 11) + circle(50, 810, 5), { round: 22.5 }), "locks").toEqual([]);
+    expect(holes(rect(0, 0, 600, 800) + circle(300, 400, 11), { round: 22.5 }), "in the middle of the door").toHaveLength(1);
+    const ring = Array.from({ length: 25 }, (_, i) => `${(300 + 11.4 * Math.cos((i * Math.PI) / 12)).toFixed(2)} ${(400 + 11.4 * Math.sin((i * Math.PI) / 12)).toFixed(2)}`);
+    expect(holes(`M${ring.join("L")}`, { round: 22.5 }), "in short straight lines").toHaveLength(1);
+    expect(holes(`M${ring.slice(0, 20).join("L")}`, { round: 22.5 }), "a ring that isn't closed").toEqual([]);
+    expect(holes("M67 104.2A23 23 0 0 1 90 81.2", { round: 22.5 }), "the round corner of a frame").toEqual([]);
+    expect(holes(rect(300, 400, 22, 22) + roundRect(400, 400, 22, 22, 4), { round: 22.5 }), "a square").toEqual([]);
+    expect(holes("M311.25 400L305.62 409.74L294.38 409.74L288.75 400L294.38 390.26L305.62 390.26Z", { round: 22.5 }), "a nut").toEqual([]);
     for (const long of ["M300 400L322 400L311 440Z", "M300 400L340 400L320 422Z"]) expect(holes(long, { round: 22.5 })).toEqual([]);
   });
 

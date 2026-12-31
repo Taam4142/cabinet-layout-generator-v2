@@ -4,7 +4,7 @@ import { composePageSvg } from "../render/page";
 import { exampleCabinet } from "./cabinet.example";
 import { readPictures } from "./cabinet";
 import { around, readLines } from "./cabinetLines";
-import { choose, missingOptions, moved, optionFacts, optionsText, withOptions } from "./cabinetOptions";
+import { choose, lockAreas, makersPictures, missingOptions, moved, optionFacts, optionsText, withOptions } from "./cabinetOptions";
 import { inCabinet, type InCabinet } from "./cabinetPanel";
 import { cabinetSheet } from "./cabinetSheet";
 import { circle, lampFor, lampLines, rect } from "./cabinetSymbols";
@@ -52,6 +52,26 @@ const own = (x: number) => { // a handle that the maker drew, and feet and a hoo
   return { ...PICTURES, front: DOOR + rect(x, 380, 34, 200) + rect(x + 5, 390, 20, 20) + feet };
 };
 const DOORS = { ...PICTURES, front: `${DOOR}M298 10L298 890M302 10L302 890` };
+
+describe("what the maker drew", () => {
+  it("is without the handle and the master key lock, but on the side that the project wants", () => {
+    const c = cabinet({ ...BOTH, limit_switch: true, lamp: true }), turned = cabinet({ ...BOTH, ...RIGHT });
+    expect(makersPictures(c.model, c.pictures)).toBe(c.pictures);
+    expect(makersPictures(turned.model, turned.pictures)).toEqual(made(RIGHT).pictures);
+  });
+});
+
+describe("where the locks are", () => {
+  const areas = (options: CabinetOptions) => { const c = cabinet(options); return lockAreas(c.model, c.pictures); };
+  it("the maker's round ones, or the handle and the master key lock", () => {
+    expect(areas({})).toEqual([box(36.5, 76.5, 27, 27), box(36.5, 796.5, 27, 27)]);
+    expect(areas({ limit_switch: true, lamp: true })).toHaveLength(2);
+    expect(areas(HANDLE)).toEqual([added("front", HANDLE)]);
+    expect(areas(BOTH)).toHaveLength(2);
+    expect(areas(KEY)).toHaveLength(3);
+    expect(areas(RIGHT)[0]).toEqual(box(600 - 63.5, 76.5, 27, 27));
+  });
+});
 
 describe("without a choice", () => {
   it("nothing is touched, also not copied", () => {

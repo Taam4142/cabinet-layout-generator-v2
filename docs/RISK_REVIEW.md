@@ -1063,6 +1063,9 @@ selected on it.
 - **Screen, PDF and DXF show different things.** They draw the same pieces in the same order. The tests compare the plan for the DXF with the PDF page, and the DXF file with the plan.
 - **The glass or a hole isn't found.** Both are looked for in the lines of the maker (`model/doorHoles.ts`): two uprights and two flat lines that belong together. In the 28 real cabinets
   the glass was found in all 9 with a second door, and in no other. Without it a part on the second door is only in its own view; without a hole a part goes to its usual place.
+- **Something else is taken for a hole.** That happened: the bolts of the master key lock are as large as a lamp, and so are the round corners of some window frames. Now only what
+  the maker drew counts, a round hole is a closed ring without another ring in it (that is a lock), and new parts keep off handle and locks. In the 28 real cabinets the app finds the
+  three holes that are there, and nothing else.
 - **A shared part is deleted although a door needs it.** `usedKeys`, `placesOf`, `replacePart` and `layoutsUsing` know the doors.
 - **An older DXF service leaves the parts out** without a word. The web looks for their layer in the file. If it isn't there, there is no file, and the message says why.
 - **A file changes for projects without such parts.** 354 drawings and 12 DXF files were compared with the version before: the same, letter by letter. "Panel only" of a project with

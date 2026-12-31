@@ -89,7 +89,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: 
   useImperativeHandle(ref, () => ({ zoomBy, fitAll }));
 
   const doors = useDoors({
-    model, library, views, places: content.places, edit: view && door, pxPerMm: now || 1,
+    model, library, views, pictures, places: content.places, edit: view && door, pxPerMm: now || 1,
     at: (e) => { const px = at(e); return { px, mm: { x: (px.x - (view?.x ?? 0)) / now, y: (px.y - (view?.y ?? 0)) / now } }; },
   }), { held } = doors;
 

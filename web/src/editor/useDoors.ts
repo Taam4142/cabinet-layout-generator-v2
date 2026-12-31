@@ -5,11 +5,12 @@
  */
 import { useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { readLines } from "../model/cabinetLines";
+import { makersPictures } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import { glassOf, holeOf, holesIn } from "../model/doorHoles";
 import { doorBox, doorOverlaps, DOORS, doorsOf, KIND_NAME, moveDoorParts, snapDoorParts, type Door, type Dragged, type DoorSnap, type NewDoorPart } from "../model/doorParts";
 import type { Point } from "../model/geometry";
-import type { Library } from "../model/types";
+import type { CabinetPictures, Library } from "../model/types";
 import type { ScreenView } from "../render/cabinetScreen";
 import { doorPieces } from "../render/doorDrawing";
 
@@ -31,6 +32,8 @@ interface Around {
   model: InCabinet;
   library: Library;
   views: readonly ScreenView[];
+  /** The cabinet as it is stored. */
+  pictures: CabinetPictures;
   /** Where each view is, in mm. */
   places: readonly Point[];
   /** null = people can only look at the parts. */
@@ -42,15 +45,14 @@ interface Around {
 
 interface Press { id: number; mm: Point; px: Point; part: string | null; more: boolean; moves: boolean; far: boolean }
 
-export function useDoors({ model: { cabinet }, library, views, places, edit, pxPerMm, at }: Around) {
+export function useDoors({ model: { cabinet, plate }, library, views, pictures, places, edit, pxPerMm, at }: Around) {
   const press = useRef<Press | null>(null);
   const [drag, setDrag] = useState<(Pick<Dragged, "ids" | "held" | "holes"> & DoorSnap) | null>(null);
   const near = { reach: edit?.align ? 6 / pxPerMm : 0, step: pxPerMm >= 2 ? 1 : 5 }; // 6 px; finer steps where people see them
-  const linesOn = (on: Door) => views.find((v) => v.view === on)?.lines ?? "";
 
   // what is dragged is drawn where it is now
   const now = drag ? moveDoorParts(cabinet, drag.ids, drag.dx, drag.dy) : cabinet, n = views[0]?.n ?? 1;
-  const front = linesOn("front"), { body } = cabinet.drawing.geometry, glass = useMemo(() => glassOf(readLines(front), body), [front, body]);
+  const front = views.find((v) => v.view === "front")?.lines ?? "", { body } = cabinet.drawing.geometry, glass = useMemo(() => glassOf(readLines(front), body), [front, body]);
   const pieces = useMemo(() => doorPieces(now, library, glass, n), [now, library, glass, n]);
   const over = useMemo(() => doorOverlaps(now, library), [now, library]);
   const held = drag && now.parts?.find((p) => p.id === drag.held);
@@ -74,7 +76,7 @@ export function useDoors({ model: { cabinet }, library, views, places, edit, pxP
     p.far = true;
     const part = p.moves ? cabinet.parts?.find((o) => o.id === p.part) : undefined;
     if (!part) return p.moves;
-    const { ids, holes } = drag ?? { ids: edit.selected.includes(part.id) ? edit.selected : [part.id], holes: edit.align ? holesIn(readLines(linesOn(part.on)), holeOf(part)) : [] };
+    const { ids, holes } = drag ?? { ids: edit.selected.includes(part.id) ? edit.selected : [part.id], holes: edit.align ? holesIn(readLines(makersPictures({ cabinet, plate }, pictures)[part.on] ?? ""), holeOf(part)) : [] };
     setDrag({ ids, held: part.id, holes, ...snapDoorParts(cabinet, library, { ids, held: part.id, holes, ...near }, mm.x - p.mm.x, mm.y - p.mm.y) });
     return true;
   }

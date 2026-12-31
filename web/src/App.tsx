@@ -639,7 +639,7 @@ export default function App() {
       </main>
 
       {onCabinet ? (
-        <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select}
+        <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select} onCopy={doors.copy}
           onProblem={(message) => setStatus({ kind: "error", message, edit: true })} onCabinet={chooseCabinet}
           onPanel={() => { openTab("panel"); setPane("drawing"); }} onShow={showPlace} />
       ) : (

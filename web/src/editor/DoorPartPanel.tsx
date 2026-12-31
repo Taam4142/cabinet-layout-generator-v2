@@ -1,10 +1,8 @@
 /** What is chosen on the doors, at the right side of the tab "Cabinet": its fields, and what people can do with it. */
 import {
-  centreDoorParts, copyBeside, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
+  centreDoorParts, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
 } from "../model/doorParts";
 import { hmiBrands, hmiOf, HMIS, type Hmi } from "../model/hmi";
-import { scaleOnA3 } from "../model/cabinetSheet";
-import { panelTags } from "../model/tags";
 import type { DoorPart, LayoutCabinet, LayoutModel, Library } from "../model/types";
 import BadPart from "./BadPart";
 import CustomPartFields, { type EditPart } from "./CustomPartFields";
@@ -18,13 +16,15 @@ interface Props {
   onSelect: (ids: string[]) => void;
   set: SetModel;
   editPart: EditPart;
+  /** One more of this beside it. false = there is no room. */
+  onCopy: (id: string) => boolean;
   /** Something didn't work: say it. */
   onProblem: (message: string) => void;
 }
 
 const PLATE_LINES = ["Line 1", "Line 2", "Line 3"];
 
-export default function DoorPartPanel({ model, library, selected, onSelect, set, editPart, onProblem }: Props) {
+export default function DoorPartPanel({ model, library, selected, onSelect, set, editPart, onCopy, onProblem }: Props) {
   const cabinet = model.cabinet!, parts = (cabinet.parts ?? []).filter((p) => selected.includes(p.id)), inside = parts.every((p) => p.on === "inner");
   // A field may finish when something else is chosen already, so these take the drawing as it is then
   const change = (f: (c: LayoutCabinet) => LayoutCabinet, again?: boolean) => set((m) => (m.cabinet ? { ...m, cabinet: f(m.cabinet) } : m), again);
@@ -43,13 +43,6 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
   const p = parts[0], item = library[p.lib_key ?? ""], box = doorBox(p, library), plate = p.kind === "plate", doors = doorsOf(p.kind, cabinet.drawing);
   const x = plate ? box.x : p.x_mm, y = plate ? box.y : p.y_mm, number = (v: number) => +v.toFixed(2);
   const lines = p.text.split("\n");
-
-  function copy() {
-    const done = copyBeside(cabinet, library, p.id, { mm: scaleOnA3(cabinet.drawing, model.plate), taken: panelTags(model) });
-    if (!done) return onProblem("There is no room for one more in this row. Move something, or add it from the left side.");
-    set({ ...model, cabinet: done.cabinet });
-    onSelect([done.id]);
-  }
 
   return (
     <div key={p.id} className="door-form">
@@ -81,7 +74,8 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
       <div className="panel-actions">
         {centre}
         <button type="button" title="All parts on the same line. Then centre, move or delete them together" onClick={() => onSelect(rowOf(cabinet, p.id).map((o) => o.id))}>⬌ Select row</button>
-        <button type="button" title="One more of the same, with the next tag" onClick={copy}>Copy beside</button>
+        <button type="button" title="One more of the same, with the next tag" 
+          onClick={() => { if (!onCopy(p.id)) onProblem("There is no room for one more in this row. Move something, or add it from the left side."); }}>Copy beside</button>
         {remove("Delete")}
       </div>
     </div>

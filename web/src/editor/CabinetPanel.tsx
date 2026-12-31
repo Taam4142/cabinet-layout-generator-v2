@@ -24,6 +24,7 @@ interface Props {
   /** What is chosen on the doors. */
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
+  onCopy: (id: string) => boolean;
   onProblem: (message: string) => void;
   /** Choose the cabinet, or another one. null = only for admins: then nothing about it can be changed. */
   onCabinet: (() => void) | null;
@@ -33,14 +34,14 @@ interface Props {
   onShow: (place: Place | null) => void;
 }
 
-export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onProblem, onCabinet, onPanel, onShow }: Props) {
+export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onCopy, onProblem, onCabinet, onPanel, onShow }: Props) {
   const { cabinet, plate } = model, own = cabinet && ownPanel(cabinet.drawing);
   const [pictures] = usePictures(cabinet?.drawing.id);
   const facts = cabinet && pictures && optionFacts(cabinet, pictures), there = (what: "lock" | "master_key") => !!cabinet?.[what] && !!facts && !facts.problems[what];
   const movable = [there("lock") && "the handle", there("master_key") && "the master key lock"].filter(Boolean).join(" and ");
   if (onCabinet && selected.length) return (
     <aside className="panel">
-      <DoorPartPanel model={model} library={library} selected={selected} onSelect={onSelect} set={set} editPart={editPart} onProblem={onProblem} />
+      <DoorPartPanel model={model} library={library} selected={selected} onSelect={onSelect} set={set} editPart={editPart} onCopy={onCopy} onProblem={onProblem} />
       <IssueList model={model} issues={issues} onShow={onShow} />
     </aside>
   );

@@ -99,6 +99,13 @@ describe("a new part on a door", () => {
     expect(places({ ...c, parts: full }).pop()).toEqual(["HMI04", 300, 270]);
   });
 
+  it("keeps off the locks", () => {
+    const locks = [{ x: 200, y: 300, w: 60, h: 60 }, { x: 360, y: 300, w: 30, h: 90 }];
+    expect(places(adds(cabinet(), "front", [{ kind: "lamp" }, { kind: "lamp" }, { kind: "lamp" }], { mm: 8, locks }))).toEqual([["H1", 300, 325], ["H2", 300, 395], ["H3", 225, 395]]);
+    const c = cabinet(part("lamp", 300, 325, { tag: "H1" }));
+    expect(copyBeside(c, LIB, "H1", { mm: 8, locks: [{ x: 0, y: 0, w: 600, h: 901 }] })).toBeNull();
+  });
+
   it("goes into a hole that the maker drew for it, if that is free", () => {
     const drawn = readLines(rect(0, 0, 600, 901) + rect(60, 100, 259, 201) + circle(500, 500, 11.4) + circle(540, 500, 11.4));
     const c = adds(cabinet(), "door2", [{ kind: "hmi" }, { kind: "lamp" }, { kind: "button" }, { kind: "lamp" }], { mm: 8, drawn });

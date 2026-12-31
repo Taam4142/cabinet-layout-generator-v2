@@ -4,7 +4,7 @@
  * moves when a part gets another size. How they look: render/doorDrawing.ts.
  */
 import { bodyIn } from "./cabinet";
-import { around, type Line } from "./cabinetLines";
+import { around as boxAround, type Line } from "./cabinetLines";
 import { METER_SIZE, RING } from "./cabinetSymbols";
 import { lettersHigh, lettersUnder, plateLetters, type Letters } from "./doorLetters";
 import { boxesOverlap, boxWithinPlate, type Box, type Point, type Size } from "./geometry";
@@ -85,18 +85,32 @@ export const rowOf = (c: LayoutCabinet, id: string): DoorPart[] => {
   return me ? partsOf(c).filter((p) => p.on === me.on && Math.abs(p.y_mm - me.y_mm) <= SAME_ROW).sort((a, b) => a.x_mm - b.x_mm) : [];
 };
 
-/** Is there room for this new part, on its door and with its text? `mm`: see doorLetters.ts. */
-function isFree(c: LayoutCabinet, library: Library, part: DoorPart, mm: number): boolean {
+export interface Around {
+  /** So many mm of the drawing are 1 mm on the paper (doorLetters.ts). */
+  mm: number;
+  /** What is selected. */
+  near?: string | null;
+  /** What the maker drew on this door: it can have holes. */
+  drawn?: readonly Line[];
+  /** Where the locks of this door are. */
+  locks?: readonly Box[];
+  /** The tags on the panel: a new part gets another one. */
+  taken?: readonly string[];
+}
+
+/** Is there room for this new part, on its door and with its text? */
+function isFree(c: LayoutCabinet, library: Library, part: DoorPart, { mm, locks = [] }: Around): boolean {
   const { width_mm: w, height_mm: h } = bodyIn(part.on, c.drawing.geometry.body), air = 5, box = doorBox(part, library), under = lettersHigh(mm, printedText(part) ? 1 : 0);
   const taken = (p: DoorPart): Box => { const b = doorBox(p, library); return { ...b, h: b.h + (p.kind === "plate" ? 0 : lettersHigh(mm, lettersOf(p, c, library, mm).length)) }; };
-  return boxWithinPlate(box, { w, h }) && !partsOf(c).some((p) => p.on === part.on && boxesOverlap({ x: box.x - air, y: box.y - air, w: box.w + 2 * air, h: box.h + under + 2 * air }, taken(p)));
+  const room = { x: box.x - air, y: box.y - air, w: box.w + 2 * air, h: box.h + under + 2 * air };
+  return boxWithinPlate(box, { w, h }) && ![...partsOf(c).filter((p) => p.on === part.on).map(taken), ...locks].some((b) => boxesOverlap(room, b));
 }
 
 /** Beside this part, as far as its neighbours are from each other: at its right, else at its left. null = no room. */
-function beside(c: LayoutCabinet, library: Library, me: DoorPart, part: DoorPart, mm: number): Point | null {
+function beside(c: LayoutCabinet, library: Library, me: DoorPart, part: DoorPart, around: Around): Point | null {
   const row = rowOf(c, me.id), i = row.findIndex((p) => p.id === me.id), [a, b] = [me, part].map((p) => doorSize(p, library).w);
   const usual = Math.max(pitch(c.drawing.geometry.body.width_mm), (a + b) / 2 + 20), step = row.length > 1 ? row[i || 1].x_mm - row[(i || 1) - 1].x_mm : usual;
-  const free = (x: number) => isFree(c, library, { ...part, on: me.on, x_mm: x, y_mm: me.y_mm }, mm);
+  const free = (x: number) => isFree(c, library, { ...part, on: me.on, x_mm: x, y_mm: me.y_mm }, around);
   const last = row[row.length - 1].x_mm, first = row[0].x_mm;
   const x = [me.x_mm + step, last + step, last + usual, first - step, first - usual].find(free);
   return x === undefined ? null : { x: rounded(x), y: me.y_mm };
@@ -108,20 +122,10 @@ export type NewDoorPart = Partial<DoorPart> & { kind: DoorKind };
 /** They stand in a row, a push button also beside a selector switch. */
 const ROWS: readonly (readonly DoorKind[])[] = [["lamp"], ["button", "selector"], ["meter"]];
 
-export interface Around {
-  /** So many mm of the drawing are 1 mm on the paper (doorLetters.ts). */
-  mm: number;
-  /** What is selected. */
-  near?: string | null;
-  /** The lines of this door: it can have holes. */
-  drawn?: readonly Line[];
-  /** The tags on the panel: a new part gets another one. */
-  taken?: readonly string[];
-}
-
 /** A new part. It goes into the first free hole that it fits into. Else lamps, buttons, selectors and meters go into the row of
  *  the selected one or the last one, and everything else to the middle of the door, where such parts usually are, or below that. */
-export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: NewDoorPart, { mm, near = null, drawn = [], taken = [] }: Around): { cabinet: LayoutCabinet; id: string } {
+export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: NewDoorPart, around: Around): { cabinet: LayoutCabinet; id: string } {
+  const { near = null, drawn = [], taken = [] } = around;
   const { width_mm: wide, height_mm: high } = bodyIn(on, c.drawing.geometry.body), { tag, size: usual, at } = NEW[what.kind], id = newId();
   const alike = partsOf(c).filter((p) => p.on === on && ROWS.some((kinds) => kinds.includes(what.kind) && kinds.includes(p.kind)));
   const like = alike.find((p) => p.id === near) ?? alike[alike.length - 1];
@@ -132,9 +136,9 @@ export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: 
   };
   if (part.kind === "own") { const { w, h } = doorSize(part, library); Object.assign(part, { width_mm: w, height_mm: h }); }
   if (what.x_mm === undefined) { // else somebody dragged it to its place
-    const free = (x: number, y: number) => isFree(c, library, { ...part, x_mm: x, y_mm: y }, mm);
+    const free = (x: number, y: number) => isFree(c, library, { ...part, x_mm: x, y_mm: y }, around);
     const hole = holesIn(drawn, holeOf(part)).map(({ x, y, w, h }) => ({ x: rounded(x + w / 2), y: rounded(y + h / 2) })).find((p) => free(p.x, p.y));
-    let to = hole ?? (like ? beside(c, library, like, part, mm) : null);
+    let to = hole ?? (like ? beside(c, library, like, part, around) : null);
     for (let y = part.y_mm; !to && y <= high; y += 5) if (free(part.x_mm, y)) to = { x: part.x_mm, y };
     if (to) Object.assign(part, { x_mm: to.x, y_mm: to.y });
   }
@@ -142,10 +146,10 @@ export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: 
 }
 
 /** One more of the same beside it, with the next tag. null = there is no room in this row. */
-export function copyBeside(c: LayoutCabinet, library: Library, id: string, { mm, taken = [] }: Around): { cabinet: LayoutCabinet; id: string } | null {
-  const me = partsOf(c).find((p) => p.id === id), to = me && beside(c, library, me, me, mm);
+export function copyBeside(c: LayoutCabinet, library: Library, id: string, around: Around): { cabinet: LayoutCabinet; id: string } | null {
+  const me = partsOf(c).find((p) => p.id === id), to = me && beside(c, library, me, me, around);
   if (!me || !to) return null;
-  const copy = { ...me, id: newId(), x_mm: to.x, y_mm: to.y, tag: freeTag(me.tag, [...taken, ...partsOf(c).map((p) => p.tag)]), text: me.kind === "plate" ? me.text : "" };
+  const copy = { ...me, id: newId(), x_mm: to.x, y_mm: to.y, tag: freeTag(me.tag, [...(around.taken ?? []), ...partsOf(c).map((p) => p.tag)]), text: me.kind === "plate" ? me.text : "" };
   return { cabinet: withParts(c, [...partsOf(c), copy]), id: copy.id };
 }
 
@@ -156,7 +160,7 @@ export const removeDoorParts = (c: LayoutCabinet, ids: readonly string[]): Layou
 
 /** Left and right of them the same room: all on one door go to its middle together. */
 export const centreDoorParts = (c: LayoutCabinet, library: Library, ids: readonly string[]): LayoutCabinet => DOORS.reduce((now, on) => {
-  const parts = partsOf(c).filter((p) => p.on === on && ids.includes(p.id)), box = around(parts.map((p) => doorBox(p, library)));
+  const parts = partsOf(c).filter((p) => p.on === on && ids.includes(p.id)), box = boxAround(parts.map((p) => doorBox(p, library)));
   return moveDoorParts(now, parts.map((p) => p.id), bodyIn(on, c.drawing.geometry.body).width_mm / 2 - (box.x + box.w / 2), 0);
 }, c);
 
@@ -203,7 +207,7 @@ export function snapDoorParts(c: LayoutCabinet, library: Library, { ids, held, h
   const row = best(others.map((o) => ({ to: o.y_mm - y, at: o.y_mm })));
   const line = row ? others.filter((o) => Math.abs(o.y_mm - row.at) <= SAME_ROW).map((o) => o.x_mm).sort((a, b) => a - b) : [];
   const steps = line.length > 1 ? [line[0] - (line[1] - line[0]), ...line.slice(1).map((b, i) => (line[i] + b) / 2), line[line.length - 1] + (line[line.length - 1] - line[line.length - 2])] : [];
-  const box = around(moving.map((p) => doorBox(p, library))), middle = bodyIn(me.on, c.drawing.geometry.body).width_mm / 2;
+  const box = boxAround(moving.map((p) => doorBox(p, library))), middle = bodyIn(me.on, c.drawing.geometry.body).width_mm / 2;
   const column = best([
     { to: middle - (box.x + box.w / 2 + dx), at: middle },
     ...[...others.map((o) => o.x_mm), ...steps].map((at) => ({ to: at - x, at })),
