@@ -1,15 +1,15 @@
 /** What goes into the PDF, PNG, SVG or DXF of a layout that has a cabinet: only the panel, or the panel in its cabinet. */
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import type { FileType } from "../export/inBrowser";
 import NoAnswer from "../lib/NoAnswer";
 import { missingOptions } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
-import type { CabinetPictures, Library } from "../model/types";
+import type { Library } from "../model/types";
 import { composeCabinetPages } from "../render/cabinetPages";
 import { svgUrl } from "../render/embedSvg";
 import { composePageSvg, type Paper } from "../render/page";
 import type { DxfScale } from "../service/dxfClient";
-import { picturesOf } from "../store/cabinetStore";
+import { usePictures } from "../store/usePictures";
 import Modal from "./Modal";
 
 export type ExportFile = FileType | "DXF";
@@ -44,9 +44,7 @@ const FILES: Record<ExportFile, [string, string]> = {
 
 export default function ExportModal({ model, library, file, paper: chosen, dxfScale, cabinet, doing, problem, onChange, onExport, onClose }: Props) {
   const id = useId(), { drawing } = model.cabinet, paper = file === "DXF" ? "A3" : chosen; // the tabs of a DXF are always A3
-  const [pictures, setPictures] = useState<CabinetPictures | null>(); // undefined = on the way, null = no answer
-  const load = useCallback(() => picturesOf(drawing.id).then(setPictures), [drawing.id]);
-  useEffect(() => { void load(); }, [load]);
+  const [pictures, load] = usePictures(drawing.id);
 
   const panel = useMemo(() => svgUrl(composePageSvg(model, library, paper).svg), [model, library, paper]);
   const both = useMemo(() => {

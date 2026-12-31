@@ -4,7 +4,7 @@ import { composePageSvg } from "../render/page";
 import { exampleCabinet } from "./cabinet.example";
 import { readPictures } from "./cabinet";
 import { around, readLines } from "./cabinetLines";
-import { missingOptions, moved, optionFacts, optionsText, withOptions } from "./cabinetOptions";
+import { choose, missingOptions, moved, optionFacts, optionsText, withOptions } from "./cabinetOptions";
 import { inCabinet, type InCabinet } from "./cabinetPanel";
 import { cabinetSheet } from "./cabinetSheet";
 import { circle, lampFor, lampLines, rect } from "./cabinetSymbols";
@@ -235,9 +235,20 @@ describe("the lock on the other side", () => {
   });
 });
 
+describe("choosing", () => {
+  it("changes only that; what is taken away leaves nothing behind", () => {
+    const { model: { cabinet: c } } = cabinet({ ...BOTH, handle_y_mm: 300 });
+    expect(choose(c, { lamp: true })).toEqual({ ...c, lamp: true });
+    const less = choose(c, { lock: undefined, handle_y_mm: undefined });
+    expect(Object.keys(less).sort()).toEqual(["drawing", "master_key"]);
+    expect(less.drawing).toBe(c.drawing);
+    expect(Object.keys(c)).toContain("lock"); // the one before is as it was: Undo needs it
+  });
+});
+
 describe("what can be moved up and down", () => {
   const all = (options: CabinetOptions, pictures?: CabinetPictures) => made(options, pictures).movable;
-  const now = (options: CabinetOptions, i: number, y: number) => { const { model: { cabinet: c } } = cabinet(options), { drawing: _, ...chosen } = moved(c, all(options)[i], y); return chosen; };
+  const now = (options: CabinetOptions, i: number, y: number) => { const { model: { cabinet: c } } = cabinet(options), { drawing: _, ...chosen } = choose(c, moved(all(options)[i], y)); return chosen; };
 
   it("the new handle and the master key lock, as they are drawn", () => {
     const front = made(BOTH).pictures.front!, things = all(BOTH);
@@ -464,7 +475,7 @@ describe("in words", () => {
   it("a value that this app doesn't know: the layout opens, it is a mistake in the list, and nothing of it is drawn", () => {
     const { model } = cabinet({}), as = (more: object) => ({ ...model, cabinet: { ...model.cabinet, ...more } }) as LayoutModel;
     const found = (more: object) => validate(as(more), {}).filter((i) => i.code === "BAD_OPTION").map((i) => `${i.level}: ${i.message}`);
-    const mistake = ["error: This app doesn't know one of the options of the cabinet. Open them and choose again"];
+    const mistake = ["error: This app doesn't know one of the options of the cabinet. Choose again in the tab Cabinet"];
     for (const bad of [{ lock: "padlock" }, { lock: 1 }, { lock: null }, { side: "top" }, { handle_y_mm: "100" }, { handle_y_mm: NaN }, { master_key: "left" }, { master_key: true }, { limit_switch: 2 }, { lamp: "T8" }]) {
       expect(found(bad), JSON.stringify(bad)).toEqual(mistake);
     }

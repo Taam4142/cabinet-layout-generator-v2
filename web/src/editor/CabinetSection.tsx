@@ -1,4 +1,4 @@
-/** The cabinet of this layout, at the right side of both tabs: which one it is, and what was chosen for it. */
+/** The cabinet of this layout, at the right side of both tabs: which one it is, and in a few words what was chosen for it. */
 import { optionsText } from "../model/cabinetOptions";
 import { withCabinet } from "../model/cabinetPanel";
 import type { LayoutModel } from "../model/types";
@@ -7,11 +7,18 @@ import type { SetModel } from "./PropertiesPanel";
 export interface CabinetButtons {
   /** Choose the cabinet, or another one. null = only for admins. */
   onCabinet: (() => void) | null;
-  /** What this project chooses for its cabinet. null = only for admins. */
+  /** Go to where people choose the options. null = only for admins. */
   onOptions: (() => void) | null;
 }
 
-export default function CabinetSection({ model, set, onCabinet, onOptions }: CabinetButtons & { model: LayoutModel; set: SetModel }) {
+interface Props extends CabinetButtons {
+  model: LayoutModel;
+  set: SetModel;
+  /** The options themselves are below, so their summary isn't needed. */
+  brief?: boolean;
+}
+
+export default function CabinetSection({ model, set, onCabinet, onOptions, brief }: Props) {
   const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
   return (
     <>
@@ -25,7 +32,7 @@ export default function CabinetSection({ model, set, onCabinet, onOptions }: Cab
           </span>
         )}
       </div>
-      {model.cabinet && (options || onOptions) && (
+      {model.cabinet && !brief && (options || onOptions) && (
         <div className="prow cabinet-row">
           <span className={options ? "" : "muted"}>{options || "No options chosen"}</span>
           {onOptions && <span className="pval"><button type="button" title="Side of the lock, handle, master key lock, limit switch, lamp" onClick={onOptions}>Options…</button></span>}

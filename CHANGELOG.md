@@ -10,6 +10,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Changed — the options of a cabinet stand beside its drawing (only admins see it for now)
+- **The window "Options of …" is gone.** Side of the lock, handle, master key lock, limit switch and lamp are at the right side of the tab Cabinet now. You see each
+  choice in the large drawing at once, and each is one Undo step. **Options…** at the right side of the panel leads there.
+- What this cabinet can't have is still grey, with the reason. What the project wants and can't get is red.
+- **Fixed:** when the server didn't answer at first, the right side of the tab didn't get the drawing that came later.
+
 ### Added — the cabinet on the screen (only admins see it for now)
 The seventh step.
 - **Two tabs above the drawing: Panel and Cabinet.** A layout opens with its panel, as before. The tab Cabinet shows the cabinet with your panel in it: Front,
@@ -39,8 +45,7 @@ The sixth step.
 - **When the file opens, you see all of it.** The frames of the windows in the tabs are not printed.
 
 ### Added — options for the cabinet of a project (only admins choose them for now)
-- **Options…** under the name of the cabinet opens a window with a picture that changes at once. Nothing counts before "Use this", and one Undo takes all of
-  it back.
+Where people choose them: see "Changed" above.
 - **Side of the lock:** left or right. The hinges are on the other side then: Front, Inner and Plate as in a mirror. Your panel stays as it is.
 - **One handle in place of the round locks**, at half height of the door or at the height that you type. A second door keeps its own locks.
 - **A master key lock** below the handle, above it, or at the height that you type. When the door is open, only its tab on the cabinet is there.
@@ -48,7 +53,7 @@ The sixth step.
   600 mm from 630 mm on, LED T5 of 300 mm below.
 - **You see them on the page with the cabinet**, in every file. "Panel only" is as before. The project keeps the options, and its layout file too.
 - **They are symbols.** No size of them is printed.
-- What a cabinet can't have is grey, and the window says why: a second handle, for example, or another side when a warning light stands beside it.
+- What a cabinet can't have is grey, and the app says why: a second handle, for example, or another side when a warning light stands beside it.
 
 ### Added — the size of the plate on every drawing
 - **The height and the width of the plate stand beside it**, the height at the left and the width below, in the look of the row heights. They are on the

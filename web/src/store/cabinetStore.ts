@@ -13,27 +13,43 @@ import { changed } from "./changed";
 
 const here = new Map<string, CabinetPictures>();
 const asked = new Map<string, Promise<CabinetPictures | null>>(); // on their way: two parts of the window may want the same ones
+const noAnswer = new Set<string>(), watchers = new Set<() => void>();
 const stored = new Set<string>(); // the database has these for sure
+
+/** What is known of the pictures now: undefined = they are on their way, null = there was no answer. */
+export const knownPictures = (id: string): CabinetPictures | null | undefined => here.get(id) ?? (noAnswer.has(id) ? null : undefined);
+
+/** `changed` is called when that changes. Several parts of the window show one cabinet, and an answer counts for all of them. */
+export function watchPictures(changed: () => void): () => void {
+  watchers.add(changed);
+  return () => { watchers.delete(changed); };
+}
+
+function note(id: string, pictures: CabinetPictures | null): CabinetPictures | null {
+  if (pictures) here.set(id, pictures);
+  noAnswer[pictures ? "delete" : "add"](id);
+  watchers.forEach((changed) => changed());
+  return pictures;
+}
 
 /** Pictures that came with a file. */
 export function rememberPictures(id: string, pictures: CabinetPictures): void {
-  if (!here.has(id)) here.set(id, pictures);
+  if (!here.has(id)) note(id, pictures);
 }
 
 /** null = no answer, or nobody has them. */
 export async function picturesOf(id: string): Promise<CabinetPictures | null> {
   const known = here.get(id);
-  if (known || !supabase) return known ?? null;
-  const answer = asked.get(id) ?? fetchPictures(id).finally(() => asked.delete(id));
+  if (known) return known;
+  const answer = asked.get(id) ?? fetchPictures(id).then((p) => note(id, p)).finally(() => asked.delete(id));
   asked.set(id, answer);
   return answer;
 }
 async function fetchPictures(id: string): Promise<CabinetPictures | null> {
-  const { data } = await supabase!.from("cabinets").select("pictures").eq("id", id).maybeSingle();
+  if (!supabase) return null;
+  const { data } = await supabase.from("cabinets").select("pictures").eq("id", id).maybeSingle();
   const pictures = readPictures((data as { pictures: unknown } | null)?.pictures);
-  if (!pictures) return null;
-  stored.add(id);
-  here.set(id, pictures);
+  if (pictures) stored.add(id);
   return pictures;
 }
 

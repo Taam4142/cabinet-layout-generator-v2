@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
-import { moved } from "./model/cabinetOptions";
+import { choose, moved } from "./model/cabinetOptions";
 import { inCabinet, withCabinet, type PanelSize } from "./model/cabinetPanel";
 import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
@@ -52,7 +52,6 @@ import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
 import WelcomeModal from "./editor/WelcomeModal";
 import CabinetsModal from "./editor/CabinetsModal";
-import CabinetOptionsModal from "./editor/CabinetOptionsModal";
 import ChooseCabinetModal from "./editor/ChooseCabinetModal";
 import ExportModal, { type ExportFile } from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
@@ -226,9 +225,9 @@ export default function App() {
   const [showBom, setShowBom] = useState(false);
   const [showShare, setShowShare] = useState(false);
   // the cabinets, for admins only. `admin` = who opened the window: it stays open if the server is away for a moment
-  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose" | "options"; admin: string } | null>(null);
-  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose" | "options") => setCabinetWindow({ what, admin: userId }) : null;
-  const chooseCabinet = openCabinets && (() => openCabinets("choose")), cabinetOptions = openCabinets && (() => openCabinets("options"));
+  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose"; admin: string } | null>(null);
+  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose") => setCabinetWindow({ what, admin: userId }) : null;
+  const chooseCabinet = openCabinets && (() => openCabinets("choose"));
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
   const checkSvc = async () => {
@@ -608,13 +607,13 @@ export default function App() {
           {stage.seen && (
             <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} show={show}
               onZoom={setCabinetZoom} onChoose={chooseCabinet}
-              onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: moved(m.cabinet, what, y) } : m)))} />
+              onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m)))} />
           )}
         </div>
       </main>
 
       {onCabinet ? (
-        <CabinetPanel model={model} issues={issues} set={set} onCabinet={chooseCabinet} onOptions={cabinetOptions}
+        <CabinetPanel model={model} issues={issues} set={set} onCabinet={chooseCabinet}
           onPanel={() => { openTab("panel"); setPane("drawing"); }}
           onShow={(place) => { openTab("panel"); setSelections(place ? [{ id: place.id, kind: place.kind }] : []); }} />
       ) : (
@@ -623,7 +622,7 @@ export default function App() {
           selections={selections} setSelections={setSelections}
           rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
           deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-          onInsertFor={setInsertFor} onCabinet={chooseCabinet} onOptions={cabinetOptions}
+          onInsertFor={setInsertFor} onCabinet={chooseCabinet} onOptions={openCabinets && (() => openTab("cabinet"))}
         />
       )}
 
@@ -698,12 +697,6 @@ export default function App() {
       {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.admin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
       {cabinetWindow?.what === "choose" && (
         <ChooseCabinetModal model={model} userId={cabinetWindow.admin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
-      )}
-      {cabinetWindow?.what === "options" && inCabinet(model) && (
-        <CabinetOptionsModal model={model} library={library} onClose={() => setCabinetWindow(null)} onUse={(options) => {
-          set((m) => (m.cabinet ? { ...m, cabinet: { drawing: m.cabinet.drawing, ...options } } : m));
-          setCabinetWindow(null);
-        }} />
       )}
 
       {exporting.open && inCabinet(model) && (

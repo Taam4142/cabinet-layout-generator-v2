@@ -142,7 +142,7 @@ cabinet-layout-generator-v2/
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
 │     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
-│     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsModal (its options, with a picture) ·
+│     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsForm (its options, in CabinetPanel) ·
 │     │                            ExportModal (panel only, or in its cabinet)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the

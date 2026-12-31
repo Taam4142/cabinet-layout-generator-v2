@@ -38,6 +38,32 @@ describe("the pictures of a cabinet", () => {
     db.tables.cabinets = [{ id: cabinet.id, pictures }];
     expect(await app.picturesOf(cabinet.id)).toEqual(pictures);
   });
+
+  it("two parts of the window ask at once: one request, and the answer counts for both", async () => {
+    db.tables.cabinets = [{ id: cabinet.id, pictures }];
+    const app = await start(), seen: unknown[] = [], stop = app.watchPictures(() => seen.push(app.knownPictures(cabinet.id)));
+    expect(app.knownPictures(cabinet.id)).toBeUndefined(); // on their way
+    expect(await Promise.all([app.picturesOf(cabinet.id), app.picturesOf(cabinet.id)])).toEqual([pictures, pictures]);
+    expect(db.log).toEqual(["select cabinets"]);
+    expect(seen).toEqual([pictures]);
+    stop();
+    app.rememberPictures("another one", pictures);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("whoever asks again, all others get the answer, too", async () => {
+    const app = await start(), seen: unknown[] = [];
+    app.watchPictures(() => seen.push(app.knownPictures(cabinet.id)));
+    db.down = () => true;
+    await app.picturesOf(cabinet.id);
+    expect(app.knownPictures(cabinet.id)).toBeNull();
+    db.down = () => false;
+    db.tables.cabinets = [{ id: cabinet.id, pictures }];
+    await app.picturesOf(cabinet.id);
+    expect(seen).toEqual([null, pictures]);
+    app.rememberPictures(cabinet.id, { front: "M0 0L1 1" }); // out of a file: the ones that are here stay
+    expect(app.knownPictures(cabinet.id)).toEqual(pictures);
+  });
 });
 
 describe("the list", () => {

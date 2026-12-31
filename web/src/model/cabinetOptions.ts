@@ -187,13 +187,13 @@ export interface WithOptions<M extends PlateIn = InCabinet> {
   movable: Movable[];
 }
 
-/** The choices of a project after one of these was moved there. Back at its usual place it has no height of its own. */
-export function moved(cabinet: LayoutCabinet, { what, usual }: Movable, y: number): LayoutCabinet {
-  if (what === "master_key") return { ...cabinet, master_key: y === usual ? "below" : y };
-  const next: LayoutCabinet = { ...cabinet, handle_y_mm: y };
-  if (y === usual) delete next.handle_y_mm;
-  return next;
-}
+/** The cabinet of a project with these choices changed. undefined takes one away: nothing of it is left. */
+export const choose = (cabinet: LayoutCabinet, change: CabinetOptions): LayoutCabinet =>
+  Object.fromEntries(Object.entries({ ...cabinet, ...change }).filter(([, v]) => v !== undefined)) as unknown as LayoutCabinet;
+
+/** What was chosen after one of these was moved there. Back at its usual place it has no height of its own. */
+export const moved = ({ what, usual }: Movable, y: number): CabinetOptions =>
+  (what === "handle" ? { handle_y_mm: y === usual ? undefined : y } : { master_key: y === usual ? "below" : y });
 
 /** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why). */
 export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictures): WithOptions<M> {
@@ -282,7 +282,7 @@ export function optionsText({ drawing, side, lock, handle_y_mm, master_key, limi
 export function optionMistakes({ drawing: { geometry: { body: { height_mm: h } } }, side, lock, handle_y_mm, master_key, limit_switch, lamp }: LayoutCabinet): string[] {
   const is = (v: unknown, ...known: unknown[]) => v === undefined || known.includes(v), number = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   if (!is(side, "left", "right") || !is(lock, "handle") || !(is(handle_y_mm) || number(handle_y_mm)) || !(is(master_key, "below", "above") || number(master_key))
-    || !is(limit_switch, true, false) || !is(lamp, true, false)) return ["this app doesn't know one of the options of the cabinet. Open them and choose again"];
+    || !is(limit_switch, true, false) || !is(lamp, true, false)) return ["this app doesn't know one of the options of the cabinet. Choose again in the tab Cabinet"];
   const off = (what: string, y: number, up: number, down: number) => (y - up < 0 || y + down > h ? [`the ${what}, ${+y.toFixed(1)} mm from the top, is outside of the door. The cabinet is ${h} mm high`] : []);
   return [
     ...(lock && handle_y_mm !== undefined ? off("handle", handle_y_mm, PLATE, LEVER) : []),

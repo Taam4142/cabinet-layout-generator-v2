@@ -1,16 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { CabinetPictures } from "../model/types";
-import { picturesOf } from "./cabinetStore";
+import { knownPictures, picturesOf, watchPictures } from "./cabinetStore";
 
-/** The pictures of a cabinet: undefined = on the way, null = no answer. The function asks again. */
-export function usePictures(id: string | undefined): [CabinetPictures | null | undefined, () => Promise<void>] {
-  const [got, setGot] = useState<{ id: string; pictures: CabinetPictures | null }>();
-  const wanted = useRef(id);
-  const load = useCallback(async () => {
-    if (!id) return;
-    const pictures = await picturesOf(id);
-    if (wanted.current === id) setGot({ id, pictures }); // else another cabinet was chosen meanwhile
-  }, [id]);
-  useEffect(() => { wanted.current = id; void load(); }, [id, load]);
-  return [got?.id === id ? got?.pictures : undefined, load];
+/** The pictures of a cabinet: undefined = on the way, null = no answer. The function asks again, for all who use them. */
+export function usePictures(id: string | undefined): [CabinetPictures | null | undefined, () => Promise<unknown>] {
+  const pictures = useSyncExternalStore(watchPictures, () => (id ? knownPictures(id) : undefined));
+  const load = useCallback(async () => (id ? picturesOf(id) : null), [id]);
+  useEffect(() => { void load(); }, [load]);
+  return [pictures, load];
 }
