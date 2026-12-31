@@ -155,7 +155,7 @@ export interface LayoutModel {
   /** Manual BOM-only lines (cabinet, name plates, fans…); optional. */
   bom_extras?: BomExtra[];
   /** The cabinet the panel is built into; optional. Nothing on the panel depends on it. */
-  cabinet?: { drawing: Cabinet };
+  cabinet?: LayoutCabinet;
 }
 
 /* -------------------------------- Cabinet -------------------------------- */
@@ -201,6 +201,15 @@ export interface CabinetGeometry {
   side_area?: Rect;
   /** What the maker has drawn already, a fan for example: to be counted, not drawn again. */
   drawn?: { description: string; qty: number }[];
+}
+
+/** The cabinet of a layout, and what this project changes on its front door (cabinetLocks.ts). */
+export interface LayoutCabinet {
+  drawing: Cabinet;
+  /** One handle in place of the round locks. Not there = the locks that the maker drew. */
+  lock?: "handle";
+  /** A master key lock at the side of the door. */
+  master_key?: true;
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */

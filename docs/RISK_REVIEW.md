@@ -963,3 +963,24 @@ should show.
 - **Guard:** `plateDims.test.ts`, `cabinetPages.test.ts`, `viewport.test.ts`, 6g and 6h in `service/test_build.py`; 69 mistakes were planted on purpose, every one makes a test fail.
   By hand: 10 runs in a browser with a stand-in database.
 - **Not tested:** a real printer, a real phone, GstarCAD.
+
+## R6-38. A handle and a master key lock on the cabinet: what could go wrong — ✅ BUILT (2026-12-31)
+`cabinetLocks.ts` (pure) finds the round locks in the lines of the front, takes them out, and puts symbols in. It changes the pictures of the cabinet before
+anything is drawn, so every page and every file shows the same. Without a choice it gives back the very same pictures.
+- **Somebody builds from a symbol.** Nobody has a drawing of the two (engineer: "just estimate it"). So no size of them is printed, and the app says that the size
+  is estimated. But the page has an exact scale: who measures the place of the handle on paper gets half height and the edge distance of the round locks,
+  which is an assumption, not a number of the maker.
+- **More than the round locks disappears.** Only lines go that are completely inside the circle of a lock. Compared line by line in all 24 real cabinets that have
+  them: 104 to 110 lines of the front, the 20 lines of their heads in the side view where the maker drew them, nothing else.
+- **Something that is no lock is taken for one.** A round lock is two circles in each other, 20 to 40 mm wide, at most 100 mm from one side of the door, and all
+  of them above each other. A hole, a cover with locks on both sides or a square isn't one. Then nothing is replaced, and the app says why.
+- **A symbol lies on something else.** Next to a glass the handle goes to the middle of what is free. The master key lock goes above a handle, the new one or the
+  maker's own, on the side where that is. All 28 real cabinets were looked at.
+- **Two front doors** have no side that opens: no master key lock there.
+- **Another cabinet is chosen later**, one that can't have them. The choice stays, and the export window says in red what is not drawn.
+- **The drawing of the cabinet doesn't load.** It is only needed in the moment of the choice, and for the file. The app says so, and nothing changes. When another
+  project is opened meanwhile, that one doesn't get the handle.
+- **A value out of a newer app**: the layout opens, it is a mistake in the list, and the page has the maker's locks.
+- **The page gets a smaller scale**, because the views are wider: not on A3 with any of the 28, on A4 by one step with four of them.
+- **Guard:** `cabinetLocks.test.ts`; 77 mistakes were planted on purpose, every one makes a test fail. By hand: 9 runs in a browser with a stand-in database.
+- **Not tested:** the real database, a real phone, a real printer.

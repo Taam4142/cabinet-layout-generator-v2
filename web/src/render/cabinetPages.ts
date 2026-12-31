@@ -5,6 +5,7 @@
  */
 import { bodyIn } from "../model/cabinet";
 import { linesOutside } from "../model/cabinetLines";
+import { withLocks } from "../model/cabinetLocks";
 import { nutsBehind, panelPlace, type InCabinet } from "../model/cabinetPanel";
 import { cabinetSheet, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
 import { unconfirmedKeys } from "../model/confirm";
@@ -57,7 +58,8 @@ function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictur
 }
 
 /** Both sheets, with frame and title block. */
-export function composeCabinetPages(model: InCabinet, library: Library, pictures: CabinetPictures, paper: Paper): CabinetPages {
+export function composeCabinetPages(layout: InCabinet, library: Library, drawn: CabinetPictures, paper: Paper): CabinetPages {
+  const { model, pictures } = withLocks(layout, drawn);
   const { h: pageW, w: pageH } = PAPER_MM[paper]; // landscape, house style
   const { project } = model, { brand, model: name } = model.cabinet.drawing;
   const { drawArea } = sheetSpec(pageW, pageH, project, "");
@@ -81,7 +83,8 @@ export function composeCabinetPages(model: InCabinet, library: Library, pictures
 }
 
 /** The same two drawings in real mm, without frame and title block. Their texts are as large as on the A3 sheets. */
-export function cabinetSvgs(model: InCabinet, library: Library, pictures: CabinetPictures): [string, string] {
+export function cabinetSvgs(layout: InCabinet, library: Library, drawn: CabinetPictures): [string, string] {
+  const { model, pictures } = withLocks(layout, drawn);
   const { drawArea } = sheetSpec(PAPER_MM.A3.h, PAPER_MM.A3.w, model.project, "");
   const sheet = sheetOf(model, library, drawArea, 1), { n, box } = sheet, edge = 2;
   const w = +((box.w + 2 * edge) * n).toFixed(2), h = +((box.h + 2 * edge) * n).toFixed(2);

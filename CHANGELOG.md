@@ -10,6 +10,14 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — a handle and a master key lock for the cabinet of a project (only admins choose them for now)
+- **One handle in place of the round locks.** Choose it on the right side, under the name of the cabinet. It is at half height of the door, and the round
+  locks are gone, also from the side. A second door keeps its own.
+- **A master key lock** at the side of the door, with the round locks or with a handle. When the door is open, only its tab on the cabinet is there.
+- **You see them on the page with the cabinet**, in PDF, PNG and SVG. "Panel only" is as before. The project keeps the choice, and its layout file too.
+- **They are symbols.** Their sizes are estimated, so no number of them is printed.
+- A cabinet that has its own handle can't get another one, and one with two front doors has no place for a master key lock. The app says so.
+
 ### Added — the size of the plate on every drawing
 - **The height and the width of the plate stand beside it**, the height at the left and the width below, in the look of the row heights. They are on the
   screen, on shared pages, and in PDF, PNG, SVG and DXF.

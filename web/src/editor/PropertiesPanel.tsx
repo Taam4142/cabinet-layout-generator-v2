@@ -24,6 +24,7 @@ import {
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
 import type { PartFields } from "../store/libraryStore";
+import CabinetLocks from "./CabinetLocks";
 import NumberInput from "./NumberInput";
 import TextInput from "./TextInput";
 import PartSelect from "./PartSelect";
@@ -262,6 +263,7 @@ export default function PropertiesPanel({
                   </span>
                 )}
               </div>
+              {model.cabinet && <CabinetLocks key={model.cabinet.drawing.id} cabinet={model.cabinet} set={onCabinet ? set : null} />}
             </>
           )}
           <h3 className={cabinet || onCabinet ? "mt" : ""}>Plate</h3>

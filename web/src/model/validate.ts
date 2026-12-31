@@ -86,6 +86,10 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     if (!problems.length && tooBig(model.plate, drawing)) {
       add("warning", "PANEL_TOO_BIG", `the panel, ${mm(plateSize.w, plateSize.h)}, is bigger than the panel of this cabinet, ${mm(own.width_mm, own.height_mm)}`, "plate");
     }
+    const { lock, master_key }: { lock?: unknown; master_key?: unknown } = model.cabinet;
+    if (![undefined, "handle"].includes(lock as string) || ![undefined, true, false].includes(master_key as boolean)) {
+      add("error", "BAD_LOCK", "this app doesn't know the lock of the cabinet, so it isn't drawn. Choose it again", "plate");
+    }
   }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---
