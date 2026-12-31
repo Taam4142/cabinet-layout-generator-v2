@@ -133,7 +133,7 @@ type Pen = (mm: number) => number;
 const dash = (on: boolean, pen: Pen) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.map(pen).join(" ")}"` : "");
 
 /** Nuts are behind the panel: thin, grey, with short dashes. mm on the paper; the same look as on the canvas. */
-const NUT = { stroke: "#6b7280", w: 0.18, dash: [0.5, 0.32] } as const;
+export const NUT = { stroke: "#6b7280", w: 0.18, dash: [0.5, 0.32] } as const;
 
 /**
  * Free labels. `dx/dy` is the label's TOP-LEFT corner — where it was dropped on the

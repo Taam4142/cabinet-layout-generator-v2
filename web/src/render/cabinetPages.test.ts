@@ -124,11 +124,12 @@ describe("the panel in the cabinet", () => {
     expect(place(650, 900)).toEqual([-25, 0]);
   });
 
-  it("the maker's own one is not drawn, what goes over its edge is", () => {
+  it("the maker's own one is not drawn. What goes over its edge is, as far as the panel of this layout doesn't hide it", () => {
     const own = "M25 50L575 50L575 850L25 850Z", nut = "M50 63A5 5 0 0 0 45 58", rim = "M20 60L580 60L580 840L20 840Z", bracket = "M10 40L40 70";
-    for (const size of [{ width_mm: 550, height_mm: 800 }, { width_mm: 300, height_mm: 500 }]) {
+    const beside = "M20 60L25 60M575 60L580 60L580 840L575 840M25 840L20 840L20 60M10 40L25 55";
+    for (const [size, seen] of [[{ width_mm: 550, height_mm: 800 }, beside], [{ width_mm: 300, height_mm: 500 }, rim + bracket]] as const) {
       const [first, second] = composeCabinetPages(layout(undefined, {}, size), LIB, { ...examplePictures(), front: own, inner: own + rim + nut + bracket }, "A3").svgs;
-      expect(first).toContain(`<path d="${rim + bracket}" fill="none"`);
+      expect(first).toContain(`<path d="${seen}" fill="none"`);
       expect(first.split(own)).toHaveLength(2); // the front keeps all of its lines
       expect(second).not.toContain(rim);
     }
@@ -190,7 +191,7 @@ describe("what the maker drew", () => {
   it("is on the sheet, view by view; a view without a picture is a plain outline", () => {
     const [first] = composeCabinetPages(layout(), LIB, { front: "M1 2L3 4", right: "M5 6L7 8" }, "A3").svgs;
     const drawn = [...first.matchAll(/<path d="([^"]*)" fill="none" stroke="#111" stroke-width="([\d.]+)"/g)];
-    expect(drawn.map((p) => p[1])).toEqual(["M1 2L3 4", "M0 0H600V901H0Z", "M0 0H600V901H0Z", "M5 6L7 8"]);
+    expect(drawn.map((p) => p[1])).toEqual(["M1 2L3 4", "M0 0L600 0L600 901L0 901Z", "M0 0L600 0L600 901L0 901Z", "M5 6L7 8"]);
     expect(drawn.map((p) => Number(p[2]) / 8)).toEqual([0.16, 0.16, 0.16, 0.12]); // mm on the paper; a side has many more lines
   });
 

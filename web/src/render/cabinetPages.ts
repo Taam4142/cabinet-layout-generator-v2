@@ -4,14 +4,15 @@
  * cabinet, fills the paper: NOT TO SCALE.)
  */
 import { bodyIn } from "../model/cabinet";
-import { linesOutside } from "../model/cabinetLines";
+import { cutOut, linesOutside } from "../model/cabinetLines";
 import { withOptions, type WithOptions } from "../model/cabinetOptions";
 import { nutsBehind, panelPlace, type InCabinet } from "../model/cabinetPanel";
 import { cabinetSheet, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
+import { rect } from "../model/cabinetSymbols";
 import { unconfirmedKeys } from "../model/confirm";
 import type { Box } from "../model/geometry";
 import { sheetSpec } from "../model/sheet";
-import type { CabinetPictures, LayoutModel, Library, ProjectMeta } from "../model/types";
+import type { CabinetPictures, CabinetView, LayoutModel, Library, ProjectMeta } from "../model/types";
 import { frameSvg, PAPER_MM, svgOpen, type Paper } from "./page";
 import { paperTags } from "./paperTags";
 import { contentHeight, contentLeft, contentWidth, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
@@ -29,38 +30,63 @@ export interface CabinetPages {
 }
 
 /** What somebody typed for SHEET stays, on both pages. */
-const numbered = (p: ProjectMeta, text: string): ProjectMeta => (p.sheet_no?.trim() ? p : { ...p, sheet_no: text });
+export const numbered = (p: ProjectMeta, text: string): ProjectMeta => (p.sheet_no?.trim() ? p : { ...p, sheet_no: text });
 
-const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): CabinetSheet =>
+export const remarkOf = ({ cabinet: { drawing: { brand, model } } }: InCabinet): string => `CABINET DRAWING: ${[brand.toUpperCase(), model].filter(Boolean).join(" ")}`;
+
+export const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): CabinetSheet =>
   cabinetSheet(model.cabinet.drawing, model.plate, area, k, unconfirmedKeys(model, library).size > 0 ? unconfirmedNote(nutsBehind(model)) : "");
 
 /** The nuts that are behind this panel. Outside of it is no place for them when the panel is drawn alone. */
-const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)
+export const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)
   .filter(({ x_mm, y_mm }) => x_mm > 0 && y_mm > 0 && x_mm < model.plate.width_mm && y_mm < model.plate.height_mm);
 
 /** The sizes beside the plate may use 3 of the 10 mm of air on each side of the area: a plate keeps the scale it had without them. */
-const panelScale = (model: LayoutModel, library: Library, area: Box): number =>
+export const panelScale = (model: LayoutModel, library: Library, area: Box): number =>
   sheetScale((n) => contentWidth(model, n) / n <= area.w + 6 && contentHeight(model, library, n) / n <= area.h + 6);
 
 /** The name of a thing in front of the panel, in its middle: capitals of 0.8 mm on the paper, if they fit. */
-const inFrontText = (text: string, { x, y, w, h }: Box, n: number): string => {
+const inFrontText = (text: string, { x, y, w, h }: Box, n: number) => {
   const em = +Math.min(0.75 * h, Math.max(16, 1.12 * n)).toFixed(2);
-  return `<text x="${x + w / 2}" y="${+(y + h / 2 + 0.358 * em).toFixed(2)}" font-size="${em}" text-anchor="middle" data-layer="TEXT">${text}</text>`;
+  return { text, x: x + w / 2, y: +(y + h / 2 + 0.358 * em).toFixed(2), em };
 };
 
-/** The views of the cabinet, with their sizes and titles. Inside, the panel of this layout takes the place of the maker's own one. */
+/** One view of the first sheet, before anybody draws it: here as SVG, in cabinetDxf.ts for the DXF. */
+export interface DrawnView {
+  view: CabinetView;
+  /** The top left corner of the cabinet itself on the paper. All the rest is in mm from there. */
+  x: number; y: number;
+  lines: string;
+  /** Inside: where the panel is, and what hides a part of it (from the corner of the panel). */
+  panel?: { x: number; y: number; covered: Box[] };
+  /** In front of all that, one after the other. Each hides what is behind its area. */
+  front: { area: Box; lines: string; name?: ReturnType<typeof inFrontText> }[];
+}
+
+/** Inside, the panel of this layout takes the place of the maker's own one, and nothing of the cabinet is drawn behind it. */
+export function drawnViews(model: InCabinet, pictures: CabinetPictures, inFront: WithOptions["inFront"], { n, views }: CabinetSheet): DrawnView[] {
+  const { drawing } = model.cabinet, { body, panel } = drawing.geometry, { x_mm, y_mm } = panelPlace(model.plate, drawing);
+  const own = { x: panel.x_mm, y: panel.y_mm, w: panel.width_mm, h: panel.height_mm }, place = { x: x_mm, y: y_mm, w: model.plate.width_mm, h: model.plate.height_mm };
+  return views.map(({ view, x, y }) => {
+    const { width_mm: w, height_mm: h } = bodyIn(view, body), lines = pictures[view] ?? rect(0, 0, w, h);
+    const front = (inFront[view] ?? []).map(({ text, ...f }) => ({ ...f, ...(text && { name: inFrontText(text, f.area, n) }) }));
+    if (view !== "inner") return { view, x, y, lines, front };
+    const covered = front.map(({ area: a }) => ({ ...a, x: a.x - x_mm, y: a.y - y_mm }));
+    return { view, x, y, lines: cutOut(linesOutside(lines, own), place), panel: { x: x_mm, y: y_mm, covered }, front };
+  });
+}
+
+/** The views of the cabinet, with their sizes and titles. */
 function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictures, inFront: WithOptions["inFront"], sheet: CabinetSheet): string {
-  const { n } = sheet, { drawing } = model.cabinet, { body, panel } = drawing.geometry, at = panelPlace(model.plate, drawing);
-  const own = { x: panel.x_mm, y: panel.y_mm, w: panel.width_mm, h: panel.height_mm };
-  const views = sheet.views.map(({ view, x, y }) => {
-    const { width_mm: w, height_mm: h } = bodyIn(view, body), inside = view === "inner";
-    const lines = pictures[view] ?? `M0 0H${w}V${h}H0Z`, line = view === "left" || view === "right" ? SIDE_LINE : CABINET_LINE, front = inFront[view] ?? [];
+  const { n } = sheet;
+  const views = drawnViews(model, pictures, inFront, sheet).map(({ view, x, y, lines, panel, front }) => {
+    const line = view === "left" || view === "right" ? SIDE_LINE : CABINET_LINE;
     const draw = (d: string) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${+(line * n).toFixed(3)}" stroke-linejoin="round"/>`;
-    const covered = front.map(({ area: a }) => ({ ...a, x: a.x - at.x_mm, y: a.y - at.y_mm }));
     return `<g transform="translate(${x} ${y}) scale(${1 / n})">`
-      + draw(inside ? linesOutside(lines, own) : lines)
-      + (inside ? `<g transform="translate(${at.x_mm} ${at.y_mm})">${renderPlateBody(model, library, { tags: false, margins: false, n, nuts: nutsBehind(model), covered })}</g>` : "")
-      + front.map(({ area: a, lines: d, text }) => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#fff"/>${draw(d)}${text ? inFrontText(text, a, n) : ""}`).join("")
+      + draw(lines)
+      + (panel ? `<g transform="translate(${panel.x} ${panel.y})">${renderPlateBody(model, library, { tags: false, margins: false, n, nuts: nutsBehind(model), covered: panel.covered })}</g>` : "")
+      + front.map(({ area: a, lines: d, name: t }) => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#fff"/>${draw(d)}`
+        + (t ? `<text x="${t.x}" y="${t.y}" font-size="${t.em}" text-anchor="middle" data-layer="TEXT">${t.text}</text>` : "")).join("")
       + `</g>`;
   });
   return views.join("") + frameSvg(sheet.lines, sheet.texts);
@@ -70,7 +96,7 @@ function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictur
 export function composeCabinetPages(layout: InCabinet, library: Library, drawn: CabinetPictures, paper: Paper): CabinetPages {
   const { model, pictures, inFront } = withOptions(layout, drawn);
   const { h: pageW, w: pageH } = PAPER_MM[paper]; // landscape, house style
-  const { project } = model, { brand, model: name } = model.cabinet.drawing;
+  const { project } = model;
   const { drawArea } = sheetSpec(pageW, pageH, project, "");
   const page = (no: string, n: number, remark: string, body: string) => {
     const frame = sheetSpec(pageW, pageH, numbered(project, no), `1:${n}`, remark);
@@ -84,7 +110,7 @@ export function composeCabinetPages(layout: InCabinet, library: Library, drawn: 
   const panel = renderPlateBody(model, library, { tags: false, n, nuts: nutsOnPanel(model) }) + paperTags(model, library, 1 / n);
   return {
     svgs: [
-      page("1 OF 2", first.n, `CABINET DRAWING: ${[brand.toUpperCase(), name].filter(Boolean).join(" ")}`, cabinetBody(model, library, pictures, inFront, first)),
+      page("1 OF 2", first.n, remarkOf(model), cabinetBody(model, library, pictures, inFront, first)),
       page("2 OF 2", n, "", `<g transform="translate(${x} ${y}) scale(${1 / n})">${panel}</g>`),
     ],
     scales: [first.n, n], pageW, pageH,

@@ -81,7 +81,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 5b, the size of the plate beside it** — DONE (2026-12-31): on the screen, on shared pages and in all files, for everybody (RISK_REVIEW R6-37).
 - ✅ **Step 5c, options of a cabinet** — DONE (2026-12-31): side of the lock, handle, master key lock, limit switch and lamp for each project (admins), in one
   window with a picture, and on the page with the cabinet (RISK_REVIEW R6-38).
-- Next: the same in DXF, with the scale and the places of `model/cabinetSheet.ts`, and what `withOptions` gives back. Each step can go live alone.
+- ✅ **Step 6, the panel in its cabinet as DXF** — DONE (2026-12-31): one file in real size with the tabs CABINET, PANEL and BOM, the same scales and places as in
+  the PDF (admins, projects with a cabinet). "Panel only" is as before (RISK_REVIEW R6-39).
+- Next: a tab on the screen that shows the cabinet. Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

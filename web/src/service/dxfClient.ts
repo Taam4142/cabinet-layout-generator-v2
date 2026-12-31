@@ -14,6 +14,7 @@ import { sizeUnconfirmed } from "../model/confirm";
 import { marks } from "../model/marks";
 import { fileStem } from "../model/filename";
 import { Plain, SIGN_IN_AGAIN } from "../lib/why";
+import type { CabinetDxf } from "../render/cabinetDxf";
 
 /** Bearer header when signed in; empty when offline/local (service is open then). */
 async function authHeader(): Promise<Record<string, string>> {
@@ -100,12 +101,8 @@ function triggerDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Assemble + download a .dxf for the given model. Throws on failure. */
-export async function exportDxf(
-  model: LayoutModel,
-  library: Library,
-  scale: DxfScale,
-): Promise<void> {
+/** What the service gets for a .dxf. `cabinet`: the panel in its cabinet, always in real size. */
+export function dxfRequest(model: LayoutModel, library: Library, scale: DxfScale, cabinet?: CabinetDxf) {
   // The service only needs size + source + block_ref; drop the (large) inline SVG.
   const leanLibrary = Object.fromEntries(
     Object.entries(library).map(([k, v]) => {
@@ -124,13 +121,20 @@ export async function exportDxf(
     qty: r.qty,
     confirm: r.confirm,
   }));
+  // what can't be drawn: the service only draws these red boxes, it doesn't work them out again
+  return { model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library), ...(cabinet && { cabinet }) };
+}
+
+/** Assemble + download a .dxf for the given model. Throws on failure. */
+export async function exportDxf(model: LayoutModel, library: Library, scale: DxfScale, cabinet?: CabinetDxf): Promise<void> {
   const res = await ask(`/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    // what can't be drawn: the service only draws these red boxes, it doesn't work them out again
-    body: JSON.stringify({ model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library) }),
+    body: JSON.stringify(dxfRequest(model, library, scale, cabinet)),
   }).catch((e: Plain) => { throw new Plain(withPartName(e.message, library)); });
   const blob = await res.blob();
+  // a service from before this step draws the panel alone, and says nothing about it
+  if (cabinet && !(await blob.text()).includes("CABINET_FRONT")) throw new Plain("The DXF service can't draw the cabinet yet: its new version is still starting. Try again in a few minutes.");
   triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);
 }
 

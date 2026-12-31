@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 import dxf_build
 import dxf_cabinet
+import dxf_in_cabinet
 import dxf_upload
 import store
 from auth import require_user, access_list_answers, auth_enabled, require_auth_configured
@@ -159,6 +160,8 @@ class ExportRequest(BaseModel):
     bom: list[dict[str, Any]] | None = None
     # red boxes for what can't be drawn, laid out by the web (model/marks.ts); optional too
     marks: list[dict[str, Any]] | None = None
+    # the panel in its cabinet: what is drawn where, worked out by the web (render/cabinetDxf.ts). Always in real size.
+    cabinet: dict[str, Any] | None = None
 
 
 def _safe_filename(name: str) -> str:
@@ -171,8 +174,11 @@ def _safe_filename(name: str) -> str:
 def export(req: ExportRequest, _user: str | None = Depends(require_user)) -> Response:
     if req.scale not in (1.0, 0.01):
         raise HTTPException(400, "scale must be 1.0 (1:1) or 0.01 (1:100).")
+    if req.cabinet and req.scale != 1.0:
+        raise HTTPException(400, "A drawing with the cabinet is always in real size (1:1).")
     try:
-        doc = dxf_build.assemble(req.model, req.library, req.scale, req.bom, req.marks)
+        doc = (dxf_in_cabinet.assemble(req.model, req.library, req.cabinet, req.bom, req.marks) if req.cabinet
+               else dxf_build.assemble(req.model, req.library, req.scale, req.bom, req.marks))
         buf = io.StringIO()
         doc.write(buf)
         data = buf.getvalue().encode("utf-8")

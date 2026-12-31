@@ -7,10 +7,10 @@ import type { LayoutModel } from "../model/types";
 import type { useAuth } from "../auth/AuthContext";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { timeAgo } from "../lib/timeAgo";
+import type { ExportFile } from "./ExportModal";
 import { clampZoom } from "./zoom";
 import Menu from "./Menu";
 import TextInput from "./TextInput";
-import type { FileType } from "../export/inBrowser";
 import type { DxfScale } from "../service/dxfClient";
 import type { Paper } from "../render/page";
 import type { Status } from "../store/useCloudProjects";
@@ -62,8 +62,7 @@ interface Props {
   onCheckSvc: () => void;
   onDxfScale: (s: DxfScale) => void;
   onPaper: (p: Paper) => void;
-  onExportDxf: () => void;
-  onDrawing: (file: FileType) => void;
+  onDrawing: (file: ExportFile) => void;
   onBom: () => void;
 }
 
@@ -72,7 +71,7 @@ export default function Toolbar({
   zoom, alignEnabled, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
-  onExportDxf, onDrawing, onBom,
+  onDrawing, onBom,
 }: Props) {
   return (
     <header className="topbar">
@@ -181,7 +180,7 @@ export default function Toolbar({
               <option value="1:1">1:1</option><option value="1:100">1:100</option>
             </select>
           </label>
-          <button type="button" disabled={busy} onClick={onExportDxf}>Export DXF</button>
+          <button type="button" disabled={busy} onClick={() => onDrawing("DXF")}>Export DXF</button>
           <label className="field">Paper
             <select value={paper} onChange={(e) => onPaper(e.target.value as Paper)}>
               <option value="A4">A4</option><option value="A3">A3</option>

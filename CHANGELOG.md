@@ -10,6 +10,20 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — the panel in its cabinet, as DXF (only admins see it for now)
+The sixth step.
+- **Export DXF of a project with a cabinet asks first: "Panel only" or "Panel in cabinet"**, in the same window as PDF, PNG and SVG. "Panel only" gives the
+  same file as before, at 1:1 or 1:100. Projects without a cabinet give their file at once, and so do all projects for members.
+- **"Panel in cabinet" is one file in real size.** The views of the cabinet stand left of the panel, on the same ground, with their titles and sizes, and with
+  the options of the project.
+- **Three tabs: CABINET, PANEL and BOM.** The first two are the sheets of the PDF on A3: the same scales, and everything in the same place.
+- **Each view is a block**, so you can move it as a whole. The panel in the cabinet is one block, too: a program that counts blocks finds every part once.
+- **They are real CAD lines:** circles are circles, and nothing of the cabinet is hidden behind the panel. Only a lamp and a limit switch cover what is
+  behind them.
+- **Layers of their own:** `CABINET` for its lines, `NUTS` for the nuts. All lines of this file are thin on paper, as in the PDF.
+- **Thai names are in Tahoma** in this file, because Arial has no Thai letters.
+- **When the file opens, you see all of it.** The frames of the windows in the tabs are not printed.
+
 ### Added — options for the cabinet of a project (only admins choose them for now)
 - **Options…** under the name of the cabinet opens a window with a picture that changes at once. Nothing counts before "Use this", and one Undo takes all of
   it back.
@@ -18,7 +32,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **A master key lock** below the handle, above it, or at the height that you type. When the door is open, only its tab on the cabinet is there.
 - **A limit switch**, at the top on the side of the lock, and **an LED lamp**, at the top in the middle. The width of the cabinet decides which one: LED T8 of
   600 mm from 630 mm on, LED T5 of 300 mm below.
-- **You see them on the page with the cabinet**, in PDF, PNG and SVG. "Panel only" is as before. The project keeps the options, and its layout file too.
+- **You see them on the page with the cabinet**, in every file. "Panel only" is as before. The project keeps the options, and its layout file too.
 - **They are symbols.** No size of them is printed.
 - What a cabinet can't have is grey, and the window says why: a second handle, for example, or another side when a warning light stands beside it.
 
@@ -33,7 +47,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **On a shared page the zoom buttons don't lie on the drawing any more**, which hid the width on a phone.
 
 ### Added — the panel in its cabinet, as PDF, PNG and SVG (only admins see it for now)
-The fifth step. DXF comes next.
+The fifth step. DXF is the sixth one, see above.
 - **PDF, PNG and SVG of a project with a cabinet ask first: "Panel only" or "Panel in cabinet"**, with a small picture of every page, the file type, the
   paper and the scales. Your last choice stays. Projects without a cabinet give their file at once, as before, and so do all projects for members.
 - **"Panel in cabinet" is two sheets.** The first one shows the cabinet: Front, Inner if it has a second door, Plate with your panel, and Side, with
@@ -43,7 +57,7 @@ The fifth step. DXF comes next.
   measure on the paper, if it is printed in actual size.
 - **The nuts behind the panel are on both sheets**, thin and grey with short dashes. REMARK names the cabinet. An empty SHEET becomes 1 OF 2 and 2 OF 2,
   and what you typed there stays.
-- **"Panel only" gives the same files as before.** So do DXF, the parts list and share links.
+- **"Panel only" gives the same files as before.** So do the parts list and share links.
 - **The views have the same names everywhere: Front, Inner, Plate, Side.** In the windows of the cabinets, "Second door" is Inner now, and "Inside" is Plate.
 
 ### Added — a cabinet for each project (only admins choose it for now)
