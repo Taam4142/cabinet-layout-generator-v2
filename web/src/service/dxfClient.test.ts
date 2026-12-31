@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SIGN_IN_AGAIN } from "../lib/why";
+import { newModel } from "../model/factory";
 import type { Library } from "../model/types";
-import { readCabinet, Refused, refusal, uploadDxf, withPartName } from "./dxfClient";
+import type { CabinetDxf } from "../render/cabinetDxf";
+import { exportDxf, readCabinet, Refused, refusal, uploadDxf, withPartName } from "./dxfClient";
 
 vi.mock("../lib/supabaseClient", () => ({ accessToken: async () => "my-token" }));
 const detail = (text: string) => JSON.stringify({ detail: text });
@@ -48,6 +50,42 @@ describe("what the DXF service answers, in words for people", () => {
     it("no service at all: what still works", async () => {
       vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
       await expect(readCabinet(new File([], "a.dxf"))).rejects.toThrow(/DXF service/);
+    });
+  });
+
+  describe("a layout as .dxf", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const layout = newModel("Pump house"), cabinet = { sheets: [] } as unknown as CabinetDxf;
+    const service = (file: string) => {
+      const sent = vi.fn(async (..._: Parameters<typeof fetch>) => new Response(file)), link = { download: "", click: vi.fn(), remove: () => {} };
+      vi.stubGlobal("fetch", sent);
+      vi.stubGlobal("document", { createElement: () => link, body: { appendChild: () => {} } });
+      return { link, asked: () => JSON.parse(sent.mock.calls[0][1]!.body as string) as Record<string, unknown> };
+    };
+
+    it("with its cabinet: what is drawn where goes along, in real size", async () => {
+      const { link, asked } = service("BLOCK\nCABINET_FRONT\n");
+      await exportDxf(layout, {}, "1:1", cabinet);
+      expect(asked()).toMatchObject({ scale: 1, cabinet, bom: [], marks: [] });
+      expect([link.download, link.click.mock.calls.length]).toEqual(["Pump_house.dxf", 1]);
+    });
+    it("only the panel: as ever", async () => {
+      const { link, asked } = service("BLOCK\n");
+      await exportDxf(layout, {}, "1:100");
+      expect(asked()).not.toHaveProperty("cabinet");
+      expect([asked().scale, link.click.mock.calls.length]).toEqual([0.01, 1]);
+    });
+    it("the picture of a part stays here, and what can't be drawn goes along as a red box", async () => {
+      const { asked } = service(""), gone = { id: "k1", lib_key: "gone", tag: "K1", x_mm: 100, y_mm: 100, rot_deg: 0, gap_before_mm: 0.1, clearance_to_duct_mm: 3, group_id: null, locked: false } as const;
+      await exportDxf({ ...layout, elements: [gone] }, { plc: { lib_key: "plc", source: "dxf", name: "PLC", width_mm: 70, height_mm: 100, block_ref: "b", svg_ref: "<svg/>" } }, "1:1");
+      expect(asked().library).toEqual({ plc: expect.objectContaining({ block_ref: "b", confirm: false }) });
+      expect(JSON.stringify(asked())).not.toContain("<svg/>");
+      expect(asked().marks).toHaveLength(1);
+    });
+    it("a service that doesn't know cabinets yet gives the panel alone: no file, and people are told", async () => {
+      const { link } = service("BLOCK\n");
+      await expect(exportDxf(layout, {}, "1:1", cabinet)).rejects.toThrow("The DXF service can't draw the cabinet yet: its new version is still starting. Try again in a few minutes.");
+      expect(link.click).not.toHaveBeenCalled();
     });
   });
 

@@ -50,7 +50,7 @@ import WelcomeModal from "./editor/WelcomeModal";
 import CabinetsModal from "./editor/CabinetsModal";
 import CabinetOptionsModal from "./editor/CabinetOptionsModal";
 import ChooseCabinetModal from "./editor/ChooseCabinetModal";
-import ExportModal from "./editor/ExportModal";
+import ExportModal, { type ExportFile } from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
@@ -58,7 +58,8 @@ import { toFreeSpot } from "./model/spot";
 import { resizePlate, resizePlateWithDucts } from "./model/plate";
 import { exportDxf, uploadDxf, ping, Refused, type DxfScale } from "./service/dxfClient";
 import { NO_UPLOAD, next, notAdded, queue, stop, type Upload } from "./editor/partFiles";
-import { downloadInCabinet, downloadSvg, downloadPng, downloadPdf, type FileType } from "./export/inBrowser";
+import { downloadInCabinet, downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
+import { cabinetDxf } from "./render/cabinetDxf";
 import { downloadBundle } from "./export/bundle";
 import type { Paper } from "./render/page";
 import "./App.css";
@@ -368,8 +369,8 @@ export default function App() {
   }
 
   // with a cabinet, a window asks first what the file should show (for admins only, until everything about cabinets is there)
-  const [exporting, setExporting] = useState<{ open: boolean; file: FileType; cabinet: boolean }>({ open: false, file: "PDF", cabinet: true });
-  function startExport(file: FileType) {
+  const [exporting, setExporting] = useState<{ open: boolean; file: ExportFile; cabinet: boolean }>({ open: false, file: "PDF", cabinet: true });
+  function startExport(file: ExportFile) {
     if (openCabinets && inCabinet(model)) chooseExport({ open: true, file });
     else void makeDrawing(file, false);
   }
@@ -378,13 +379,13 @@ export default function App() {
     setExporting((e) => ({ ...e, ...choice }));
     setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
   }
-  const makeDrawing = (file: FileType, withCabinet: boolean) => make(file, async () => {
-    if (!withCabinet || !inCabinet(model)) return { PDF: downloadPdf, PNG: downloadPng, SVG: downloadSvg }[file](model, library, paper);
+  const waking = svc === "online" ? undefined : "Waking the DXF service, up to a minute"; // it sleeps when nobody uses it
+  const makeDrawing = (file: ExportFile, withCabinet: boolean) => make(file, async () => {
+    if (!withCabinet || !inCabinet(model)) return file === "DXF" ? exportDxf(model, library, dxfScale) : { PDF: downloadPdf, PNG: downloadPng, SVG: downloadSvg }[file](model, library, paper);
     const pictures = await picturesOf(model.cabinet.drawing.id);
     if (!pictures) throw new Plain("The drawing of the cabinet didn't load. Check your internet connection and try again.");
-    return downloadInCabinet(file, model, library, pictures, paper);
-  });
-  const waking = svc === "online" ? undefined : "Waking the DXF service, up to a minute"; // it sleeps when nobody uses it
+    return file === "DXF" ? exportDxf(model, library, "1:1", cabinetDxf(model, library, pictures)) : downloadInCabinet(file, model, library, pictures, paper);
+  }, file === "DXF" ? waking : undefined);
   const busy = status.kind === "busy";
   const problem = status.kind === "error" ? status.message : null; // a window in front hides the top bar, so it shows it too
 
@@ -545,7 +546,6 @@ export default function App() {
         onUndo={undo} onRedo={redo} onZoom={setZoom} onFit={() => setFitNonce((n) => n + 1)}
         onAlign={setAlignEnabled} onCheckSvc={checkSvc}
         onDxfScale={setDxfScale} onPaper={setPaper}
-        onExportDxf={() => make("DXF", () => exportDxf(model, library, dxfScale), waking)}
         onDrawing={startExport}
         onBom={() => setShowBom(true)}
       />
@@ -668,8 +668,9 @@ export default function App() {
       )}
 
       {exporting.open && inCabinet(model) && (
-        <ExportModal model={model} library={library} file={exporting.file} paper={paper} cabinet={exporting.cabinet} busy={busy} problem={problem}
-          onChange={({ paper: size, ...choice }) => { if (size) setPaper(size); chooseExport(choice); }}
+        <ExportModal model={model} library={library} file={exporting.file} paper={paper} dxfScale={dxfScale} cabinet={exporting.cabinet}
+          doing={status.kind === "busy" ? status.label : ""} problem={problem}
+          onChange={({ paper: size, dxfScale: scale, ...choice }) => { if (size) setPaper(size); if (scale) setDxfScale(scale); chooseExport(choice); }}
           onExport={async () => { if (await makeDrawing(exporting.file, exporting.cabinet)) chooseExport({ open: false }); }}
           onClose={() => chooseExport({ open: false })} />
       )}

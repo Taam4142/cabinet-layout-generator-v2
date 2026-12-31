@@ -922,8 +922,8 @@ should show.
 - **Somebody measures on the paper and gets a wrong size.** Both sheets have an exact standard scale, only six of them, and the SCALE cell says which. In
   finished PDFs the line with the number 800 is 800 / n long. "Panel only" fills the paper and stays NOT TO SCALE. A printer that shrinks the page to its
   margins spoils this, and the app can't see that: print in actual size.
-- **PDF and DXF show different scales.** The plan of the sheet (scale, views, lines, texts in mm of paper) comes out of one function. The DXF will get the
-  same plan, not a second copy of the rules.
+- **PDF and DXF show different scales.** The plan of the sheet (scale, views, lines, texts in mm of paper) comes out of one function. The DXF gets the
+  same plan, not a second copy of the rules (R6-39).
 - **Views run into each other, or off the paper.** Each view gets the room that its picture needs, with a roof, a lamp, an open door, a title that is wider
   than the view, and a panel that is bigger than its cabinet. The largest scale that fits is taken; 1:50 and smaller only when 1:20 doesn't fit. Tested with 750
   invented sheets; all 28 real cabinets were looked at on both papers. A part that is off the plate can lie on a title, as it can lie on the
@@ -994,3 +994,33 @@ gives back the very same pictures. `CabinetOptionsModal` is the window for it.
 - **Guard:** `cabinetOptions.test.ts`, `cabinetLines.test.ts`; 157 mistakes were planted on purpose, every one makes a test fail. By hand: 9 runs in a browser with a stand-in database;
   all 28 real cabinets were looked at with every option, on both sides.
 - **Not tested:** the real database, a real phone, a real printer.
+
+## R6-39. The panel in its cabinet as DXF: what could go wrong — ✅ BUILT (2026-12-31)
+`render/cabinetDxf.ts` says what is drawn where, in real mm; `service/dxf_in_cabinet.py` draws it and works nothing out. The panel itself is drawn by the
+same code as ever (`dxf_build.py`), which got a few openings for it: no tags, other sizes beside the plate, a line under it.
+- **"Panel only" changes.** It must not, by one line. 24 files of the version before and of this one were compared line by line, at both scales: only time
+  stamps differ. In the browser the file out of the window is the one that comes without a cabinet.
+- **PDF and DXF differ.** Both come out of the same functions (`cabinetSheet`, `drawnViews`, `withOptions`). For all 28 real cabinets, with no option and with
+  all of them on both sides, the sheets were compared as pictures: every line of the PDF is in the DXF, at most 0.3 mm away, and the other way round. The one line
+  more was the edge of a plate behind parts that hang over it: a DXF has no white areas. Two things are as ever in the DXF: the text on a wire duct is larger, and the
+  sizes beside the panel have slashes instead of arrows.
+- **Web and service don't fit together** after one of them changed. The service tests its DXF with a request that the web wrote (`cabinetDxf.example.json`), and a test of the web
+  fails when that request is not up to date any more.
+- **The web is newer than the service.** The site is live in a minute, the service some minutes later. The old one doesn't know the cabinet and would give the panel alone,
+  without a word. The web looks into the file, and says "its new version is still starting" instead of saving it.
+- **Lines behind the panel come out** when somebody takes the drawing apart. On paper a white area hid them, in a DXF every line is there. So they are cut at the
+  edge of the panel (`cutOut`), for the PDF, too. Checked with 16,557 real lines and 6,000 invented ones, point by point, and all pages of the PDF look as before.
+- **A lamp in front of a part.** Blocks can't be cut, so lamp and switch lie on a mask (`WIPEOUT`), as labelled stoppers do. A program that ignores masks shows
+  the wire duct through the lamp. Nothing is wrong or missing then.
+- **Parts are counted twice**, because the panel is in the file twice. The one in the cabinet is a block in a block. The parts list doesn't come from the drawing.
+- **Circles become many short lines, or their middle is lost.** A cabinet is stored with exact quarters of circles. They become circles and polylines with
+  arcs again, so CAD finds every middle.
+- **One black spot on paper.** A side view has up to 15,879 lines. All lines of this file have a width of 0.09 to 0.18 mm, also those of uploaded parts, as in the PDF.
+  A plot style of the office that sets widths by colour wins over it.
+- **Dashes that a CAD program stretches.** Nuts and sizes that nobody confirmed have real short lines, not a CAD line type.
+- **Thai letters as empty boxes.** Arial has none. Texts with Thai letters are in Tahoma, which is on every Windows. "Panel only" keeps Arial, as before.
+- **Too big or too slow.** The largest real cabinet: 1 MB to the service, 1.3 seconds of work, 34 MB of memory more, a file of 3.7 MB.
+- **A cabinet whose lines nobody can read** (made by hand, or by another program): the export stops and says so. Never half a drawing.
+- **Guard:** `cabinetDxf.test.ts`, `cabinetLines.test.ts`, `dxfClient.test.ts`, `service/test_in_cabinet.py`; 161 mistakes were planted on purpose in the web and in the service, every one makes a
+  test fail. By hand: 12 runs through the window in a browser with a stand-in database and a service of its own.
+- **Not tested:** GstarCAD (the engineer opens a file before this goes live), a plot, the real database.

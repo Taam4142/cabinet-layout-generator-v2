@@ -67,7 +67,7 @@ DESIGNER_X1, DESIGNER_X2, DESIGNER_Y2 = 283.27, 343.99, 288.57
 CLIENT_SPLIT_Y = 278.62
 STRIP_Y1, STRIP_LABEL_Y = 288.57, 291.03
 STRIP_COLS = [283.27, 313.63, 343.99, 395.82, 413.09, 420.0]
-H_LABEL, H_REVVAL, H_TITLE, H_TITLE2, H_CELLVAL, H_SHEETVAL = 1.28, 1.02, 1.88, 1.65, 2.13, 1.88
+H_LABEL, H_REVVAL, H_TITLE, H_TITLE2, H_CELLVAL, H_SHEETVAL, H_REMARK = 1.28, 1.02, 1.88, 1.65, 2.13, 1.88, 2.0
 # standard plot scales 1:N — the smallest N that fits the draw area is chosen
 STD_SCALES = [1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100]
 
@@ -242,20 +242,21 @@ def rotated_footprint(w: float, h: float, rot_deg: float) -> tuple[float, float]
     return w * c + h * s, w * s + h * c
 
 
-def dashed_side(p: tuple[float, float], q: tuple[float, float]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+def dashed_side(p: tuple[float, float], q: tuple[float, float], size: float = 1.0) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     """The dashes along one side, as real lines, with a dash at both ends so corners stay
     closed. Not a CAD linetype: those stretch with LTSCALE, the viewport and the insert
     scale, so an unconfirmed part could look solid on one sheet and dotted on the next."""
     length = math.dist(p, q)
     if length <= 0:
         return []
-    n = max(1, round((length + UNCONFIRMED_GAP_MM) / (UNCONFIRMED_DASH_MM + UNCONFIRMED_GAP_MM)))
-    dash = (length - (n - 1) * UNCONFIRMED_GAP_MM) / n
+    gap = UNCONFIRMED_GAP_MM * size
+    n = max(1, round((length + gap) / (UNCONFIRMED_DASH_MM * size + gap)))
+    dash = (length - (n - 1) * gap) / n
 
     def at(d: float) -> tuple[float, float]:
         return (p[0] + (q[0] - p[0]) * d / length, p[1] + (q[1] - p[1]) * d / length)
 
-    starts = [i * (dash + UNCONFIRMED_GAP_MM) for i in range(n)]
+    starts = [i * (dash + gap) for i in range(n)]
     return [(at(s), at(s + dash)) for s in starts]
 
 
@@ -311,6 +312,11 @@ class DxfAssembler:
         for g in model.get("groups", []):
             placed += [g.get("lib_key"), g.get("cap_start_key"), g.get("cap_end_key")]
         self.has_unconfirmed = any((library.get(k) or {}).get("confirm") for k in placed if k)
+        # what is different when the panel is drawn in its cabinet (dxf_in_cabinet.py)
+        self.size, self.dash = 1.0, 1.0  # of the sizes beside the plate, and of the dashes
+        self.note = UNCONFIRMED_NOTE if self.has_unconfirmed else ""
+        self.tags = True
+        self.covered: list[dict[str, float]] = []  # by something in front: a duct has no text there
         self.doc = ezdxf.new("R2018", setup=True)
         self.doc.units = ezdxf.units.MM
         for name, color in LAYERS.items():
@@ -344,14 +350,18 @@ class DxfAssembler:
             dxfattribs={"layer": layer},
         )
 
+    def _style(self, _text: str) -> str:
+        return TEXT_STYLE
+
     def _text(self, s: str, cx_mm: float, cy_top_mm: float, height_mm: float,
               rot_deg: float = 0, layer: str = "TEXT",
-              align: ezdxf.enums.TextEntityAlignment = ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER) -> None:
+              align: ezdxf.enums.TextEntityAlignment = ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER,
+              style: str | None = None) -> None:
         """Text at an EDITOR position and angle (clockwise, like everything the model holds)."""
         x, y = self._to_dxf(cx_mm, cy_top_mm)
         t = self.msp.add_text(
             s, dxfattribs={"layer": layer, "height": self._s(height_mm),
-                           "style": TEXT_STYLE, "rotation": self._dxf_angle(rot_deg)},
+                           "style": style or self._style(s), "rotation": self._dxf_angle(rot_deg)},
         )
         t.set_placement((x, y), align=align)
 
@@ -370,38 +380,38 @@ class DxfAssembler:
         )
         if len(horiz) < 2:
             return
-        W = float(self.model["plate"]["width_mm"])
-        dim_x = W + 40
+        W, k = float(self.model["plate"]["width_mm"]), self.size
+        dim_x = W + 40 * k
         ml = ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT
         for a, b in zip(horiz, horiz[1:]):
             top_y = float(a["y_mm"]) + float(a["width_mm"])
             bottom_y = float(b["y_mm"])
             value = round(bottom_y - top_y, 1)
-            self._line(W, top_y, dim_x + 8, top_y)          # extension lines
-            self._line(W, bottom_y, dim_x + 8, bottom_y)
+            self._line(W, top_y, dim_x + 8 * k, top_y)      # extension lines
+            self._line(W, bottom_y, dim_x + 8 * k, bottom_y)
             self._line(dim_x, top_y, dim_x, bottom_y)        # dimension line
-            self._line(dim_x - 3, top_y + 3, dim_x + 3, top_y - 3)      # ticks
-            self._line(dim_x - 3, bottom_y + 3, dim_x + 3, bottom_y - 3)
-            self._text(_num(value), dim_x + 12, (top_y + bottom_y) / 2, 16, align=ml)
+            for y in (top_y, bottom_y):
+                self._line(dim_x - 3 * k, y + 3 * k, dim_x + 3 * k, y - 3 * k)  # ticks
+            self._text(_num(value), dim_x + 12 * k, (top_y + bottom_y) / 2, 16 * k, align=ml)
 
     # ----- the size of the plate (left and below): web/src/model/plateDims.ts -----
 
     def _plate_dims(self) -> None:
-        w, h = float(self.model["plate"]["width_mm"]), self.plate_h
+        w, h, k = float(self.model["plate"]["width_mm"]), self.plate_h, self.size
         if w <= 0 or h <= 0:
             return
         on_line = ezdxf.enums.TextEntityAlignment.CENTER  # the number stands on this point, like in the SVG
-        left, below = -24.0, h + 24
+        left, below = -24 * k, h + 24 * k
         for y in (0.0, h):
-            self._line(0, y, left - 4, y)                    # extension lines
-            self._line(left - 3, y + 3, left + 3, y - 3)     # ticks
-        self._line(left, 0, left, h)                         # dimension line
-        self._text(_num(round(h, 2)), left - 4, h / 2, 16, -90, align=on_line)
+            self._line(0, y, left - 4 * k, y)                                # extension lines
+            self._line(left - 3 * k, y + 3 * k, left + 3 * k, y - 3 * k)     # ticks
+        self._line(left, 0, left, h)                                         # dimension line
+        self._text(_num(round(h, 2)), left - 4 * k, h / 2, 16 * k, -90, align=on_line)
         for x in (0.0, w):
-            self._line(x, h, x, below + 4)
-            self._line(x - 3, below + 3, x + 3, below - 3)
+            self._line(x, h, x, below + 4 * k)
+            self._line(x - 3 * k, below + 3 * k, x + 3 * k, below - 3 * k)
         self._line(0, below, w, below)
-        self._text(_num(round(w, 2)), w / 2, below - 4, 16, align=on_line)
+        self._text(_num(round(w, 2)), w / 2, below - 4 * k, 16 * k, align=on_line)
 
     # ----- parts -----
 
@@ -453,7 +463,7 @@ class DxfAssembler:
             attribs = {"layer": "EQUIP", "color": MONO}
             if dashed:
                 for p, q in zip(corners, corners[1:]):
-                    for a, b in dashed_side(p, q):
+                    for a, b in dashed_side(p, q, self.dash):
                         blk.add_line(a, b, dxfattribs=attribs)
             else:
                 blk.add_lwpolyline(corners, dxfattribs=attribs)
@@ -516,7 +526,7 @@ class DxfAssembler:
             self._wipeout(x, y_top, fw, fh)
 
         tag = el.get("tag")
-        if tag:
+        if tag and self.tags:
             if item.get("label_plate"):
                 # marker plate: tag centered + vertical, fit to the plate so a long
                 # label stays inside it (length fits the height, glyph fits the width)
@@ -590,7 +600,7 @@ class DxfAssembler:
         for i in range(int(count)):
             self._place_block(block_name, w, h, x, y_top, rot)
             # auto-number each member in place (so a set is tagged without exploding)
-            if tag_start:
+            if tag_start and self.tags:
                 tag = _step_tag(str(tag_start), i * tag_step)
                 self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, item.get("band")), align=bc)
             x += fw + gap
@@ -606,8 +616,11 @@ class DxfAssembler:
         self._rect(float(d["x_mm"]), float(d["y_mm"]), w, h, "DUCT")
         # label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of thickness
         label = f"WIRE DUCT {_num(d['width_mm'])}X{_num(d['label_h_mm'])} MM"
-        self._text(label, float(d["x_mm"]) + w / 2, float(d["y_mm"]) + h / 2,
-                   float(d["width_mm"]) * 0.6, rot_deg=0 if horizontal else VERTICAL_TEXT_DEG)
+        cx, cy, high = float(d["x_mm"]) + w / 2, float(d["y_mm"]) + h / 2, float(d["width_mm"]) * 0.6
+        long = 0.62 * len(label) * high / ARIAL_CAP_PER_EM
+        dx, dy = (long / 2, high / 2) if horizontal else (high / 2, long / 2)
+        if not any(c["x"] < cx + dx and c["x"] + c["w"] > cx - dx and c["y"] < cy + dy and c["y"] + c["h"] > cy - dy for c in self.covered):
+            self._text(label, cx, cy, high, rot_deg=0 if horizontal else VERTICAL_TEXT_DEG)
 
     def _place_label(self, l: dict[str, Any]) -> None:
         kind, ref = l["anchor"].split(":")
@@ -649,11 +662,13 @@ class DxfAssembler:
         h = paper_h - (SHEET_MARGIN_TOP + SHEET_BAND_MM) * ky - 2 * SHEET_PAD_MM
         return (x, y, w, h)
 
-    def _sheet_chrome(self, layout: Any, paper_w: float, paper_h: float, scale_txt: str):
+    def _sheet_chrome(self, layout: Any, paper_w: float, paper_h: float, scale_txt: str,
+                      remark: str = "", sheet_no: str | None = None):
         """Draw the AMR frame + zone grid + bottom title band on `layout` at true
         paper mm (bottom-left, so top-left y flips through `fy`). Shared by the
         layout sheet and the BOM sheet(s) — mirrors web/src/model/sheet.ts. Returns
-        (fy, line, text, center) so the caller can add a viewport or the BOM table."""
+        (fy, line, text, center) so the caller can add a viewport or the BOM table.
+        `sheet_no` None = what is typed for SHEET."""
         sh = {"layer": "SHEET"}
 
         def fy(y_top: float) -> float:
@@ -676,7 +691,7 @@ class DxfAssembler:
             # h is a CAP height (the template's measured DXF unit) — used directly.
             t = layout.add_text(s, dxfattribs={"layer": "SHEET",
                                                "height": h,
-                                               "style": TEXT_STYLE})
+                                               "style": self._style(s)})
             t.set_placement((x, fy(y_base)), align=align)
 
         # template-space helpers: coordinates in measured-A3 mm, scaled to the page
@@ -741,6 +756,10 @@ class DxfAssembler:
         tcenter(0, REF_SPLIT, 295.6, "REFERENCE DRAWING NO.", H_LABEL)
         tcenter(REF_SPLIT, REF_X2, 295.6, "DESCRIPTION", H_LABEL)
         tlabel(REMARK_X1, BAND_Y + 0.9, "REMARK")
+        if remark:
+            lines, h_fit = _fit_cell(remark, REV_COLS[0] - REMARK_X1 - 1.4, H_REMARK, True)
+            for i, part in enumerate(lines):
+                ttext(part, REMARK_X1 + 0.7, 279 + 4 * i, h_fit, "start")
         # revision table: headers on the bottom row; newest revision fills the row above
         rev_head = ["REV.", "DATE", "DESCRIPTION", "BY", "CHK", "ENG", "APPR"]
         rev_vals = [g("rev"), g("date"), g("rev_desc"), dash("by"), dash("chk"), dash("eng"), dash("appr")]
@@ -764,7 +783,7 @@ class DxfAssembler:
         # bottom strip: SCALE · PROJECT NO. · DRAWING NO. · SHEET · REV.
         tline(STRIP_COLS[0], STRIP_LABEL_Y, 420, STRIP_LABEL_Y)
         strip_head = ["SCALE", "PROJECT NO.", "DRAWING NO.", "SHEET", "REV."]
-        strip_vals = [scale_txt, g("project_no"), g("drawing_no"), g("sheet_no"), dash("rev")]
+        strip_vals = [scale_txt, g("project_no"), g("drawing_no"), g("sheet_no") if sheet_no is None else sheet_no, dash("rev")]
         strip_val_h = [H_CELLVAL, H_CELLVAL, H_CELLVAL, H_SHEETVAL, H_CELLVAL]
         for c in range(5):
             if c:
@@ -887,7 +906,8 @@ class DxfAssembler:
             for c in range(6):
                 line(col_x[c], table_top, col_x[c], ry)
 
-    def build(self) -> ezdxf.document.Drawing:
+    def _panel(self) -> None:
+        """The plate with everything on it."""
         p = self.model["plate"]
         self._rect(0, 0, float(p["width_mm"]), float(p["height_mm"]), "PLATE")
         for d in self.model.get("ducts", []):
@@ -898,17 +918,26 @@ class DxfAssembler:
             self._place_element(e)
         for l in self.model.get("labels", []):
             self._place_label(l)
+
+    def _mistakes(self) -> None:
+        if self.marks and MISTAKE_LAYER not in self.doc.layers:
+            self.doc.layers.add(MISTAKE_LAYER, color=RED)
+        for m in self.marks:
+            self._place_mark(m)
+
+    def _around(self) -> None:
+        """What stands beside and under the plate, and the mistakes on it."""
         self._row_dims()
         self._plate_dims()
-        if self.marks:
-            self.doc.layers.add(MISTAKE_LAYER, color=RED)
-            for m in self.marks:
-                self._place_mark(m)
-        if self.has_unconfirmed:
-            plate_w = float(p["width_mm"])
-            self._text(UNCONFIRMED_NOTE, 0, self.plate_h + PLATE_DIMS_BELOW_MM + NOTE_MARGIN_MM / 2,
-                       min(16.0, _width_fit(UNCONFIRMED_NOTE, plate_w, 0.95)),
+        self._mistakes()
+        if self.note:
+            self._text(self.note, 0, self.plate_h + (PLATE_DIMS_BELOW_MM + NOTE_MARGIN_MM / 2) * self.size,
+                       min(16.0 * self.size, _width_fit(self.note, float(self.model["plate"]["width_mm"]), 0.95)),
                        align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT)
+
+    def build(self) -> ezdxf.document.Drawing:
+        self._panel()
+        self._around()
         self._paper_sheet()  # A3 layout tab: frame + title block + viewport
         self._bom_sheets()   # BOM layout tab(s): frame + title block + BOM table
         return self.doc

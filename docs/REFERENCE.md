@@ -56,6 +56,9 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 **Monochrome by design** — every layer ACI color **7** (white on CAD dark bg, black on paper).
 Only `MISTAKE` (what can't be drawn) is red (ACI 1), and it exists only in a drawing that needs it.
 Layers `PLATE / DUCT / EQUIP / TEXT / GROUND`; text style `ARIAL` (arial.ttf); blocks `EQ_<lib_key>`.
+**Panel in its cabinet (`dxf_in_cabinet.py`)**, always 1:1: also the layers `CABINET`, `NUTS` (ACI 8) and `VIEWPORTS` (never printed), line widths 0.09 to 0.18 mm,
+the styles `ARIAL_BOLD` and `THAI` (tahoma.ttf, for every text with Thai letters), the blocks `CABINET_FRONT / _INNER / _PLATE / _SIDE`, `PANEL` (in `CABINET_PLATE`) and
+`NUTS`. 0, 0 is the lower left corner of the panel, the cabinet stands left of it. Tabs `CABINET`, `PANEL`, `BOM`.
 
 ### Typography (drawing text, mm — shared constants, keep the three renderers in sync)
 **Height semantics differ by medium:** DXF TEXT height = **CAP height** (AutoCAD/GstarCAD TrueType
@@ -118,13 +121,14 @@ cabinet-layout-generator-v2/
 │     │   gap ("Gap before") · spot (a free place for a new part) · plate (size, ducts follow) ·
 │     │   plateDims (that size beside the plate; mirrored in dxf_build.py) ·
 │     │   history (undo) · numberRule · cabinet (what counts as one, its mistakes, which pictures are let in) ·
-│     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines, the ones outside of a box) ·
+│     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines: read, moved, mirrored, cut) ·
 │     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·
 │     │   cabinetList (series, search, order) · cabinetPanel (the panel in its cabinet: middle, nuts, too big) ·
 │     │   cabinetOptions (side of the lock, handle, master key lock, limit switch, lamp) · cabinetSymbols (their lines) ·
 │     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
-│     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · paperTags.ts (part tags on paper, readable) ·
+│     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
+│     │                            what is drawn where) · paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   FabricStage (canvas view-binding) · partPicture (each part drawing once) ·
@@ -155,10 +159,12 @@ cabinet-layout-generator-v2/
    ├─ app.py                       /health {storage,auth,require_auth,access_list} · /upload (20MB, to_mm) · /export (JWT) · /block (bundle) ·
    │                               /cabinet (reads a cabinet drawing, one at a time, keeps nothing)
    ├─ dxf_build.py                 deterministic assembler — the ONE top-left↔bottom-left flip; AMR sheet + BOM tabs
+   ├─ dxf_in_cabinet.py            the panel in its cabinet: draws what cabinetDxf.ts says, works nothing out
    ├─ dxf_upload.py                measure bbox + rail datum from DXF origin + SVG preview
    ├─ dxf_cabinet.py               a cabinet drawing as plain facts: path data, texts, dimensions
    ├─ store.py · auth.py           Storage block store (block-id validated) · JWT verify (HS256 + JWKS, fail-closed) + the access list
-   ├─ test_build.py · test_auth.py · test_upload_rail.py · test_upload.py · test_block.py · test_cabinet.py   harnesses — all run in CI
+   ├─ test_build.py · test_auth.py · test_upload_rail.py · test_upload.py · test_block.py · test_cabinet.py ·
+   │  test_in_cabinet.py           harnesses — all run in CI; the last one with a request that the web wrote (render/cabinetDxf.example.json)
    └─ render.yaml · .env.example   (generated, untracked: _blocks/ · out_service.* · __pycache__)
 ```
 
