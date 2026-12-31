@@ -27,8 +27,8 @@ import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
 import { rowDims, detectRows } from "../model/rows";
 import {
-  contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm,
-  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, UNCONFIRMED_NOTE, UNCONFIRMED_NOTE_NUTS, VERTICAL_TEXT_DEG,
+  contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm, unconfirmedNote,
+  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { nutsBehind } from "../model/cabinetPanel";
@@ -641,7 +641,7 @@ export default function FabricStage(props: Props) {
     }
 
     if (unconfirmedKeys(model, library).size > 0) {
-      const note = nuts.length ? UNCONFIRMED_NOTE_NUTS : UNCONFIRMED_NOTE;
+      const note = unconfirmedNote(nuts);
       add(new FabricText(note, {
         left: 0, top: model.plate.height_mm + NOTE_MARGIN_MM / 2, originX: "left", originY: "center",
         fontSize: noteFontMm(model.plate.width_mm, note), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,

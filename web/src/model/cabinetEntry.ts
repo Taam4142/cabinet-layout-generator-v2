@@ -68,11 +68,11 @@ export function panelBox(found: FoundCabinet, { x_mm, y_mm, width_mm, height_mm 
 /** What has to be done before the cabinet can be saved, or null. The first thing only: one after the other. */
 export function missing(found: FoundCabinet, marks: Marks, form: CabinetForm): string | null {
   const { size, mm, panel } = found, next = toMark({ marks, found });
-  if (marks.views?.front === null && marks.views.inner === null) return "Mark the front view or the inside view. One of them is needed.";
-  if (next && next !== "panel") return `The ${next === "inner" ? "inside" : next} view is missing. Mark it by hand.`;
+  if (marks.views?.front === null && marks.views.inner === null) return "Mark the front view or the plate view. One of them is needed.";
+  if (next && next !== "panel") return `The ${next === "inner" ? "plate" : next} view is missing. Mark it by hand.`;
   if (!mm) return "The file doesn't say how big the cabinet is. Type the width.";
   if (!size?.d) return "Type the depth. The file has no side view.";
-  if (!panel) return next ? "The panel is missing. Mark it by hand, or type its size." : "Type the size and the place of the panel. The file has no inside view.";
+  if (!panel) return next ? "The panel is missing. Mark it by hand, or type its size." : "Type the size and the place of the panel. The file has no plate view.";
   if (panel.box.w > size.w! || panel.box.h > size.h!) return "The panel is bigger than the cabinet. Check the sizes.";
   const { body } = panelOn(found)!;
   if (!inside(body, panel.box, body.w / 100)) return "The panel is partly outside of the cabinet. Check its place.";
@@ -85,10 +85,10 @@ export function missing(found: FoundCabinet, marks: Marks, form: CabinetForm): s
   return null;
 }
 
-/** For the table of files: "Front, inside, right side", or which of them the app didn't find. */
+/** For the table of files: "Front, plate, right side", or which of them the app didn't find. */
 export function viewsFound({ views }: FoundCabinet, marks: Marks): { ok: boolean; text: string } {
   const has = (...some: CabinetView[]) => views.some((v) => some.includes(v.view)) || some.every((v) => marks.views?.[v] === null);
-  const gone = [!has("front") && "front", !has("inner") && "inside", !has("left", "right") && "side"].filter((v) => v !== false);
+  const gone = [!has("front") && "front", !has("inner") && "plate", !has("left", "right") && "side"].filter((v) => v !== false);
   const names = VIEWS.filter((v) => views.some((o) => o.view === v)).map((v) => VIEW_NAME[v].toLowerCase());
   const text = gone.length ? `${gone.join(", ").replace(/, (?=\w+$)/, " and ")} not found` : names.join(", ");
   return { ok: !gone.length, text: text[0].toUpperCase() + text.slice(1) };

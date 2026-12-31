@@ -78,10 +78,11 @@ function namespaced(s: string, ns: string): string {
 
 /**
  * Build the once-per-part `<defs>` entry from a raw svg_ref. `defId` must be
- * unique per distinct part within one render (e.g. "pt0", "pt1", …).
+ * unique per distinct part within one render (e.g. "pt0", "pt1", …). `thick` = how many
+ * times as wide its lines are drawn.
  * Returns null when svgRef can't be parsed (caller keeps the plain rectangle).
  */
-export function buildPartDef(svgRef: string, defId: string): PartDef | null {
+export function buildPartDef(svgRef: string, defId: string, thick = 1): PartDef | null {
   const vb = /viewBox="([-\d.eE]+)[ ,]+([-\d.eE]+)[ ,]+([-\d.eE]+)[ ,]+([-\d.eE]+)"/.exec(svgRef);
   if (!vb) return null;
   const [minx, miny, vbw, vbh] = [+vb[1], +vb[2], +vb[3], +vb[4]];
@@ -99,7 +100,8 @@ export function buildPartDef(svgRef: string, defId: string): PartDef | null {
   );
   const lines = [...drawing.matchAll(/stroke-width: (\d+)/g)].map((m) => +m[1]).filter((w) => w > 0);
   const line = lines.length ? Math.min(...lines) : Math.max(vbw, vbh) / 400;
-  const inner = namespaced(monochrome(sanitized(drawing), ground, line), `${defId}-`);
+  const plot = monochrome(sanitized(drawing), ground, line);
+  const inner = namespaced(plot.replace(/(stroke-width: )(\d+)/g, (_m, w: string, mm: string) => w + Math.round(+mm * thick)), `${defId}-`);
   return { id: defId, def: `<g id="${defId}">${inner}</g>`, minx, miny, vbw, vbh };
 }
 

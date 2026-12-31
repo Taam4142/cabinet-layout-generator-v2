@@ -140,3 +140,30 @@ describe("long texts in the title block", () => {
     expect(tooLong({ ...P, by: "NATCHANON" })[0].mm).toBeCloseTo(0.56, 2);
   });
 });
+
+describe("the REMARK cell", () => {
+  const remark = (text: string, w = 420, h = 297) => {
+    const before = new Set(sheetSpec(w, h, P, "1:8").texts.map((t) => t.text));
+    return sheetSpec(w, h, P, "1:8", text).texts.filter((t) => !before.has(t.text));
+  };
+
+  it("holds one line on the sheet with the cabinet, and is empty on all others", () => {
+    expect(remark("CABINET DRAWING: ACME EX-13")).toEqual([{ x: expect.closeTo(111.99, 2), y: 279, text: "CABINET DRAWING: ACME EX-13", h: expect.closeTo(2.8, 1), anchor: "start" }]);
+    expect(remark("")).toEqual([]);
+  });
+
+  it("a long one gets two lines, then smaller letters, and never leaves the cell", () => {
+    const words = "CABINET DRAWING: " + "VERY LONG NAME OF A MAKER ".repeat(4) + "EX-13 / 600 X 900 X 250";
+    for (const text of ["CABINET DRAWING: A MAKER WITH A LONG NAME EX-13-SPECIAL", words]) for (const [w, h] of [[420, 297], [297, 210]]) {
+      const k = w / 420, lines = remark(text, w, h);
+      expect(lines.map((t) => t.text).join(" ")).toBe(text.trim());
+      expect(lines).toHaveLength(2);
+      expect(lines[1].y - lines[0].y).toBeGreaterThan(1.2 * lines[0].h);
+      if (text !== words) expect(lines[0].h / k).toBeCloseTo(2.79, 2); // two lines, so the letters keep their size
+      for (const t of lines) {
+        expect(t.x + widthEm(t.text) * t.h).toBeLessThan(187.09 * k);
+        expect(t.y).toBeLessThan(297 * k);
+      }
+    }
+  });
+});

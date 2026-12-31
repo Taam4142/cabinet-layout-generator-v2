@@ -7,18 +7,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
-import { withCabinet, type PanelSize } from "./model/cabinetPanel";
+import { inCabinet, withCabinet, type PanelSize } from "./model/cabinetPanel";
 import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { cloudEnabled } from "./lib/supabaseClient";
 import { useTabTitle } from "./lib/tabTitle";
-import { why } from "./lib/why";
+import { Plain, why } from "./lib/why";
 import { projectLocal, snapshotOf } from "./store/projectStore";
 import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
-import { rememberPictures } from "./store/cabinetStore";
+import { picturesOf, rememberPictures } from "./store/cabinetStore";
 import { useDraft } from "./store/useDraft";
 import { useLastOpen } from "./store/useLastOpen";
 import { useSharedParts } from "./store/useSharedParts";
@@ -49,6 +49,7 @@ import ShareModal from "./editor/ShareModal";
 import WelcomeModal from "./editor/WelcomeModal";
 import CabinetsModal from "./editor/CabinetsModal";
 import ChooseCabinetModal from "./editor/ChooseCabinetModal";
+import ExportModal from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
@@ -56,7 +57,7 @@ import { toFreeSpot } from "./model/spot";
 import { resizePlate, resizePlateWithDucts } from "./model/plate";
 import { exportDxf, uploadDxf, ping, Refused, type DxfScale } from "./service/dxfClient";
 import { NO_UPLOAD, next, notAdded, queue, stop, type Upload } from "./editor/partFiles";
-import { downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
+import { downloadInCabinet, downloadSvg, downloadPng, downloadPdf, type FileType } from "./export/inBrowser";
 import { downloadBundle } from "./export/bundle";
 import type { Paper } from "./render/page";
 import "./App.css";
@@ -358,12 +359,30 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  /** Make a file. `what` = its name in the messages. */
-  async function make(what: string, work: () => void | Promise<void>, label = `Making the ${what}`) {
+  /** Make a file. `what` = its name in the messages. false = it didn't work. */
+  async function make(what: string, work: () => void | Promise<void>, label = `Making the ${what}`): Promise<boolean> {
     setStatus({ kind: "busy", label });
-    try { await work(); setStatus({ kind: "done", label: `${what} downloaded` }); }
-    catch (e) { setStatus({ kind: "error", message: `The ${what} was not made. ${why(e)}` }); }
+    try { await work(); setStatus({ kind: "done", label: `${what} downloaded` }); return true; }
+    catch (e) { setStatus({ kind: "error", message: `The ${what} was not made. ${why(e)}` }); return false; }
   }
+
+  // with a cabinet, a window asks first what the file should show (for admins only, until everything about cabinets is there)
+  const [exporting, setExporting] = useState<{ open: boolean; file: FileType; cabinet: boolean }>({ open: false, file: "PDF", cabinet: true });
+  function startExport(file: FileType) {
+    if (openCabinets && inCabinet(model)) chooseExport({ open: true, file });
+    else void makeDrawing(file, false);
+  }
+  /** Another choice there. What went wrong with the one before is old then. */
+  function chooseExport(choice: Partial<typeof exporting>) {
+    setExporting((e) => ({ ...e, ...choice }));
+    setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
+  }
+  const makeDrawing = (file: FileType, withCabinet: boolean) => make(file, async () => {
+    if (!withCabinet || !inCabinet(model)) return { PDF: downloadPdf, PNG: downloadPng, SVG: downloadSvg }[file](model, library, paper);
+    const pictures = await picturesOf(model.cabinet.drawing.id);
+    if (!pictures) throw new Plain("The drawing of the cabinet didn't load. Check your internet connection and try again.");
+    return downloadInCabinet(file, model, library, pictures, paper);
+  });
   const waking = svc === "online" ? undefined : "Waking the DXF service, up to a minute"; // it sleeps when nobody uses it
   const busy = status.kind === "busy";
   const problem = status.kind === "error" ? status.message : null; // a window in front hides the top bar, so it shows it too
@@ -526,9 +545,7 @@ export default function App() {
         onAlign={setAlignEnabled} onCheckSvc={checkSvc}
         onDxfScale={setDxfScale} onPaper={setPaper}
         onExportDxf={() => make("DXF", () => exportDxf(model, library, dxfScale), waking)}
-        onPdf={() => make("PDF", () => downloadPdf(model, library, paper))}
-        onPng={() => make("PNG", () => downloadPng(model, library, paper))}
-        onSvg={() => make("SVG", () => downloadSvg(model, library))}
+        onDrawing={startExport}
         onBom={() => setShowBom(true)}
       />
 
@@ -641,6 +658,13 @@ export default function App() {
       {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.admin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
       {cabinetWindow?.what === "choose" && (
         <ChooseCabinetModal model={model} userId={cabinetWindow.admin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
+      )}
+
+      {exporting.open && inCabinet(model) && (
+        <ExportModal model={model} library={library} file={exporting.file} paper={paper} cabinet={exporting.cabinet} busy={busy} problem={problem}
+          onChange={({ paper: size, ...choice }) => { if (size) setPaper(size); chooseExport(choice); }}
+          onExport={async () => { if (await makeDrawing(exporting.file, exporting.cabinet)) chooseExport({ open: false }); }}
+          onClose={() => chooseExport({ open: false })} />
       )}
 
       {ready && auth.profile && !auth.profile.display_name && !nameLater && (

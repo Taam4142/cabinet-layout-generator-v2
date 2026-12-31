@@ -100,6 +100,7 @@ DXF  → ezdxf service: assemble model; EVERY part placed as a named block EQ_<l
         READS THE REAL VALUE ("1500", not "15"); all layers monochrome (ACI 7) so it prints black. GstarCAD 2020.
 PDF  → in-browser: model → SVG → vector PDF (svg2pdf.js + jsPDF); paper A3/A4 auto fit-to-page;
         SCALE cell prints NOT TO SCALE (measure in the DXF); dimensions read real values. Vector, never raster.
+        With its cabinet (RISK_REVIEW R6-36): 2 sheets, cabinet + panel, at an exact standard scale. Also PNG, SVG.
 PNG  → in-browser: model → SVG → <canvas> → toBlob; A3/A4.
 SVG  → in-browser: serialize the model's SVG (smallest; also reused for a future share-by-link snapshot).
 ```

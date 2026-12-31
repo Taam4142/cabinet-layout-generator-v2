@@ -134,8 +134,8 @@ export function mark(tool: Tool, where: Point | Box, { drawing, lines, marks, fo
   }
   if (tool === "panel") {
     const view = panelView({ marks, found });
-    if (!view) return "Mark the inside view first.";
-    if (!contains(view.body, p)) return view.view === "inner" ? "That is not in the inside view." : "That is not in the front view.";
+    if (!view) return "Mark the plate view first.";
+    if (!contains(view.body, p)) return view.view === "inner" ? "That is not in the plate view." : "That is not in the front view.";
     const place = { drawing, view, lines: linesOf(view) }, panel = box ? onLines(place, box, reach) : outlineAt(place, p);
     return panel ? { ...marks, panel } : "There is no outline round this place. Draw a box along the edges of the panel instead.";
   }

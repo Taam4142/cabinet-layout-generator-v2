@@ -11,7 +11,7 @@
  * SVG's own convention, so no Y flip here. The DXF assembler is the only place
  * that flips to bottom-left.
  */
-import type { LayoutModel, Library, Element, LibItem } from "../model/types";
+import type { CabinetGeometry, LayoutModel, Library, Element, LibItem } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { marks } from "../model/marks";
 import { rotatedFootprint } from "../model/geometry";
@@ -30,13 +30,13 @@ type StampArt = (item: LibItem | undefined, x: number, y: number, rot: number, f
 /** Per-render collector: each distinct part's artwork is built ONCE for <defs>;
  *  every placement is a one-line <use> (RISK_REVIEW R2-4 — a set can stamp the
  *  same terminal drawing hundreds of times without duplicating it). */
-function partDefs(): { stamp: StampArt; defsMarkup: () => string } {
+function partDefs(thick: number): { stamp: StampArt; defsMarkup: () => string } {
   const defs = new Map<string, PartDef | null>(); // lib_key → def (null = unparseable, cached)
   const stamp: StampArt = (item, x, y, rot, fw, fh) => {
     if (!item || item.source !== "dxf" || !item.svg_ref) return "";
     let d = defs.get(item.lib_key);
     if (d === undefined) {
-      d = buildPartDef(item.svg_ref, `pt${defs.size}`);
+      d = buildPartDef(item.svg_ref, `pt${defs.size}`, thick);
       defs.set(item.lib_key, d);
     }
     if (!d) return "";
@@ -49,9 +49,19 @@ function partDefs(): { stamp: StampArt; defsMarkup: () => string } {
   return { stamp, defsMarkup };
 }
 
-export interface RenderOptions {
-  /** Draw selection-free; exports use this. Defaults to a clean render. */
-  showGrid?: boolean;
+/** What differs on the sheets that show the panel in its cabinet. Nothing of it = as ever. */
+export interface PlateOptions {
+  /** Part tags. Paper has its own (paperTags.ts). */
+  tags?: boolean;
+  /** The row heights, and the note under the plate. */
+  margins?: boolean;
+  /** 1:n. Lines and dashes come out as wide on the paper as at 1:5, whatever the scale is. */
+  n?: number;
+  /** The nuts of the cabinet to be drawn. */
+  nuts?: CabinetGeometry["nuts"];
+}
+
+export interface RenderOptions extends PlateOptions {
   /** px per mm for the viewBox scale. Default 1 (viewBox is in mm). */
   unitsPerMm?: number;
 }
@@ -106,12 +116,18 @@ export const VERTICAL_TEXT_DEG = -90;
 export const UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED";
 /** The same where the nuts of the cabinet are drawn, too: those have short dashes. */
 export const UNCONFIRMED_NOTE_NUTS = "LONG DASHES = SIZE NOT CONFIRMED";
+export const unconfirmedNote = (nuts: readonly unknown[]): string => (nuts.length ? UNCONFIRMED_NOTE_NUTS : UNCONFIRMED_NOTE);
 export const UNCONFIRMED_DASH_MM = [8, 5];
 /** Room under the plate for that line; the text sits in the middle of it. */
 export const NOTE_MARGIN_MM = 30;
 /** Same height as the row dimensions, smaller on a plate too narrow for it. */
 export const noteFontMm = (plateW: number, note = UNCONFIRMED_NOTE): number => Math.min(16, (0.95 * plateW) / (note.length * 0.62));
-const dash = (on: boolean) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.join(" ")}"` : "");
+/** The width of a line in mm of the plate, for a sheet with an exact scale. */
+type Pen = (mm: number) => number;
+const dash = (on: boolean, pen: Pen) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.map(pen).join(" ")}"` : "");
+
+/** Nuts are behind the panel: thin, grey, with short dashes. mm on the paper; the same look as on the canvas. */
+const NUT = { stroke: "#6b7280", w: 0.18, dash: [0.5, 0.32] } as const;
 
 /**
  * Free labels. `dx/dy` is the label's TOP-LEFT corner — where it was dropped on the
@@ -141,12 +157,12 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
   return `<text x="${cx}" y="${py - TAG_GAP_MM}" font-size="${h}" text-anchor="middle">${esc(text)}</text>`;
 }
 
-function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean): string {
+function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean, pen: Pen): string {
   const item = library[el.lib_key];
   if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
   const f = rotatedFootprint(size, el.rot_deg);
-  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="0.4"${dash(sizeUnconfirmed(item))}/>`;
+  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.4)}"${dash(sizeUnconfirmed(item), pen)}/>`;
   if (item.source === "rect" && item.label_plate) {
     // marker plate: tag centered + vertical, fit to the plate so a long label (e.g.
     // "WARNING-LAMP") stays inside it — length fits the height, glyph fits the width
@@ -173,10 +189,10 @@ function renderElement(el: Element, library: Library, stampArt: StampArt, tags: 
  * for the live preview and the lightweight SVG export.
  */
 /** Row-height dimensions in the right margin (extension lines + arrows + value). */
-function renderRowDims(model: LayoutModel): string {
+function renderRowDims(model: LayoutModel, pen: Pen): string {
   const parts: string[] = [];
   const ln = (x1: number, y1: number, x2: number, y2: number) =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#333" stroke-width="0.4"/>`;
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#333" stroke-width="${pen(0.4)}"/>`;
   for (const d of rowDims(model)) {
     parts.push(`<g data-layer="TEXT">`);
     parts.push(ln(d.plateRightX, d.topY, d.extEndX, d.topY));       // extension lines
@@ -190,15 +206,15 @@ function renderRowDims(model: LayoutModel): string {
   return parts.join("");
 }
 
-/** `tags: false` = without part tags: paper has its own (paperTags.ts). */
-export function renderPlateBody(model: LayoutModel, library: Library, tags = true): string {
+export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, nuts = [] }: PlateOptions = {}): string {
   const { width_mm: W, height_mm: H } = model.plate;
+  const pen: Pen = (mm) => +((mm * n) / 5).toFixed(3);
 
-  const pd = partDefs(); // define-once/use-many part artwork (R2-4)
+  const pd = partDefs(n / 5); // define-once/use-many part artwork (R2-4)
   const parts: string[] = [];
 
   // plate outline (PLATE layer)
-  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fafafa" stroke="#000" stroke-width="0.8" data-layer="PLATE"/>`);
+  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fafafa" stroke="#000" stroke-width="${pen(0.8)}" data-layer="PLATE"/>`);
 
   // ducts (DUCT) + centered label (TEXT)
   for (const d of model.ducts) {
@@ -209,7 +225,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, tags = tru
     const cx = d.x_mm + w / 2;
     const cy = d.y_mm + h / 2;
     parts.push(`<g data-id="${d.id}" data-layer="DUCT">`);
-    parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="0.4"/>`);
+    parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="${pen(0.4)}"/>`);
     // label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of the duct thickness
     parts.push(tagText(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, cx, cy, horizontal ? 0 : VERTICAL_TEXT_DEG, d.width_mm * 0.6));
     parts.push(`</g>`);
@@ -222,7 +238,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, tags = tru
     if (!layout) continue; // a red mark takes its place
     parts.push(`<g data-id="${g.id}" data-layer="EQUIP">`);
     for (const p of layout.pieces) {
-      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="0.3"${dash(sizeUnconfirmed(library[p.lib_key]))}/>`);
+      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.3)}"${dash(sizeUnconfirmed(library[p.lib_key]), pen)}/>`);
       // real linework for members/caps too (an uploaded terminal drawing repeats)
       parts.push(pd.stamp(library[p.lib_key], p.x_mm, p.y_mm, g.rot_deg, p.w, p.h));
       // auto-number each member in place (caps stay untagged)
@@ -234,7 +250,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, tags = tru
   }
 
   // elements
-  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags));
+  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags, pen));
 
   // labels (stopper labels)
   for (const l of model.labels) {
@@ -251,19 +267,24 @@ export function renderPlateBody(model: LayoutModel, library: Library, tags = tru
     parts.push(`<text x="${x}" y="${+(y + LABEL_BASELINE_MM).toFixed(3)}" font-size="${LABEL_FONT_MM}" data-id="${l.id}" data-layer="TEXT"${turn}>${esc(l.text)}</text>`);
   }
 
-  // row-height dimensions in the right margin
-  parts.push(renderRowDims(model));
+  // in front of ducts and parts, so that people see what is on a nut
+  for (const { x_mm, y_mm, d_mm } of nuts) {
+    parts.push(`<circle cx="${x_mm}" cy="${y_mm}" r="${d_mm / 2}" fill="none" stroke="${NUT.stroke}" stroke-width="${+(NUT.w * n).toFixed(3)}" stroke-dasharray="${NUT.dash.map((mm) => +(mm * n).toFixed(3)).join(" ")}" data-layer="NUT"/>`);
+  }
 
-  if (unconfirmedKeys(model, library).size > 0) {
-    const h = noteFontMm(W);
-    parts.push(`<text x="0" y="${centredBaseline(H + NOTE_MARGIN_MM / 2, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${UNCONFIRMED_NOTE}</text>`);
+  // row-height dimensions in the right margin
+  if (margins) parts.push(renderRowDims(model, pen));
+
+  if (margins && unconfirmedKeys(model, library).size > 0) {
+    const note = unconfirmedNote(nuts), h = noteFontMm(W, note);
+    parts.push(`<text x="0" y="${centredBaseline(H + NOTE_MARGIN_MM / 2, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${note}</text>`);
   }
 
   // mistakes, on top of everything
   for (const m of marks(model, library)) {
     const { fill, stroke, strokeWidth } = MARK_STYLE;
     parts.push(`<g data-id="${esc(m.id)}" data-layer="MISTAKE">`);
-    parts.push(`<rect x="${m.box.x}" y="${m.box.y}" width="${m.box.w}" height="${m.box.h}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`);
+    parts.push(`<rect x="${m.box.x}" y="${m.box.y}" width="${m.box.w}" height="${m.box.h}" fill="${fill}" stroke="${stroke}" stroke-width="${pen(strokeWidth)}"/>`);
     for (const t of m.texts) parts.push(tagText(t.text, t.cx, t.cy, 0, t.em, stroke));
     parts.push(`</g>`);
   }
@@ -293,7 +314,7 @@ export function renderToSvg(model: LayoutModel, library: Library, opts: RenderOp
   const hPx = H * scale;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${wPx}" height="${hPx}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">`,
-    renderPlateBody(model, library),
+    renderPlateBody(model, library, opts),
     `</svg>`,
   ].join("");
 }

@@ -115,7 +115,7 @@ export default function AddCabinetsModal({ list, userId, svc, onSaved, onListOld
     <>
       <Modal title="Add cabinets" className="add-cabinets" onClose={close}
         actions={<button type="button" className="ghost" onClick={close}>Close</button>}>
-        <p className="modal-note">The app looks for the front, the inside and the side view in each drawing. You check the result before it is saved.</p>
+        <p className="modal-note">The app looks for the front, the plate and the side view in each drawing. You check the result before it is saved.</p>
         <div className={`drop-box${over ? " over" : ""}`}>
           <span>Drop DXF files here, one cabinet in each file, or</span>
           <button type="button" data-focus onClick={() => pick.current?.click()}>Choose files…</button>

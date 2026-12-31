@@ -21,7 +21,7 @@ import { esc } from "../model/xml";
 export type Paper = "A4" | "A3";
 
 /** Portrait dimensions in mm; we may swap for landscape. */
-const PAPER_MM: Record<Paper, { w: number; h: number }> = {
+export const PAPER_MM: Record<Paper, { w: number; h: number }> = {
   A4: { w: 210, h: 297 },
   A3: { w: 297, h: 420 },
 };
@@ -75,7 +75,7 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
   const offsetX = sheet.drawArea.x + (sheet.drawArea.w - drawnW) / 2;
   const offsetY = sheet.drawArea.y + (sheet.drawArea.h - drawnH) / 2;
 
-  const body = renderPlateBody(model, library, false) + paperTags(model, library, fit.scale);
+  const body = renderPlateBody(model, library, { tags: false }) + paperTags(model, library, fit.scale);
   const svg = [
     svgOpen(fit.pageW, fit.pageH),
     frameSvg(sheet.lines, sheet.texts),
@@ -87,16 +87,17 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
 }
 
 /** Serialize sheet lines + texts (paper mm, top-left coords) to SVG elements. */
-function frameSvg(lines: SheetLine[], texts: SheetText[]): string {
+export function frameSvg(lines: SheetLine[], texts: SheetText[]): string {
   return [
     ...lines.map((l) =>
       `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#111" stroke-width="${l.w}"/>`),
     ...texts.map((t) =>
-      `<text x="${t.x}" y="${t.y}" font-size="${t.h}" fill="#111" text-anchor="${t.anchor}">${esc(t.text)}</text>`),
+      `<text x="${t.x}" y="${t.y}" font-size="${t.h}" fill="#111" text-anchor="${t.anchor}"${t.bold ? ` font-weight="bold"` : ""}`
+      + `${t.turn ? ` transform="rotate(${t.turn} ${t.x} ${t.y})"` : ""}>${esc(t.text)}</text>`),
   ].join("");
 }
 
-function svgOpen(pageW: number, pageH: number): string {
+export function svgOpen(pageW: number, pageH: number): string {
   // Arial is the house font; the PDF export swaps in the bundled Thai font per text (export/pdfText.ts)
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${pageW}" height="${pageH}" viewBox="0 0 ${pageW} ${pageH}" font-family="Arial, Helvetica, sans-serif">` +

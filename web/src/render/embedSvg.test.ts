@@ -128,3 +128,10 @@ describe("define-once/use-many in the renderer (R2-4)", () => {
     expect(body.match(/M0 0 L7000 10000/g)).toHaveLength(1);
   });
 });
+
+it("thicker lines, for a sheet with a smaller scale: only the lines, and only then", () => {
+  const svg = EZ.replace("</svg>", `<style>.C9 {stroke: #ff0000; stroke-width: 25; fill: none;}</style></svg>`);
+  expect(buildPartDef(svg, "pt0", 1)).toEqual(buildPartDef(svg, "pt0"));
+  expect(buildPartDef(svg, "pt0", 1.6)!.def).toBe(buildPartDef(svg, "pt0")!.def.replace(/stroke-width: (\d+)/g, (_m, w: string) => `stroke-width: ${Math.round(Number(w) * 1.6)}`));
+  expect(buildPartDef(svg, "pt0", 1.6)!.def).toContain("stroke-width: 40");
+});

@@ -79,3 +79,13 @@ export function moveLine(d: string, zero: Point, mm: number): string {
   return d.replace(/([ML])(\S+?) ([^MLAZ\s]+)|A(\S+) \S+ 0 0 ([01]) (\S+) ([^MLAZ\s]+)/g, (_all, to, x, y, r, turn, ax, ay) =>
     to ? to + at(x, y) : `A${n(Number(r))} ${n(Number(r))} 0 0 ${turn} ${at(ax, ay)}`);
 }
+
+/** A picture without the lines that are completely inside of this box. One that this app didn't write stays as it is. */
+export function linesOutside(picture: string, { x, y, w, h }: Box): string {
+  if (!/^[MLAZ\d\s.-]*$/.test(picture)) return picture;
+  const near = 0.5; // mm: a drawing out of a PDF isn't exact
+  return (picture.match(/M[^M]+/g) ?? []).filter((d) => {
+    const b = readLine(d).box;
+    return b.x < x - near || b.y < y - near || b.x + b.w > x + w + near || b.y + b.h > y + h + near;
+  }).join("");
+}

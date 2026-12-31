@@ -31,7 +31,7 @@ describe("what is missing, one after the other", () => {
   it.each([
     ["nothing", say(wall()), null],
     ["nothing found", say(drawing([])), /^The front view is missing/],
-    ["the inside", say(noInside), /^The inside view is missing/],
+    ["the inside", say(noInside), /^The plate view is missing/],
     ["the inside, and there is none", say(noInside, { views: { inner: null } }), /^Type the size and the place of the panel/],
     ["neither front nor inside", say(noInside, { views: { inner: null, front: null } }), /One of them is needed/],
     ["the side", say(noSide), /^The side view is missing/],
@@ -47,9 +47,9 @@ describe("what is missing, one after the other", () => {
   ])("%s", (_what, says, want) => (want ? expect(says).toMatch(want) : expect(says).toBeNull()));
 
   it.each([
-    [wall(), {}, true, "Front, inside, right side"], [noInside, {}, false, "Inside not found"], [noInside, { views: { inner: null } }, true, "Front, right side"],
-    [drawing(at(1000, 0, INSIDE)), { views: { inner: { x: 990, y: -10, w: 620, h: 920 } } }, false, "Front and side not found"], [drawing([]), {}, false, "Front, inside and side not found"],
-    [example as CabinetDrawing, {}, true, "Front, second door, inside, right side"],
+    [wall(), {}, true, "Front, plate, right side"], [noInside, {}, false, "Plate not found"], [noInside, { views: { inner: null } }, true, "Front, right side"],
+    [drawing(at(1000, 0, INSIDE)), { views: { inner: { x: 990, y: -10, w: 620, h: 920 } } }, false, "Front and side not found"], [drawing([]), {}, false, "Front, plate and side not found"],
+    [example as CabinetDrawing, {}, true, "Front, inner, plate, right side"],
   ] satisfies [CabinetDrawing, Marks, boolean, string][])("for the table of files (%#)", (d, marks, ok, text) => expect(viewsFound(findCabinet(d, marks), marks)).toEqual({ ok, text }));
 
   it("nothing is made as long as something is missing", () => {

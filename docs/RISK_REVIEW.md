@@ -912,3 +912,34 @@ list only. The layout gets the numbers of the cabinet under `cabinet.drawing` (R
 - **Guard:** `cabinetPanel.test.ts`, and the checks of the cabinet in `validate`. By hand: 21 runs through the windows in a browser with a stand-in database,
   one of them on a phone.
 - **Not tested:** the real database, a real phone.
+
+## R6-36. The panel in its cabinet on paper: what could go wrong — ✅ BUILT (2026-12-30)
+`cabinetSheet.ts` works out which views, the scale and every place on the paper; `cabinetPages.ts` draws the two sheets; `ExportModal` asks what the file
+should show.
+- **"Panel only" changes.** It must not, by one line. The renderer has new options (nuts, no margins, a scale), and without them it prints what it printed
+  before. Compared with the version before: SVG, both papers, parts list and DXF of six layouts in the code, and 48 files made by real clicks. Only time
+  stamps differ.
+- **Somebody measures on the paper and gets a wrong size.** Both sheets have an exact standard scale, only six of them, and the SCALE cell says which. In
+  finished PDFs the line with the number 800 is 800 / n long. "Panel only" fills the paper and stays NOT TO SCALE. A printer that shrinks the page to its
+  margins spoils this, and the app can't see that: print in actual size.
+- **PDF and DXF show different scales.** The plan of the sheet (scale, views, lines, texts in mm of paper) comes out of one function. The DXF will get the
+  same plan, not a second copy of the rules.
+- **Views run into each other, or off the paper.** Each view gets the room that its picture needs, with a roof, a lamp, an open door, a title that is wider
+  than the view, and a panel that is bigger than its cabinet. The largest scale that fits is taken; 1:50 and smaller only when 1:20 doesn't fit. Tested with 750
+  invented sheets; all 28 real cabinets were looked at on both papers. A part that is off the plate can lie on a title, as it can lie on the
+  title block with "Panel only". It is in the list of warnings (`OFF_PLATE`).
+- **The panel of the maker looks like a second one behind a smaller panel.** Its lines are part of the picture. What is completely inside the place of that
+  panel is left out (`linesOutside`): the panel itself, its nuts, what sits on it. A rim or a bracket that goes over its edge stays whole. The panel of the
+  layout is drawn there in the middle, and its area hides what is behind it.
+- **Nuts that are not behind the panel**, because it is smaller. In the cabinet they are all drawn. On the sheet with the panel alone only those behind it.
+- **Dashes mean two things** (R6-35). On paper they look the same at every scale: 1.6 mm for a size that nobody confirmed, 0.5 mm, thin and grey, for a
+  nut. The note LONG DASHES = SIZE NOT CONFIRMED is on both sheets when there is such a part.
+- **A view that the maker didn't draw** is a plain outline in the size of the cabinet. Nothing is made up.
+- **Two drawings in one file use each other's part pictures.** Both call them `pt0`, `pt1`, … Every sheet is drawn alone: a picture of its own, a file of its
+  own, or its own pass of the PDF writer, which keeps their names apart.
+- **The drawing of the cabinet doesn't load.** The window says so and keeps trying. "Panel only" works meanwhile.
+- **Too big.** The side view of one real cabinet has 1 MB of lines. That PDF is packed: 0.4 MB, made in half a second.
+- **A wrong size in the cabinet** is a mistake in the list, and the file is made anyway.
+- **Guard:** `cabinetSheet.test.ts`, `cabinetPages.test.ts`; almost 100 mistakes were planted in the code on purpose, every one makes a test fail. By hand: 16 runs
+  through the window in a browser with a stand-in database, on four screen sizes.
+- **Not tested:** a real printer, a real phone, Safari and Firefox (two downloads one after the other).

@@ -7,7 +7,8 @@ import type { Cabinet, CabinetGeometry, CabinetPictures, CabinetView, Rect } fro
 
 /** In the order in which they stand beside each other. */
 export const VIEWS: readonly CabinetView[] = ["front", "door2", "inner", "left", "right"];
-export const VIEW_NAME: Record<CabinetView, string> = { front: "Front", door2: "Second door", inner: "Inside", left: "Left side", right: "Right side" };
+/** The engineer's words (2026-12-31), on the screen and on paper. Careful: "Inner" is `door2`, and `inner` is the plate. */
+export const VIEW_NAME: Record<CabinetView, string> = { front: "Front", door2: "Inner", inner: "Plate", left: "Left side", right: "Right side" };
 const TYPES: readonly string[] = ["floor", "wall", "pole"] satisfies Cabinet["type"][];
 const RECT = ["x_mm", "y_mm", "width_mm", "height_mm"];
 const SIZE = ["width_mm", "height_mm", "depth_mm"];
@@ -46,6 +47,10 @@ export function cabinetProblems(c: Cabinet): string[] {
   ];
 }
 
+/** The cabinet itself in one of its views, without what sticks out. */
+export const bodyIn = (view: CabinetView, { width_mm, height_mm, depth_mm }: CabinetGeometry["body"]): Pick<Rect, "width_mm" | "height_mm"> =>
+  ({ width_mm: view === "left" || view === "right" ? depth_mm : width_mm, height_mm });
+
 export interface Placed { view: CabinetView; /** where the left edge of the cabinet itself is */ x: number; box: Rect; body: { width_mm: number; height_mm: number } }
 
 /** The views beside each other, `gap` mm apart; the first one starts at 0. The inside is always there: a cabinet without a
@@ -54,7 +59,7 @@ export function sideBySide({ views, body }: CabinetGeometry, gap: number): Place
   const out: Placed[] = [];
   let end = 0;
   for (const view of VIEWS) {
-    const own = { width_mm: view === "left" || view === "right" ? body.depth_mm : body.width_mm, height_mm: body.height_mm };
+    const own = bodyIn(view, body);
     const box = views[view] ?? (view === "inner" ? { x_mm: 0, y_mm: 0, ...own } : null);
     if (!box) continue;
     out.push({ view, x: end - box.x_mm, box, body: own });

@@ -33,6 +33,8 @@ export interface SheetText {
   x: number; y: number; // y = text BASELINE (top-left coords)
   text: string; h: number;
   anchor: "start" | "middle";
+  bold?: true;
+  turn?: number; // degrees around x, y; -90 reads from bottom to top
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -77,7 +79,7 @@ const CLIENT_SPLIT_Y = 278.62; // client above, title below (x 343.99→420)
 /** bottom-right strip (y 288.57→297): SCALE|PROJECT NO.|DRAWING NO.|SHEET|REV. */
 const STRIP = { y1: 288.57, labelY: 291.03, cols: [283.27, 313.63, 343.99, 395.82, 413.09, 420] };
 // text heights (measured from the DXF = CAD CAP heights)
-const H_LABEL = 1.28, H_REVVAL = 1.02, H_TITLE = 1.88, H_TITLE2 = 1.65, H_CELLVAL = 2.13, H_SHEETVAL = 1.88;
+const H_LABEL = 1.28, H_REVVAL = 1.02, H_TITLE = 1.88, H_TITLE2 = 1.65, H_CELLVAL = 2.13, H_SHEETVAL = 1.88, H_REMARK = 2;
 /** Measured heights are CAP heights (the DXF unit); SVG font-size is EM size.
  *  Arial caps ≈ 0.716 em, so SVG emits h/0.716 to print caps at the true size.
  *  (dxf_build.py uses the measured cap heights directly — DXF's native unit.) */
@@ -148,7 +150,7 @@ export function tooLong(p: ProjectMeta): { name: string; mm: number }[] {
   return small.filter((c, i) => small.findIndex((o) => o.name === c.name) === i);
 }
 
-export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleText: string): SheetSpec {
+export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleText: string, remark = ""): SheetSpec {
   // everything is specced on the measured A3 sheet, scaled proportionally
   const kx = pageW / A3W;
   const ky = pageH / A3H;
@@ -201,6 +203,10 @@ export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleTex
   center(REF.split, REF.x2, 295.6, "DESCRIPTION", H_LABEL);
   // [remark]
   label(REMARK.x1, BAND_Y + 0.9, "REMARK");
+  if (remark) {
+    const fit = fitCell(remark, REMARK.x2 - REMARK.x1 - 1.4, H_REMARK, true);
+    fit.lines.forEach((s, i) => text(s, REMARK.x1 + 0.7, 279 + 4 * i, fit.h, "start"));
+  }
   // [revision table] headers on the bottom row
   ["REV.", "DATE", "DESCRIPTION", "BY", "CHK", "ENG", "APPR"].forEach((head, c) => center(REV_COLS[c], REV_COLS[c + 1], 295.56, head, H_LABEL));
   // [designer] and [client / title]

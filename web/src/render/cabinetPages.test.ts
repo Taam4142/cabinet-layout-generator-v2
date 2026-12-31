@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import { exampleCabinet, examplePictures } from "../model/cabinet.example";
+import { inCabinet, type InCabinet } from "../model/cabinetPanel";
+import { newCustomPart } from "../model/confirm";
+import { addDuct, addElement, addSet, updateDuct, updateElement } from "../model/edit";
+import { newModel } from "../model/factory";
+import { resizePlateWithDucts } from "../model/plate";
+import type { Cabinet, LayoutModel, Library } from "../model/types";
+import { cabinetSvgs, composeCabinetPages } from "./cabinetPages";
+import { composePageSvg } from "./page";
+import { renderToSvg } from "./toSvg";
+
+const PLC = { lib_key: "plc", source: "dxf" as const, name: "PLC", width_mm: 70, height_mm: 100, block_ref: "b",
+  svg_ref: `<svg viewBox="0 0 7000 10000"><defs><style>.C1 {stroke: #ffffff; stroke-width: 25; fill: none;}</style></defs><path d="M0 0 L7000 10000" class="C1" /></svg>` };
+const LIB: Library = { plc: PLC, box: newCustomPart("box") };
+
+/** One row of 200 mm with a tagged part and a set, in the invented cabinet (600 × 901 × 250, its own panel 550 × 800, a second door). */
+function layout(change: (c: Cabinet) => void = () => {}, more: Partial<LayoutModel> = {}, size = { width_mm: 550, height_mm: 800 }): InCabinet {
+  const drawing = exampleCabinet();
+  change(drawing);
+  let m = newModel("Pump house", "tall_floor", exampleCabinet());
+  for (const y_mm of [0, 240]) { const d = addDuct(m, "horizontal"); m = updateDuct(d.model, d.id, { x_mm: 60, y_mm, length_mm: 430, width_mm: 40 }); }
+  const part = addElement(m, "plc", LIB, 100, 100);
+  m = addSet(updateElement(part.model, part.id, { tag: "PLC01" }), "plc", 3, { tag_start: "B101", x_mm: 200, y_mm: 100 }).model;
+  m = { ...(resizePlateWithDucts(m, size) ?? m), cabinet: { drawing }, ...more };
+  if (!inCabinet(m)) throw new Error();
+  return m;
+}
+const withBox = (m: InCabinet): InCabinet => ({ ...m, ...addElement(m, "box", LIB, 300, 600).model } as InCabinet);
+const pages = (m = layout(), paper: "A3" | "A4" = "A3") => composeCabinetPages(m, LIB, examplePictures(), paper);
+const texts = (svg: string) => [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((t) => t[1]);
+const nuts = (svg: string) => [...svg.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"[^>]*data-layer="NUT"/g)].map((t) => t.slice(1).map(Number));
+/** The numbers of the last `scale(…)`: the drawing itself. */
+const scaleOf = (svg: string) => 1 / Number([...svg.matchAll(/scale\(([\d.]+)\)/g)][0][1]);
+
+describe("the two sheets", () => {
+  it("each has its own exact scale, and the SCALE cell says so", () => {
+    const { svgs, scales } = pages();
+    expect(scales).toEqual([8, 5]);
+    svgs.forEach((svg, i) => {
+      expect(texts(svg)).toContain(`1:${scales[i]}`);
+      expect(texts(svg)).not.toContain("NOT TO SCALE");
+      expect(scaleOf(svg)).toBeCloseTo(scales[i], 9);
+    });
+    expect(pages(layout(), "A4").scales).toEqual([10, 5]);
+    expect(pages(layout((c) => { delete c.geometry.views.door2; })).scales).toEqual([5, 5]); // one view less
+    expect(pages(layout(undefined, {}, { width_mm: 700, height_mm: 1500 })).scales).toEqual([8, 8]);
+  });
+
+  it("SHEET counts them; what somebody typed stays, on both", () => {
+    const sheet = (sheet_no?: string) => pages(layout(undefined, { project: { ...newModel("Pump house").project, sheet_no } })).svgs.map((svg) => texts(svg).filter((t) => / OF /.test(t)));
+    for (const empty of [undefined, "", "  "]) expect(sheet(empty)).toEqual([["1 OF 2"], ["2 OF 2"]]);
+    expect(sheet("4 OF 26")).toEqual([["4 OF 26"], ["4 OF 26"]]);
+  });
+
+  it("REMARK names the cabinet, on the first sheet only", () => {
+    const remark = (brand: string, model: string) => pages(layout((c) => { Object.assign(c, { brand, model }); })).svgs.map((svg) => texts(svg).filter((t) => t.startsWith("CABINET DRAWING")));
+    expect(remark("Acme", "EX-06a")).toEqual([["CABINET DRAWING: ACME EX-06a"], []]);
+    expect(remark("", "EX-06")).toEqual([["CABINET DRAWING: EX-06"], []]);
+    expect(remark("A<b>&", "x")).toEqual([["CABINET DRAWING: A&lt;B&gt;&amp; x"], []]); // text, never markup
+  });
+
+  it("the cabinet has no part tags and no row heights, the panel has both", () => {
+    const [cabinet, panel] = pages().svgs.map(texts);
+    for (const t of ["PLC01", "B101", "200"]) { expect(cabinet).not.toContain(t); expect(panel).toContain(t); }
+    expect(cabinet).toEqual(expect.arrayContaining(["FRONT VIEW", "INNER VIEW", "PLATE VIEW", "SIDE VIEW", "600", "901", "250", "WIRE DUCT 40X60 MM"]));
+  });
+
+  it("the second is the sheet that everybody knows, with its scale, its number and the nuts", () => {
+    for (const paper of ["A3", "A4"] as const) {
+      const m = layout(), { svgs, scales } = pages(m, paper), known = composePageSvg(m, LIB, paper).svg;
+      const same = texts(svgs[1]).map((t) => (t === `1:${scales[1]}` ? "NOT TO SCALE" : t)).filter((t) => t !== "2 OF 2");
+      expect(same.sort()).toEqual(texts(known).sort());
+      const [, em] = /font-size="([\d.]+)"[^>]*>PLC01</.exec(svgs[1])!;
+      expect((Number(em) * 0.716) / scales[1]).toBeCloseTo(0.8, 2); // the tags are as large on the paper
+    }
+  });
+
+  it("the panel is in the middle, as large as the longer side allows", () => {
+    for (const size of [{ width_mm: 550, height_mm: 800 }, { width_mm: 3000, height_mm: 400 }]) {
+      const m = layout(undefined, {}, size), { svgs, scales, pageW } = pages(m), [, x, y] = /<g transform="translate\(([\d.]+) ([\d.]+)\)/.exec(svgs[1])!.map(Number);
+      const wide = (size.width_mm + 90) / scales[1]; // with the room for the row heights
+      expect(x + wide / 2).toBeCloseTo(pageW / 2, 1);
+      expect(x).toBeGreaterThan(14.9);
+      expect(y + size.height_mm / scales[1] / 2).toBeCloseTo((14.83 + 258.49) / 2, 1);
+    }
+    expect(pages(layout(undefined, {}, { width_mm: 3000, height_mm: 400 })).scales[1]).toBe(8);
+  });
+
+  it("titles are bold, the height reads from bottom to top", () => {
+    const [first] = pages().svgs;
+    expect(first.match(/font-weight="bold">(FRONT VIEW|INNER VIEW|PLATE VIEW|SIDE VIEW)</g)).toHaveLength(4);
+    expect(first).toMatch(/transform="rotate\(-90 [\d.]+ [\d.]+\)">901</);
+  });
+
+  it("panel only is as ever: no nuts, no cabinet", () => {
+    const m = layout(), { cabinet: _, ...without } = m;
+    expect(composePageSvg(m, LIB, "A3")).toEqual(composePageSvg(without, LIB, "A3"));
+    expect(renderToSvg(m, LIB)).toBe(renderToSvg(without, LIB));
+    expect(nuts(composePageSvg(m, LIB, "A3").svg)).toEqual([]);
+  });
+});
+
+describe("the panel in the cabinet", () => {
+  it("is in the middle of the place of the maker's own one", () => {
+    const place = (width_mm: number, height_mm: number) => /<g transform="translate\(([-\d.]+) ([-\d.]+)\)"><(?:defs|rect)/.exec(pages(layout(undefined, {}, { width_mm, height_mm })).svgs[0])!.slice(1).map(Number);
+    expect(place(550, 800)).toEqual([25, 50]);
+    expect(place(400, 700)).toEqual([100, 100]);
+    expect(place(650, 900)).toEqual([-25, 0]);
+  });
+
+  it("the maker's own one is not drawn, what goes over its edge is", () => {
+    const own = "M25 50L575 50L575 850L25 850Z", nut = "M50 63A5 5 0 0 0 45 58", rim = "M20 60L580 60L580 840L20 840Z", bracket = "M10 40L40 70";
+    for (const size of [{ width_mm: 550, height_mm: 800 }, { width_mm: 300, height_mm: 500 }]) {
+      const [first, second] = composeCabinetPages(layout(undefined, {}, size), LIB, { ...examplePictures(), front: own, inner: own + rim + nut + bracket }, "A3").svgs;
+      expect(first).toContain(`<path d="${rim + bracket}" fill="none"`);
+      expect(first.split(own)).toHaveLength(2); // the front keeps all of its lines
+      expect(second).not.toContain(rim);
+    }
+  });
+
+  it("the nuts stay in their place; one that isn't behind the panel is only in the cabinet", () => {
+    const at = (size: { width_mm: number; height_mm: number }) => pages(layout(undefined, {}, size)).svgs.map(nuts);
+    const own = [[20, 13, 7], [530, 13, 7], [20, 787, 7], [530, 787, 7]];
+    expect(at({ width_mm: 550, height_mm: 800 })).toEqual([own, own]);
+    expect(at({ width_mm: 500, height_mm: 800 })).toEqual([own.map(([x, y, r]) => [x - 25, y, r]), []]);
+    expect(at({ width_mm: 520, height_mm: 800 })[1]).toHaveLength(4);
+  });
+
+  it("they are thin, grey, and have short dashes: 0.5 mm on the paper at every scale", () => {
+    for (const paper of ["A3", "A4"] as const) {
+      const { svgs, scales } = pages(layout(), paper);
+      svgs.forEach((svg, i) => {
+        const [, colour, w, dash] = /<circle [^>]*stroke="(#\w+)" stroke-width="([\d.]+)" stroke-dasharray="([\d. ]+)"/.exec(svg)!;
+        expect([colour, Number(w) / scales[i], ...dash.split(" ").map((d) => Number(d) / scales[i])]).toEqual(["#6b7280", expect.closeTo(0.18, 3), expect.closeTo(0.5, 3), expect.closeTo(0.32, 3)]);
+      });
+    }
+  });
+
+  it("no cabinet nuts: none on both", () => { expect(pages(layout((c) => { c.geometry.nuts = []; })).svgs.map(nuts)).toEqual([[], []]); });
+});
+
+describe("lines on the paper", () => {
+  const widths = (m: InCabinet, paper: "A3" | "A4") => {
+    const { svgs, scales } = pages(m, paper);
+    return svgs.map((svg, i) => [
+      Number(/data-layer="PLATE"/.test(svg) && /stroke-width="([\d.]+)" data-layer="PLATE"/.exec(svg)![1]) / scales[i],
+      Number(/stroke="#3559b3" stroke-width="([\d.]+)"/.exec(svg)![1]) / scales[i],
+      Number(/stroke-width: ([\d.]+)/.exec(svg)![1]) / 100 / scales[i],
+    ].map((w) => +w.toFixed(3)));
+  };
+  it("are as wide at every scale: plate, ducts, part drawings", () => {
+    const at5 = [0.16, 0.08, 0.05];
+    expect(widths(layout(), "A3")).toEqual([at5, at5]);
+    expect(widths(layout(), "A4")).toEqual([at5, at5]);
+  });
+
+  it("the dashes of a size that nobody confirmed stay long, and a note on both sheets says what they are", () => {
+    for (const paper of ["A3", "A4"] as const) {
+      const { svgs, scales } = pages(withBox(layout()), paper);
+      svgs.forEach((svg, i) => {
+        const [, dash] = /stroke="#222" stroke-width="[\d.]+" stroke-dasharray="([\d. ]+)"/.exec(svg)!;
+        expect(dash.split(" ").map((d) => +(Number(d) / scales[i]).toFixed(2))).toEqual([1.6, 1]);
+        expect(texts(svg).filter((t) => t.includes("NOT CONFIRMED"))).toEqual(["LONG DASHES = SIZE NOT CONFIRMED"]);
+      });
+    }
+    // without nuts it is the note that everybody knows
+    const bare = pages(withBox(layout((c) => { c.geometry.nuts = []; }))).svgs;
+    expect(bare.map((svg) => texts(svg).filter((t) => t.includes("NOT CONFIRMED")))).toEqual([["DASHED = SIZE NOT CONFIRMED"], ["DASHED = SIZE NOT CONFIRMED"]]);
+    expect(pages().svgs.join("")).not.toContain("NOT CONFIRMED");
+  });
+});
+
+describe("what the maker drew", () => {
+  it("is on the sheet, view by view; a view without a picture is a plain outline", () => {
+    const [first] = composeCabinetPages(layout(), LIB, { front: "M1 2L3 4", right: "M5 6L7 8" }, "A3").svgs;
+    const drawn = [...first.matchAll(/<path d="([^"]*)" fill="none" stroke="#111" stroke-width="([\d.]+)"/g)];
+    expect(drawn.map((p) => p[1])).toEqual(["M1 2L3 4", "M0 0H600V901H0Z", "M0 0H600V901H0Z", "M5 6L7 8"]);
+    expect(drawn.map((p) => Number(p[2]) / 8)).toEqual([0.16, 0.16, 0.16, 0.12]); // mm on the paper; a side has many more lines
+  });
+
+  it("a cabinet with wrong sizes doesn't stop the export", () => {
+    const m = layout((c) => { c.geometry.body.width_mm = 0; Object.assign(c.geometry.panel, { width_mm: -5, height_mm: 0 }); c.geometry.nuts[0].d_mm = -1; });
+    const { svgs } = pages(m);
+    for (const svg of svgs) { expect(svg).not.toMatch(/NaN|Infinity|undefined/); expect(svg).not.toMatch(/(?:width|height|r)="-/); }
+  });
+});
+
+describe("the drawings without a frame", () => {
+  const [cabinet, panel] = cabinetSvgs(layout(), LIB, examplePictures());
+  it("are in real mm: 1 unit is 1 mm", () => {
+    const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(cabinet)!.map(Number);
+    const [, outer] = /<g transform="scale\((\d+)\)/.exec(cabinet)!, views = [...cabinet.matchAll(/translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/g)];
+    expect(views).toHaveLength(4);
+    for (const v of views) expect(Number(outer) * Number(v[3])).toBeCloseTo(1, 9);
+    expect(w).toBeGreaterThan(600 * 3 + 250);
+    expect(h).toBeGreaterThan(901);
+    expect(panel).toContain(`viewBox="0 0 640 800"`); // with the room for the row heights
+  });
+
+  it("have the sizes and titles of the sheet, but no title block", () => {
+    expect(texts(cabinet)).toEqual(expect.arrayContaining(["FRONT VIEW", "600"]));
+    for (const svg of [cabinet, panel]) { expect(svg).not.toContain("REMARK"); expect(nuts(svg)).toHaveLength(4); }
+    expect(texts(panel)).toContain("PLC01");
+  });
+});
+
+it("each drawing brings its own part pictures", () => { // shown or printed together, one must not use those of the other
+  for (const svg of [...pages().svgs, ...cabinetSvgs(layout(), LIB, examplePictures())]) {
+    expect(svg.match(/<g id="pt0">/g)).toHaveLength(1);
+    expect(svg.match(/<use href="#pt0"/g)).toHaveLength(4);
+  }
+});
