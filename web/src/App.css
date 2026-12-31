@@ -343,6 +343,19 @@
 .export-scale { margin-left: auto; color: #374151; }
 .export-modal .modal-note { margin: 0; }
 
+/* what a project chooses for its cabinet (CabinetOptionsModal) */
+.options-modal { width: 1080px; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 20px; align-items: start; }
+.options-picture { display: flex; align-items: center; justify-content: center; height: min(58dvh, 520px); padding: 8px; box-sizing: border-box; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 13px; color: #5b6470; }
+.options-picture img { max-width: 100%; max-height: 100%; }
+.options-form .prow { min-height: 28px; margin: 3px 0; font-size: 13px; }
+.options-form .prow:not(.sub):not(:first-child) { margin-top: 9px; }
+.options-form .prow input[type="number"] { width: 76px; }
+.options-form .prow select { width: 150px; box-sizing: border-box; font-size: 13px; }
+.options-form .sub { padding-left: 14px; }
+.options-form .pval > input[type="checkbox"] { flex: none; }
+.options-form .why { margin: -1px 0 5px; font-size: 12px; line-height: 1.4; color: #5b6470; }
+
 /* zoom controls */
 .topbar button.icon { padding: 4px 9px; font-size: 15px; line-height: 1; }
 .zoompct { font-size: 12px; color: #444; min-width: 40px; text-align: center; }
@@ -455,6 +468,9 @@
   .check { grid-template-columns: minmax(0, 1fr); }
   .cab-picture { height: 46dvh; }
   .check-form { max-width: 440px; }
+  .options { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .options-picture { height: 34dvh; }
+  .options-form { max-width: 440px; }
 }
 @media (max-width: 899px) and (min-height: 500px) {
   .panel-size { position: sticky; bottom: -16px; margin: 12px 0 -16px; padding: 9px 0 13px; border-top: 1px solid #eee; background: #fff; } /* in sight at the end of the window, the drawing above it is long */

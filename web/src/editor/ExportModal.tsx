@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FileType } from "../export/inBrowser";
 import NoAnswer from "../lib/NoAnswer";
+import { missingOptions } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import type { CabinetPictures, Library } from "../model/types";
 import { composeCabinetPages } from "../render/cabinetPages";
@@ -44,7 +45,7 @@ export default function ExportModal({ model, library, file, paper, cabinet, busy
   const both = useMemo(() => {
     if (!pictures) return null;
     const { svgs, scales } = composeCabinetPages(model, library, pictures, paper);
-    return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}` };
+    return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}`, missing: missingOptions(model.cabinet, pictures) };
   }, [model, library, paper, pictures]);
 
   return (
@@ -86,6 +87,7 @@ export default function ExportModal({ model, library, file, paper, cabinet, busy
         {file !== "SVG" && <span className="export-scale">{cabinet ? both?.scale : "Not to scale"}</span>}
       </div>
       <p className="modal-note">{FILES[file][cabinet ? 1 : 0]}</p>
+      {cabinet && both?.missing.map((text) => <p key={text} className="modal-note bad">{text}</p>)}
     </Modal>
   );
 }

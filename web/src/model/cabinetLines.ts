@@ -80,12 +80,19 @@ export function moveLine(d: string, zero: Point, mm: number): string {
     to ? to + at(x, y) : `A${n(Number(r))} ${n(Number(r))} 0 0 ${turn} ${at(ax, ay)}`);
 }
 
-/** A picture without the lines that are completely inside of this box. One that this app didn't write stays as it is. */
+/** The same line in a mirror: x counts from the other side of a view that is so wide. */
+export function mirrorLine(d: string, width: number): string {
+  const n = (x: string) => String(Math.round((width - Number(x)) * 100) / 100 + 0);
+  // an A as a whole, not only its end: a drawing can have one with the radius 0
+  return d.replace(/([ML])(\S+?) |A(\S+) \S+ 0 0 ([01]) (\S+) /g, (_all, to, x, r, turn, ax) => (to ? `${to}${n(x)} ` : `A${r} ${r} 0 0 ${1 - Number(turn)} ${n(ax)} `));
+}
+
+/** The lines of a picture. None of one that this app didn't write: it can't be read. */
+export const readLines = (picture: string): Line[] => (/^[MLAZ\d\s.-]*$/.test(picture) ? picture.match(/M[^M]+/g) ?? [] : []).map(readLine);
+
+/** A picture without the lines that are completely inside of this box. One that can't be read stays as it is. */
 export function linesOutside(picture: string, { x, y, w, h }: Box): string {
-  if (!/^[MLAZ\d\s.-]*$/.test(picture)) return picture;
-  const near = 0.5; // mm: a drawing out of a PDF isn't exact
-  return (picture.match(/M[^M]+/g) ?? []).filter((d) => {
-    const b = readLine(d).box;
-    return b.x < x - near || b.y < y - near || b.x + b.w > x + w + near || b.y + b.h > y + h + near;
-  }).join("");
+  const near = 0.5, lines = readLines(picture); // mm: a drawing out of a PDF isn't exact
+  if (!lines.length) return picture;
+  return lines.filter(({ box: b }) => b.x < x - near || b.y < y - near || b.x + b.w > x + w + near || b.y + b.h > y + h + near).map((l) => l.d).join("");
 }

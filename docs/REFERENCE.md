@@ -121,6 +121,7 @@ cabinet-layout-generator-v2/
 │     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines, the ones outside of a box) ·
 │     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·
 │     │   cabinetList (series, search, order) · cabinetPanel (the panel in its cabinet: middle, nuts, too big) ·
+│     │   cabinetOptions (side of the lock, handle, master key lock, limit switch, lamp) · cabinetSymbols (their lines) ·
 │     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · paperTags.ts (part tags on paper, readable) ·
@@ -133,7 +134,7 @@ cabinet-layout-generator-v2/
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
 │     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
-│     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal ·
+│     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsModal (its options, with a picture) ·
 │     │                            ExportModal (panel only, or in its cabinet)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the

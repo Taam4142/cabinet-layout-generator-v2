@@ -48,6 +48,7 @@ import InsertModal from "./editor/InsertModal";
 import ShareModal from "./editor/ShareModal";
 import WelcomeModal from "./editor/WelcomeModal";
 import CabinetsModal from "./editor/CabinetsModal";
+import CabinetOptionsModal from "./editor/CabinetOptionsModal";
 import ChooseCabinetModal from "./editor/ChooseCabinetModal";
 import ExportModal from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
@@ -209,8 +210,8 @@ export default function App() {
   const [showBom, setShowBom] = useState(false);
   const [showShare, setShowShare] = useState(false);
   // the cabinets, for admins only. `admin` = who opened the window: it stays open if the server is away for a moment
-  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose"; admin: string } | null>(null);
-  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose") => setCabinetWindow({ what, admin: userId }) : null;
+  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose" | "options"; admin: string } | null>(null);
+  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose" | "options") => setCabinetWindow({ what, admin: userId }) : null;
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
   const checkSvc = async () => {
@@ -584,7 +585,7 @@ export default function App() {
         selections={selections} setSelections={setSelections}
         rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
         deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-        onInsertFor={setInsertFor} onCabinet={openCabinets && (() => openCabinets("choose"))}
+        onInsertFor={setInsertFor} onCabinet={openCabinets && (() => openCabinets("choose"))} onOptions={openCabinets && (() => openCabinets("options"))}
       />
 
       <nav className="panes" aria-label="Show">
@@ -658,6 +659,12 @@ export default function App() {
       {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.admin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
       {cabinetWindow?.what === "choose" && (
         <ChooseCabinetModal model={model} userId={cabinetWindow.admin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
+      )}
+      {cabinetWindow?.what === "options" && inCabinet(model) && (
+        <CabinetOptionsModal model={model} library={library} onClose={() => setCabinetWindow(null)} onUse={(options) => {
+          set((m) => (m.cabinet ? { ...m, cabinet: { drawing: m.cabinet.drawing, ...options } } : m));
+          setCabinetWindow(null);
+        }} />
       )}
 
       {exporting.open && inCabinet(model) && (

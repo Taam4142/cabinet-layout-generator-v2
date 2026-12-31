@@ -9,6 +9,7 @@ import type { Library, LibItem, RectLibItem, LayoutModel, Element, Duct, Group }
 import { refusal, type NumberRule } from "../model/numberRule";
 import { STOPPER_BANDS } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
+import { optionsText } from "../model/cabinetOptions";
 import { withCabinet } from "../model/cabinetPanel";
 import type { Issue } from "../model/validate";
 import { marks } from "../model/marks";
@@ -57,16 +58,18 @@ interface Props {
   onInsertFor: (t: InsertTarget) => void;
   /** Choose the cabinet, or another one. null = only for admins. */
   onCabinet: (() => void) | null;
+  /** What this project chooses for its cabinet. null = only for admins. */
+  onOptions: (() => void) | null;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinet,
+  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinet, onOptions,
 }: Props) {
   const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
   const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
-  const cabinet = model.cabinet?.drawing;
+  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
 
   // exactly-one selection drives the per-entity editor; >1 shows a multi panel
   const single = selections.length === 1 ? selections[0] : null;
@@ -262,6 +265,12 @@ export default function PropertiesPanel({
                   </span>
                 )}
               </div>
+              {model.cabinet && (options || onOptions) && (
+                <div className="prow cabinet-row">
+                  <span className={options ? "" : "muted"}>{options || "No options chosen"}</span>
+                  {onOptions && <span className="pval"><button type="button" title="Side of the lock, handle, master key lock, limit switch, lamp" onClick={onOptions}>Options…</button></span>}
+                </div>
+              )}
             </>
           )}
           <h3 className={cabinet || onCabinet ? "mt" : ""}>Plate</h3>

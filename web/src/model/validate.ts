@@ -17,6 +17,7 @@ import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName,
 import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
 import { cabinetDamage, cabinetProblems } from "./cabinet";
+import { optionMistakes } from "./cabinetOptions";
 import { ownPanel, tooBig } from "./cabinetPanel";
 import { isObject } from "./json";
 
@@ -86,6 +87,7 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
     if (!problems.length && tooBig(model.plate, drawing)) {
       add("warning", "PANEL_TOO_BIG", `the panel, ${mm(plateSize.w, plateSize.h)}, is bigger than the panel of this cabinet, ${mm(own.width_mm, own.height_mm)}`, "plate");
     }
+    for (const mistake of optionMistakes(model.cabinet)) add("error", "BAD_OPTION", mistake, "plate");
   }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---

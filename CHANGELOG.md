@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — options for the cabinet of a project (only admins choose them for now)
+- **Options…** under the name of the cabinet opens a window with a picture that changes at once. Nothing counts before "Use this", and one Undo takes all of
+  it back.
+- **Side of the lock:** left or right. The hinges are on the other side then: Front, Inner and Plate as in a mirror. Your panel stays as it is.
+- **One handle in place of the round locks**, at half height of the door or at the height that you type. A second door keeps its own locks.
+- **A master key lock** below the handle, above it, or at the height that you type. When the door is open, only its tab on the cabinet is there.
+- **A limit switch**, at the top on the side of the lock, and **an LED lamp**, at the top in the middle. The width of the cabinet decides which one: LED T8 of
+  600 mm from 630 mm on, LED T5 of 300 mm below.
+- **You see them on the page with the cabinet**, in PDF, PNG and SVG. "Panel only" is as before. The project keeps the options, and its layout file too.
+- **They are symbols.** No size of them is printed.
+- What a cabinet can't have is grey, and the window says why: a second handle, for example, or another side when a warning light stands beside it.
+
 ### Added — the size of the plate on every drawing
 - **The height and the width of the plate stand beside it**, the height at the left and the width below, in the look of the row heights. They are on the
   screen, on shared pages, and in PDF, PNG, SVG and DXF.

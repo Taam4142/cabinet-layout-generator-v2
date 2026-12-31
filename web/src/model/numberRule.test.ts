@@ -22,4 +22,9 @@ describe("which numbers a field takes", () => {
   it("a place may be anything, also off the plate", () => {
     expect(refusal(-20, {})).toBeNull();
   });
+
+  it("not more than the highest one", () => {
+    expect([797, 797.1, -5].map((v) => refusal(v, { max: 797 }))).toEqual([null, "This must be 797 or less.", null]);
+    expect(refusal(20, { min: 28, max: 797 })).toBe("This must be 28 or more.");
+  });
 });
