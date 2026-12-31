@@ -999,7 +999,9 @@ gives back the very same pictures. `CabinetOptionsModal` is the window for it.
 `render/cabinetDxf.ts` says what is drawn where, in real mm; `service/dxf_in_cabinet.py` draws it and works nothing out. The panel itself is drawn by the
 same code as ever (`dxf_build.py`), which got a few openings for it: no tags, other sizes beside the plate, a line under it.
 - **"Panel only" changes.** It must not, by one line. 24 files of the version before and of this one were compared line by line, at both scales: only time
-  stamps differ. In the browser the file out of the window is the one that comes without a cabinet.
+  stamps differ. In the browser the file out of the window is the one that comes without a cabinet. *On purpose, 2027-01-01 (the engineer: "do what you think
+  is best"):* it got three things of the new file, too: no empty tab `Layout1`, no printed frame of the window, Thai letters in Tahoma. And it opens with all of the
+  drawing in sight. 12 files compared thing by thing: 4,124 the same, 22 Thai texts in another font, nothing else.
 - **PDF and DXF differ.** Both come out of the same functions (`cabinetSheet`, `drawnViews`, `withOptions`). For all 28 real cabinets, with no option and with
   all of them on both sides, the sheets were compared as pictures: every line of the PDF is in the DXF, at most 0.3 mm away, and the other way round. The one line
   more was the edge of a plate behind parts that hang over it: a DXF has no white areas. Two things are as ever in the DXF: the text on a wire duct is larger, and the
@@ -1018,7 +1020,7 @@ same code as ever (`dxf_build.py`), which got a few openings for it: no tags, ot
 - **One black spot on paper.** A side view has up to 15,879 lines. All lines of this file have a width of 0.09 to 0.18 mm, also those of uploaded parts, as in the PDF.
   A plot style of the office that sets widths by colour wins over it.
 - **Dashes that a CAD program stretches.** Nuts and sizes that nobody confirmed have real short lines, not a CAD line type.
-- **Thai letters as empty boxes.** Arial has none. Texts with Thai letters are in Tahoma, which is on every Windows. "Panel only" keeps Arial, as before.
+- **Thai letters as empty boxes.** Arial has none. Texts with Thai letters are in Tahoma, which is on every Windows.
 - **Too big or too slow.** The largest real cabinet: 1 MB to the service, 1.3 seconds of work, 34 MB of memory more, a file of 3.7 MB.
 - **A cabinet whose lines nobody can read** (made by hand, or by another program): the export stops and says so. Never half a drawing.
 - **Guard:** `cabinetDxf.test.ts`, `cabinetLines.test.ts`, `dxfClient.test.ts`, `service/test_in_cabinet.py`; 161 mistakes were planted on purpose in the web and in the service, every one makes a

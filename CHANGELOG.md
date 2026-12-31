@@ -10,6 +10,13 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Changed — the DXF of the panel
+Export DXF, for everybody. The drawing itself is as before.
+- **No empty tab any more.** The file has A3 SHEET and BOM. "Layout1", which had nothing in it, is gone.
+- **No thin frame around the drawing on paper.** It was the edge of the window in the tab A3 SHEET, and some CAD programs printed it.
+- **Thai letters are in Tahoma.** Arial has none, so some programs showed boxes. All other texts stay in Arial.
+- **When the file opens, you see all of the drawing.**
+
 ### Added — the cabinet on the screen (only admins see it for now)
 The seventh step.
 - **Two tabs above the drawing: Panel and Cabinet.** A layout opens with its panel, as before. The tab Cabinet shows the cabinet with your panel in it: Front,

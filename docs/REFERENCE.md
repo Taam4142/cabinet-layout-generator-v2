@@ -57,8 +57,10 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 **Monochrome by design** — every layer ACI color **7** (white on CAD dark bg, black on paper).
 Only `MISTAKE` (what can't be drawn) is red (ACI 1), and it exists only in a drawing that needs it.
 Layers `PLATE / DUCT / EQUIP / TEXT / GROUND`; text style `ARIAL` (arial.ttf); blocks `EQ_<lib_key>`.
-**Panel in its cabinet (`dxf_in_cabinet.py`)**, always 1:1: also the layers `CABINET`, `NUTS` (ACI 8) and `VIEWPORTS` (never printed), line widths 0.09 to 0.18 mm,
-the styles `ARIAL_BOLD` and `THAI` (tahoma.ttf, for every text with Thai letters), the blocks `CABINET_FRONT / _INNER / _PLATE / _SIDE`, `PANEL` (in `CABINET_PLATE`) and
+Frames of the windows in the tabs: layer `VIEWPORTS` (ACI 8, never printed). Texts with Thai letters: style `THAI` (tahoma.ttf). No `Layout1`.
+
+**Panel in its cabinet (`dxf_in_cabinet.py`)**, always 1:1: also the layers `CABINET` and `NUTS` (ACI 8), line widths 0.09 to 0.18 mm,
+the style `ARIAL_BOLD`, the blocks `CABINET_FRONT / _INNER / _PLATE / _SIDE`, `PANEL` (in `CABINET_PLATE`) and
 `NUTS`. 0, 0 is the lower left corner of the panel, the cabinet stands left of it. Tabs `CABINET`, `PANEL`, `BOM`.
 
 ### Typography (drawing text, mm — shared constants, keep the three renderers in sync)
@@ -72,8 +74,7 @@ in EM terms and converts em→cap at its DXF call sites (`ARIAL_CAP_PER_EM`). Mo
 text with any character the built-in font can't print (Thai, Ω ≤ → …) is switched to the bundled
 **Sarabun** (OFL, `web/src/assets/`, registered in `export/pdfFont.ts`) by `export/pdfText.ts`, which also
 picks the Thai letter shapes and centres by Sarabun's own widths. So Latin-only PDFs embed no font.
-Screen/PNG/SVG use the computer's own Thai font; the DXF stores UTF-8 and the CAD program substitutes a
-Windows Thai font when it draws (seen on real plots: Leelawadee UI / Tahoma).
+Screen/PNG/SVG use the computer's own Thai font; the DXF stores UTF-8 and names Tahoma for these texts.
 **Long texts in the title block** go on two lines or get smaller (`fitCell` in `sheet.ts`, `_fit_cell` in
 `dxf_build.py`; both are tested with `model/fitCell.cases.json`); under 0.8 mm Validation says `TITLE_SMALL`.
 **Vertical text** reads bottom-to-top (`VERTICAL_TEXT_DEG` in `toSvg.ts` + `dxf_build.py`), as on the

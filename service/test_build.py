@@ -432,6 +432,26 @@ assert want in b_heights, f"BOM row text height should be {want} (cap-converted)
 assert 2.0 not in b_heights, "raw EM height must not reach the DXF (cap conversion skipped?)"
 print("OK: BOM layout tab — framed sheet, table populated, ITEM NO. ranges intact, cap-height converted")
 
+# 7c) the tabs: none is empty, the frame of a window is never printed, and Thai letters are in a font that has them
+assert doc.layouts.names_in_taborder() == ["Model", "A3 SHEET", "BOM"], doc.layouts.names_in_taborder()
+_frames = doc.layers.get("VIEWPORTS")
+assert _frames.dxf.plot == 0 and all(v.dxf.layer == "VIEWPORTS" for v in sheet.query("VIEWPORT")), "the frame of the window is printed"
+_font = {e.dxf.text: doc.styles.get(e.dxf.style).dxf.font for e in [*sheet.query("TEXT"), *msp.query("TEXT")]}
+assert _font["ตู้ RTU Service Test"] == "tahoma.ttf" and _font["CABINET LAYOUT"] == _font["24VDC"] == "arial.ttf", _font
+assert "THAI" not in _plate_doc(400, 460).styles, "without a Thai letter there is no style for it"
+print("OK: no empty tab, no printed window frame, Thai letters in Tahoma")
+
+# 7d) when the file opens you see all of it, at both scales: the plate with its sizes, row heights and the line under it
+for _scale in (1.0, 0.01):
+    for _w, _h, _ducts in ((400, 460, _rows), (2400, 500, _rows), (300, 2000, [])):
+        _doc = _plate_doc(_w, _h, _scale, ducts=_ducts)
+        _view = _doc.viewports.get("*Active")[0].dxf
+        _wide, _high, _c = _view.height * 1.6, _view.height, _view.center
+        for _x, _y in ((-46, -30), (_w + (90 if _ducts else 0), _h)):  # left of and under the plate, right of it and its top
+            assert abs(_x * _scale - _c.x) <= _wide / 2 + 1e-6 and abs(_y * _scale - _c.y) <= _high / 2 + 1e-6, f"{_w}x{_h} at {_scale}: ({_x}, {_y}) is out of sight"
+        assert _high <= 1.001 * _scale * max(_h + 30, (_w + 46 + 90) / 1.6), "and not much more than that"
+print("OK: the file opens with all of the drawing in sight")
+
 # 8) also dump an SVG of the result for eyeballing
 backend = ezsvg.SVGBackend()
 Frontend(RenderContext(doc), backend).draw_layout(msp)

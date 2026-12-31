@@ -211,8 +211,8 @@ answer = client.post("/export", json={**REQUEST, "marks": [mark]})
 assert answer.status_code == 200 and "CABINET_FRONT" in answer.text and answer.headers["content-type"] == "application/dxf", answer.text[:200]
 assert "MISSING" in answer.text and "BILL OF MATERIALS" in answer.text, "with the mistakes and the parts list"
 alone = client.post("/export", json={k: v for k, v in REQUEST.items() if k != "cabinet"})
-assert alone.status_code == 200 and "CABINET_FRONT" not in alone.text and "NUTS" not in alone.text and "THAI" not in alone.text
-assert ezdxf.read(io.StringIO(alone.text)).layouts.names_in_taborder() == ["Model", "Layout1", "A3 SHEET", "BOM"]
+assert alone.status_code == 200 and "CABINET_FRONT" not in alone.text and "NUTS" not in alone.text and "ARIAL_BOLD" not in alone.text
+assert ezdxf.read(io.StringIO(alone.text)).layouts.names_in_taborder() == ["Model", "A3 SHEET", "BOM"]
 small_scale = client.post("/export", json={**REQUEST, "scale": 0.01})
 assert small_scale.status_code == 400 and "real size" in small_scale.json()["detail"]
 broken = copy.deepcopy(REQUEST)
