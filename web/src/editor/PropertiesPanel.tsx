@@ -9,11 +9,9 @@ import type { Library, LibItem, RectLibItem, LayoutModel, Element, Duct, Group }
 import { refusal, type NumberRule } from "../model/numberRule";
 import { STOPPER_BANDS } from "../model/library";
 import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
-import { optionsText } from "../model/cabinetOptions";
-import { withCabinet } from "../model/cabinetPanel";
 import type { Issue } from "../model/validate";
 import { marks } from "../model/marks";
-import { allPlaces, placesOf, type Place } from "../model/places";
+import { placesOf, type Place } from "../model/places";
 import { drawable } from "../model/resolve";
 import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
@@ -25,6 +23,8 @@ import {
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
 import type { PartFields } from "../store/libraryStore";
+import CabinetSection, { type CabinetButtons } from "./CabinetSection";
+import IssueList from "./IssueList";
 import NumberInput from "./NumberInput";
 import TextInput from "./TextInput";
 import PartSelect from "./PartSelect";
@@ -34,7 +34,7 @@ export interface InsertTarget { kind: "element" | "group"; id: string; name: str
 /** Edit the drawing: one Undo step, or with `again` a part of the step before (a held arrow key). */
 export type SetModel = (next: LayoutModel | ((m: LayoutModel) => LayoutModel), again?: boolean) => void;
 
-interface Props {
+interface Props extends CabinetButtons {
   model: LayoutModel;
   library: Library;
   /** what `validate` found, mistakes first */
@@ -56,20 +56,15 @@ interface Props {
   /** Change a library part: here, or for everyone when it is shared. */
   savePart: (libKey: string, fields: PartFields) => void;
   onInsertFor: (t: InsertTarget) => void;
-  /** Choose the cabinet, or another one. null = only for admins. */
-  onCabinet: (() => void) | null;
-  /** What this project chooses for its cabinet. null = only for admins. */
-  onOptions: (() => void) | null;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
   rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinet, onOptions,
 }: Props) {
-  const places = useMemo(() => new Map(allPlaces(model).map((p) => [p.id, p])), [model]);
   const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
-  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
+  const aboutCabinet = !!model.cabinet || !!onCabinet;
 
   // exactly-one selection drives the per-entity editor; >1 shows a multi panel
   const single = selections.length === 1 ? selections[0] : null;
@@ -253,27 +248,8 @@ export default function PropertiesPanel({
         </Fragment>
       ) : (
         <Fragment key="plate">
-          {(cabinet || onCabinet) && (
-            <>
-              <h3>Cabinet</h3>
-              <div className="prow cabinet-row">
-                {cabinet ? <span><strong>{cabinet.brand} {cabinet.model}</strong><br />{cabinet.width_mm} × {cabinet.height_mm} × {cabinet.depth_mm} mm</span> : <span className="muted">None yet</span>}
-                {onCabinet && (
-                  <span className="pval">
-                    <button type="button" onClick={onCabinet}>{cabinet ? "Change…" : "Choose…"}</button>
-                    {cabinet && <button type="button" title="The panel stays as it is" onClick={() => set((m) => withCabinet(m, null))}>Remove</button>}
-                  </span>
-                )}
-              </div>
-              {model.cabinet && (options || onOptions) && (
-                <div className="prow cabinet-row">
-                  <span className={options ? "" : "muted"}>{options || "No options chosen"}</span>
-                  {onOptions && <span className="pval"><button type="button" title="Side of the lock, handle, master key lock, limit switch, lamp" onClick={onOptions}>Options…</button></span>}
-                </div>
-              )}
-            </>
-          )}
-          <h3 className={cabinet || onCabinet ? "mt" : ""}>Plate</h3>
+          {aboutCabinet && <CabinetSection model={model} set={set} onCabinet={onCabinet} onOptions={onOptions} />}
+          <h3 className={aboutCabinet ? "mt" : ""}>Plate</h3>
           <Num label="Width (mm)" above={0} lazy value={model.plate.width_mm} onChange={(v) => onPlateSize({ width_mm: v })} />
           <Num label="Height (mm)" above={0} lazy value={model.plate.height_mm} onChange={(v) => onPlateSize({ height_mm: v })} />
           <p className="muted small">Select something on the drawing to change it here. Press a part in the library to add it, or drag it to its place.</p>
@@ -327,20 +303,7 @@ export default function PropertiesPanel({
         </Fragment>
       )}
 
-      <h3 className="mt" id="validation">Validation</h3>
-      {issues.length === 0 ? <p className="ok">No issues found.</p> : (
-        <ul className="issues">
-          {issues.map((i, n) => {
-            const place = i.ref === "plate" ? null : places.get(i.ref ?? "");
-            const text = <><code>{i.code}</code> {i.message}</>;
-            return (
-              <li key={n} className={i.level}>
-                {place === undefined ? text : <button type="button" title="Show it" onClick={() => show(place)}>{text}</button>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <IssueList model={model} issues={issues} onShow={show} />
     </aside>
   );
 }

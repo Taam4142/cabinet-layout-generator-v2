@@ -99,6 +99,32 @@ export function mirrorLine(d: string, width: number): string {
 /** The lines of a picture. None of one that this app didn't write: it can't be read. */
 export const readLines = (picture: string): Line[] => (/^[MLAZ\d\s.-]*$/.test(picture) ? picture.match(/M[^M]+/g) ?? [] : []).map(readLine);
 
+/**
+ * What a drawing covers, as one area: in every row from its first line to its last one. The ends of a row are measured at its top
+ * and at its foot, so the area follows a slanted edge, and a step where there is one. "" = there are no lines.
+ */
+export function areaOf(lines: readonly Line[]): string {
+  if (!lines.length) return "";
+  const { y, h } = around(lines.map((l) => l.box)), near = 0.05, rows = 100;
+  const sides = lines.flatMap(({ points }) => points.slice(1).map((p, i) => (p.y < points[i].y ? [p, points[i]] : [points[i], p])));
+  const flat = sides.filter(([a, b]) => b.y - a.y < near && Math.abs(b.x - a.x) > 2).map(([a]) => a.y);
+  const edges = [...new Set([...Array.from({ length: rows + 1 }, (_, i) => y + (h * i) / rows), ...flat].map((v) => +v.toFixed(1)))].sort((a, b) => a - b);
+  const levels = edges.slice(1).flatMap((foot, i) => [{ at: edges[i] + near, y: edges[i] }, { at: foot - near, y: foot }]).map((l) => ({ ...l, from: Infinity, to: -Infinity }));
+  for (const [a, b] of sides) {
+    let first = 0, end = levels.length;
+    while (first < end) { const mid = (first + end) >> 1; if (levels[mid].at < a.y) first = mid + 1; else end = mid; }
+    for (let i = first; i < levels.length && levels[i].at <= b.y; i++) {
+      const l = levels[i], x = b.y > a.y ? a.x + ((b.x - a.x) * (l.at - a.y)) / (b.y - a.y) : a.x;
+      l.from = Math.min(l.from, x);
+      l.to = Math.max(l.to, x);
+    }
+  }
+  const seen = levels.filter((l) => l.to >= l.from);
+  const edge = (side: "from" | "to") => seen.map((l) => ({ x: rounded(l[side]), y: rounded(l.y) }))
+    .filter((p, i, all) => !(all[i - 1]?.x === p.x && all[i + 1]?.x === p.x)); // only its corners
+  return seen.length ? `M${[...edge("from"), ...edge("to").reverse()].map((p) => `${p.x} ${p.y}`).join("L")}Z` : "";
+}
+
 /** A picture without the lines that are completely inside of this box. One that can't be read stays as it is. */
 export function linesOutside(picture: string, { x, y, w, h }: Box): string {
   const near = 0.5, lines = readLines(picture); // mm: a drawing out of a PDF isn't exact

@@ -311,8 +311,41 @@
 .bom-desc:focus { border-color: #2f6fed; outline: none; }
 
 /* canvas stage — Fabric fills it; zoom/pan happen inside the canvas */
-.stage { grid-area: stage; overflow: hidden; background: #e9ecef; }
-.sheet { width: 100%; height: 100%; }
+.stage { grid-area: stage; display: flex; flex-direction: column; overflow: hidden; background: #e9ecef; }
+.sheet { position: relative; flex: 1; min-height: 0; }
+/* the two drawings of a layout (StageTabs) */
+.stage-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; border-bottom: 1px solid #ddd; background: #fff; font-size: 13px; }
+.stage-tabs nav { display: flex; min-width: 0; }
+.stage-tabs nav button {
+  height: 39px; padding: 0 16px; border: 0; background: none; font: inherit; color: #2f6fed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.stage-tabs nav button:first-child { flex: none; }
+.stage-tabs nav button[aria-pressed="true"] { font-weight: 700; color: #1a1a1a; box-shadow: inset 0 -3px 0 #2f6fed; }
+.stage-tabs .nut-key { position: static; margin-left: auto; background: none; }
+.stage-tabs .show { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; color: #444; } /* without room it is a second line */
+.stage-tabs .seg button { font-size: 12px; padding: 4px 10px; }
+/* the cabinet lies over the panel, which keeps its size and its view */
+.cabinet-stage, .cabinet-drawing { position: absolute; inset: 0; background: #eef0f2; }
+.cabinet-stage[hidden] { display: none; }
+.cabinet-drawing { overflow: hidden; touch-action: none; user-select: none; }
+.cabinet-drawing.moving { cursor: grabbing; }
+.cabinet-drawing:focus-visible { outline: 2px solid #2f6fed; outline-offset: -2px; }
+.cabinet-drawing svg { display: block; pointer-events: none; }
+.cabinet-drawing .ground { fill: #fff; }
+.cabinet-drawing .line, .cabinet-drawing .nut { fill: none; stroke: #111; stroke-width: 1px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .left .line, .cabinet-drawing .right .line { stroke-width: 0.75px; } /* far more lines than in the other views */
+.cabinet-drawing .nut { stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
+.cabinet-drawing .pale { opacity: 0.35; }
+.cabinet-drawing .size { fill: none; stroke: #333; stroke-width: 0.8px; }
+.cabinet-drawing .grip { fill: transparent; pointer-events: all; cursor: ns-resize; }
+.cabinet-drawing .grip:hover, .cabinet-drawing .going { stroke: #2f6fed; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .going { fill: none; }
+.cabinet-drawing text { fill: #1a1a1a; }
+.cabinet-drawing .off { fill: #5b6470; }
+.stage-says { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; font-size: 14px; line-height: 1.5; color: #444; }
+.stage-says h2 { margin: 0 0 6px; font-size: 18px; color: #1a1a1a; }
+.stage-says p { max-width: 320px; margin: 0 0 14px; }
+.stage-says > button { padding: 9px 18px; font: inherit; border: 1px solid #2f6fed; border-radius: 5px; background: #2f6fed; color: #fff; cursor: pointer; }
 .canvas-wrap { position: relative; width: 100%; height: 100%; }
 /* what the mouse is on, above the part */
 .tip {
@@ -373,6 +406,7 @@
 .pval .ro { color: #111; }
 .cabinet-row { align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }
 .cabinet-row .pval { flex: none; }
+.too-near { color: #8a4b00; }
 .pval button { font-size: 11px; padding: 2px 7px; border: 1px solid #ccc; background: #f4f4f4; border-radius: 4px; cursor: pointer; }
 .panel button.danger { font-size: 12px; padding: 6px 12px; border: 1px solid #c00; background: #fff; color: #c00; border-radius: 5px; cursor: pointer; }
 .panel-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
@@ -455,7 +489,7 @@
 }
 @media (max-width: 899px), (pointer: coarse) { /* for a finger */
   .bar { height: 36px; }
-  .topbar button, .topbar .field, .library button, .panel button, .modal button, .addset select, .addset input { min-height: 36px; }
+  .topbar button, .topbar .field, .stage-tabs button, .library button, .panel button, .modal button, .addset select, .addset input { min-height: 36px; }
   .notice button { min-width: 36px; }
   .menu-list > * { min-height: 42px; }
   /* smaller, and iPhones zoom the page into the field. For every field, so it has to win over the rules of the single ones */
@@ -476,6 +510,10 @@
   .panel-size { position: sticky; bottom: -16px; margin: 12px 0 -16px; padding: 9px 0 13px; border-top: 1px solid #eee; background: #fff; } /* in sight at the end of the window, the drawing above it is long */
 }
 @media (max-width: 599px) {
+  .stage-tabs nav { flex: 1 0 100%; }
+  .stage-tabs .show { order: 1; padding: 0 8px 5px; }
+  .stage-tabs .show > :first-child, .stage-tabs .more { display: none; } /* two short lines: the tabs, and what to show */
+  .stage-tabs .nut-key { order: 2; margin: 0 6px 5px 0; }
   .export-what { grid-template-columns: minmax(0, 1fr); }
   .export-pages > :only-child { max-width: calc(50% - 5px); } /* as large as the two below it */
   .cab-list { grid-template: "filter" auto "series" auto "sizes" auto "preview" auto / minmax(0, 1fr); }

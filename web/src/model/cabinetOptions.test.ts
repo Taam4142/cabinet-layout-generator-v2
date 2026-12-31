@@ -4,7 +4,7 @@ import { composePageSvg } from "../render/page";
 import { exampleCabinet } from "./cabinet.example";
 import { readPictures } from "./cabinet";
 import { around, readLines } from "./cabinetLines";
-import { missingOptions, optionFacts, optionsText, withOptions } from "./cabinetOptions";
+import { missingOptions, moved, optionFacts, optionsText, withOptions } from "./cabinetOptions";
 import { inCabinet, type InCabinet } from "./cabinetPanel";
 import { cabinetSheet } from "./cabinetSheet";
 import { circle, lampFor, lampLines, rect } from "./cabinetSymbols";
@@ -232,6 +232,42 @@ describe("the lock on the other side", () => {
     expect(withOptions(light.model, PICTURES).pictures).toEqual(PICTURES);
     expect([reach(-20, 640), reach(-20, 636), reach(-20, 634), reach(0, 606)].map(Boolean)).toEqual([false, false, true, true]); // a roof reaches as far on both sides
     expect(facts({}, { ...PICTURES, inner: "M0 0H600V901H0Z" }).problems.side).toBe("The lines of this cabinet can't be turned.");
+  });
+});
+
+describe("what can be moved up and down", () => {
+  const all = (options: CabinetOptions, pictures?: CabinetPictures) => made(options, pictures).movable;
+  const now = (options: CabinetOptions, i: number, y: number) => { const { model: { cabinet: c } } = cabinet(options), { drawing: _, ...chosen } = moved(c, all(options)[i], y); return chosen; };
+
+  it("the new handle and the master key lock, as they are drawn", () => {
+    const front = made(BOTH).pictures.front!, things = all(BOTH);
+    expect(things.map((m) => [m.what, m.y, m.usual])).toEqual([["handle", 450, 450], ["master_key", 620, 620]]);
+    for (const { lines, area, y } of things) {
+      expect(front).toContain(lines);
+      expect(around(readLines(lines).map((l) => l.box))).toEqual(area);
+      expect(y).toBeGreaterThan(area.y);
+      expect(y).toBeLessThan(area.y + area.h);
+    }
+  });
+
+  it("only what the project chose: no lock of the maker, no switch, no lamp", () => {
+    expect([all({}), all({ limit_switch: true, lamp: true }), all(HANDLE, DOORS), all(KEY, DOORS)]).toEqual([[], [], [], []]);
+    expect(all(BOTH, own(10)).map((m) => m.what)).toEqual(["master_key"]);
+  });
+
+  it("so far as it stays on the door", () => {
+    const [handle, key] = all({ ...BOTH, handle_y_mm: 300, master_key: 700 });
+    expect([handle.y, handle.usual, handle.from, handle.to]).toEqual([300, 450, 27.5, 797]);
+    expect([key.y, key.usual, key.from, key.to]).toEqual([700, 470, 26, 875]); // its usual place goes with the handle
+    for (const y of [handle.from, handle.to]) expect(validate({ ...cabinet({ ...HANDLE, handle_y_mm: y }).model }, {}).filter((i) => i.code === "BAD_OPTION")).toEqual([]);
+  });
+
+  it("moved it has a height of its own, back at its usual place it has none", () => {
+    expect(now(BOTH, 0, 300)).toEqual({ ...BOTH, handle_y_mm: 300 });
+    expect(now({ ...BOTH, handle_y_mm: 300 }, 0, 450)).toEqual(BOTH);
+    expect(now(BOTH, 1, 700)).toEqual({ ...HANDLE, master_key: 700 });
+    expect(now({ ...HANDLE, master_key: 700 }, 1, 620)).toEqual(BOTH);
+    expect(now({ ...HANDLE, master_key: "above" }, 1, 100)).toEqual({ ...HANDLE, master_key: 100 });
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import { bodyIn } from "./cabinet";
 import { around, linesOutside, mirrorLine, moveLine, readLines, type Line } from "./cabinetLines";
-import type { InCabinet } from "./cabinetPanel";
+import type { InCabinet, PlateIn } from "./cabinetPanel";
 import {
   HANDLE, HANDLE_SIDE, KEY, keySide, lampFor, lampLines, LEVER, PLATE, rect, ROLLER, SWITCH, SWITCH_H, SWITCH_W, TAB, TAB_AND_DOOR, type Lamp,
 } from "./cabinetSymbols";
@@ -135,8 +135,8 @@ function plan({ drawing: { geometry }, ...chosen }: LayoutCabinet, pictures: Cab
   const placed = chosen.lock === "handle" ? handle : null; // without the choice only the place where it would be
   /** the handle on the door, the new one or the maker's own (from, to) */
   const grip: [number, number] | null = placed ? [placed.y - PLATE, placed.y + LEVER] : side?.own ? side.taken[0] : null;
-  const key = side && keyY(chosen.master_key ?? "below", placed?.y ?? Math.round(side.y), placed ? [grip!] : side.taken, body.height_mm);
-  return { drawn, problems, shown, views, side, rest, handle, placed, grip, key };
+  const keyAt = (place: NonNullable<CabinetOptions["master_key"]>) => side && keyY(place, placed?.y ?? Math.round(side.y), placed ? [grip!] : side.taken, body.height_mm);
+  return { drawn, problems, shown, views, side, rest, handle, placed, grip, key: keyAt(chosen.master_key ?? "below"), usualKey: keyAt("below") };
 }
 
 export interface OptionFacts {
@@ -167,23 +167,50 @@ export function optionFacts(cabinet: LayoutCabinet, pictures: CabinetPictures): 
 /** Something in front of the panel. Its area hides what is behind it. Places as in the view. */
 export interface InFront { area: Box; lines: string; text?: string }
 
-export interface WithOptions { model: InCabinet; pictures: CabinetPictures; inFront: Partial<Record<CabinetView, InFront[]>> }
+/** A symbol on the front that people can move up and down. Heights are those of its middle, mm from the top. */
+export interface Movable {
+  what: "handle" | "master_key";
+  lines: string;
+  area: Box;
+  y: number;
+  /** without a height of its own: half height, or below the handle */
+  usual: number;
+  /** so far up and so far down, or it would leave the door */
+  from: number;
+  to: number;
+}
+
+export interface WithOptions<M extends PlateIn = InCabinet> {
+  model: M;
+  pictures: CabinetPictures;
+  inFront: Partial<Record<CabinetView, InFront[]>>;
+  movable: Movable[];
+}
+
+/** The choices of a project after one of these was moved there. Back at its usual place it has no height of its own. */
+export function moved(cabinet: LayoutCabinet, { what, usual }: Movable, y: number): LayoutCabinet {
+  if (what === "master_key") return { ...cabinet, master_key: y === usual ? "below" : y };
+  const next: LayoutCabinet = { ...cabinet, handle_y_mm: y };
+  if (y === usual) delete next.handle_y_mm;
+  return next;
+}
 
 /** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why). */
-export function withOptions(model: InCabinet, pictures: CabinetPictures): WithOptions {
+export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictures): WithOptions<M> {
   const { drawing, ...chosen } = model.cabinet, { body } = drawing.geometry;
-  if (!Object.values(chosen).some(Boolean)) return { model, pictures, inFront: {} };
-  const { shown, views, side, rest, placed, key } = plan(model.cabinet, pictures), inFront: WithOptions["inFront"] = {};
+  if (!Object.values(chosen).some(Boolean)) return { model, pictures, inFront: {}, movable: [] };
+  const { shown, views, side, rest, placed, key, usualKey } = plan(model.cabinet, pictures), inFront: WithOptions["inFront"] = {}, movable: Movable[] = [];
   const sides = (["left", "right"] as const).filter((v) => views[v]);
   if (!sides.length) sides.push("right"); // the sheet has a plain outline there
 
   /** Put a symbol there. A view that the maker didn't draw is its outline from now on. */
-  const add = (view: CabinetView, symbol: string, x: number, y: number, mirror: boolean) => {
+  const add = (view: CabinetView, symbol: string, x: number, y: number, mirror: boolean): Pick<Movable, "lines" | "area"> => {
     const own = bodyIn(view, body), lines = moveLine(mirror ? mirrorLine(symbol, 0) : symbol, { x: -x, y: -y }, 1);
     const { x_mm, y_mm, width_mm, height_mm }: Rect = views[view] ?? { x_mm: 0, y_mm: 0, ...own };
-    const box = around([{ x: x_mm, y: y_mm, w: width_mm, h: height_mm }, ...readLines(lines).map((l) => l.box)]);
+    const area = around(readLines(lines).map((l) => l.box)), box = around([{ x: x_mm, y: y_mm, w: width_mm, h: height_mm }, area]);
     shown[view] = (shown[view] ?? rect(0, 0, own.width_mm, own.height_mm)) + lines;
     views[view] = { x_mm: box.x, y_mm: box.y, width_mm: box.w, height_mm: box.h };
+    return { lines, area };
   };
   /** The door in a side view: its front, and where the cabinet begins behind it. From the right you see the front at the left. */
   const doorIn = (view: "left" | "right") => {
@@ -194,7 +221,7 @@ export function withOptions(model: InCabinet, pictures: CabinetPictures): WithOp
 
   if (placed && side) {
     shown.front = rest.map((l) => l.d).join("");
-    add("front", HANDLE, placed.x, placed.y, false);
+    movable.push({ what: "handle", ...add("front", HANDLE, placed.x, placed.y, false), y: placed.y, usual: Math.round(side.y), from: PLATE, to: body.height_mm - LEVER });
     for (const view of sides) {
       const { lines, at, face } = doorIn(view), edge = at(face);
       const heads = side.round.map(({ y, r }) => ({ x: view === "left" ? edge - 0.5 : edge - 15, y: y - r - 2.5, w: 15.5, h: 2 * r + 5 }));
@@ -204,7 +231,7 @@ export function withOptions(model: InCabinet, pictures: CabinetPictures): WithOp
   }
   if (chosen.master_key && side && key !== null) {
     const x = side.right ? body.width_mm : 0;
-    add("front", TAB_AND_DOOR, x, key, side.right);
+    movable.push({ what: "master_key", ...add("front", TAB_AND_DOOR, x, key, side.right), y: key, usual: usualKey!, from: KEY, to: body.height_mm - KEY });
     add("inner", TAB, x, key, side.right);
     if (views.door2) add("door2", TAB, x, key, side.right);
     for (const view of sides) {
@@ -225,7 +252,7 @@ export function withOptions(model: InCabinet, pictures: CabinetPictures): WithOp
     (inFront.inner ??= []).push(piece);
     if (views.door2) inFront.door2 = [piece];
   }
-  return { model: { ...model, cabinet: { ...model.cabinet, drawing: { ...drawing, geometry: { ...drawing.geometry, views } } } }, pictures: shown, inFront };
+  return { model: { ...model, cabinet: { ...model.cabinet, drawing: { ...drawing, geometry: { ...drawing.geometry, views } } } }, pictures: shown, inFront, movable };
 }
 
 const WORDS: Record<Exclude<keyof CabinetOptions, "handle_y_mm">, string> = {

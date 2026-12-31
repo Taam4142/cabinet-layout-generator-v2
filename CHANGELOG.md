@@ -10,6 +10,20 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — the cabinet on the screen (only admins see it for now)
+The seventh step.
+- **Two tabs above the drawing: Panel and Cabinet.** A layout opens with its panel, as before. The tab Cabinet shows the cabinet with your panel in it: Front,
+  Inner if it has a second door, Plate, and both sides, with height, width and depth. Without a cabinet it has a button to choose one.
+- **Show** one view alone, large: Front, Inner, Plate or Sides.
+- **It is the drawing of the sheet**, with the options of the project. The side that isn't on the sheet is pale and says "Not printed".
+- **Each tab keeps its own zoom.** The buttons in the top bar, the wheel, the mouse and two fingers work as on the panel. In a narrow window, on a phone for
+  example, the views stand in two rows.
+- **The mouse moves the handle and the master key lock up and down**, in steps of 5 mm, with the height beside it. At their usual place, half height or below the
+  handle, they hold by themselves. One Undo takes it back.
+- **The panel can't be changed there.** No key touches it, and "Edit in the Panel tab" leads back. Undo, Redo, Save and all files work in both tabs.
+- **The right side** says how large the panel is, and which size the cabinet is made for if that is another one. It also says what the project wants and this
+  cabinet can't have.
+
 ### Added — the panel in its cabinet, as DXF (only admins see it for now)
 The sixth step.
 - **Export DXF of a project with a cabinet asks first: "Panel only" or "Panel in cabinet"**, in the same window as PDF, PNG and SVG. "Panel only" gives the

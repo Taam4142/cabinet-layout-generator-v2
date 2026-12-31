@@ -6,7 +6,7 @@ import { VIEWS, bodyIn } from "./cabinet";
 import { panelPlace, type PanelSize } from "./cabinetPanel";
 import type { Box } from "./geometry";
 import { widthEm, type SheetLine, type SheetText } from "./sheet";
-import type { Cabinet, CabinetView } from "./types";
+import type { Cabinet, CabinetGeometry, CabinetView } from "./types";
 
 /** 1:n, only these (engineer, 2026-12-28)… */
 const SCALES = [2, 5, 8, 10, 15, 20];
@@ -18,9 +18,21 @@ export function sheetScale(fits: (n: number) => boolean): number {
   return n;
 }
 
-const TITLE: Record<CabinetView, string> = {
+export const VIEW_TITLE: Record<CabinetView, string> = {
   front: "FRONT VIEW", door2: "INNER VIEW", inner: "PLATE VIEW", left: "SIDE VIEW", right: "SIDE VIEW",
 };
+
+/** The one side that is on the sheet: the maker draws the other one as its mirror image. */
+export const sheetSide = ({ left, right }: CabinetGeometry["views"]): "left" | "right" => (left && !right ? "left" : "right");
+
+/** How far a view reaches, from the top left corner of the cabinet itself: that, what the maker drew, and inside the panel of the layout. */
+export function extent(view: CabinetView, cabinet: Cabinet, panel: PanelSize): { left: number; right: number; top: number; bottom: number } {
+  const { views, body } = cabinet.geometry;
+  const parts = [{ x_mm: 0, y_mm: 0, ...bodyIn(view, body) }, views[view], view === "inner" ? { ...panelPlace(panel, cabinet), ...panel } : undefined]
+    .filter((r) => r !== undefined);
+  const xs = parts.flatMap((r) => [r.x_mm, r.x_mm + r.width_mm]), ys = parts.flatMap((r) => [r.y_mm, r.y_mm + r.height_mm]);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
 
 /** mm on A3, as in the engineer's design. A4 has all of it smaller, like the frame. */
 const LEFT = 14, BELOW = 18; // room for the sizes and the titles
@@ -43,24 +55,17 @@ export interface CabinetSheet {
 
 /**
  * `area` = the room for it on the paper, `k` = how large the paper is compared with A3, `note` = a line under the inside.
- * Front, second door if there is one, inside, and one side: the maker draws the other one as its mirror image. A view that
- * the maker didn't draw is a plain outline.
+ * Front, second door if there is one, inside, and one side. A view that the maker didn't draw is a plain outline.
  */
 export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: number, note = ""): CabinetSheet {
-  const { views, body } = cabinet.geometry;
-  const side = views.left && !views.right ? "left" : "right";
-  const shown = VIEWS.filter((v) => v === "front" || v === "inner" || v === side || (v === "door2" && views.door2)).map((view) => {
-    const own = bodyIn(view, body);
-    const parts = [{ x_mm: 0, y_mm: 0, ...own }, views[view], view === "inner" ? { ...panelPlace(panel, cabinet), ...panel } : undefined]
-      .filter((r) => r !== undefined);
-    const xs = parts.flatMap((r) => [r.x_mm, r.x_mm + r.width_mm]), ys = parts.flatMap((r) => [r.y_mm, r.y_mm + r.height_mm]);
-    return { view, own, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-  });
+  const { views, body } = cabinet.geometry, side = sheetSide(views);
+  const shown = VIEWS.filter((v) => v === "front" || v === "inner" || v === side || (v === "door2" && views.door2))
+    .map((view) => ({ view, own: bodyIn(view, body), ...extent(view, cabinet, panel) }));
   const top = Math.min(...shown.map((s) => s.top)), bottom = Math.max(...shown.map((s) => s.bottom)), gaps = shown.length - 1;
 
   /** From the middle of the cabinet to both ends of a view, on the paper. Its title can be wider than the view. */
   const reach = ({ view, own, left, right }: (typeof shown)[number], n: number) => {
-    const mid = own.width_mm / 2, title = (widthEm(TITLE[view]) * TITLE_EM * k) / 2;
+    const mid = own.width_mm / 2, title = (widthEm(VIEW_TITLE[view]) * TITLE_EM * k) / 2;
     return { left: Math.max((mid - left) / n + (view === "front" ? LEFT * k : 0), title), right: Math.max((right - mid) / n, title) };
   };
   const wide = (n: number) => shown.map((s) => reach(s, n)).reduce((sum, r) => sum + r.left + r.right, 0);
@@ -90,7 +95,7 @@ export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: n
   for (const s of shown) {
     const r = reach(s, n), mid = end + r.left, x = mid - s.own.width_mm / 2 / n, right = x + s.own.width_mm / n, foot = y + body.height_mm / n;
     sheet.views.push({ view: s.view, x, y });
-    sheet.texts.push({ x: mid, y: under + TITLE_AT * k, text: TITLE[s.view], h: TITLE_EM * k, anchor: "middle", bold: true });
+    sheet.texts.push({ x: mid, y: under + TITLE_AT * k, text: VIEW_TITLE[s.view], h: TITLE_EM * k, anchor: "middle", bold: true });
     if (s.view === "front") size(body.height_mm, y, foot, x, x + s.left / n - SIZE_AT * k, true);
     if (s.view === "front" || s.view === side) size(s.own.width_mm, x, right, foot, under + SIZE_AT * k);
     if (s.view === "inner" && note) {

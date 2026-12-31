@@ -1024,3 +1024,27 @@ same code as ever (`dxf_build.py`), which got a few openings for it: no tags, ot
 - **Guard:** `cabinetDxf.test.ts`, `cabinetLines.test.ts`, `dxfClient.test.ts`, `service/test_in_cabinet.py`; 161 mistakes were planted on purpose in the web and in the service, every one makes a
   test fail. By hand: 12 runs through the window in a browser with a stand-in database and a service of its own.
 - **Not tested:** GstarCAD (the engineer opens a file before this goes live), a plot, the real database.
+
+## R6-40. The cabinet on the screen: what could go wrong — ✅ BUILT (2027-01-01)
+`render/cabinetScreen.ts` works out what is shown and where, `CabinetStage` draws it as SVG in the page. The panel lies under it, with its size, its zoom and what is
+selected on it.
+- **A key deletes a part that nobody sees.** Something is selected on the panel, and somebody presses Delete in the other tab. There no key reaches the panel, only
+  Undo, Redo and Save. Back on the panel the same part is still selected.
+- **The screen shows something else than the paper.** Both draw what `withOptions` and `drawnViews` say. In a browser the lines of four views were compared with
+  the SVG file: the same, letter by letter. The second side is the mirror image, or the maker's own one if there is one. It is pale and says "Not printed".
+- **A file changes** because the renderer got one more option for the screen (`bold`). 354 drawings of all real cabinets and test layouts were compared with the version
+  before, letter by letter: PDF pages on both papers, SVG files, the plan for the DXF. All the same.
+- **Something out of a file runs in the page.** The lines of a cabinet are only taken when they are path data (`readPictures`). The panel has drawings of parts in it, so it
+  is a picture (`svgUrl`), as on a shared page.
+- **Views, titles or sizes lie on each other**, or are cut. The views get their places for the window, as large as they can be, in one row or in more. Six kinds of
+  cabinets in seven windows are a test, all 28 real ones were looked at.
+- **Slow with many lines.** The heaviest real cabinet (almost 16,000 lines in one side view, drawn twice here) with a panel of 500 parts: the tab opens in 0.23 s, and moving it
+  takes 33 ms a picture, the panel alone 25. A usual cabinet: 0.07 s and 21 ms. While the panel is in front, nothing of the cabinet is worked out.
+- **Somebody wants to push the drawing and moves the lock.** Only the mouse can move it, never a finger. It is one Undo step, Escape stops it, and it can't leave the
+  door. Only what the project chose can be moved, nothing that the maker drew.
+- **The drawing doesn't load, or it comes too late.** The tab says so and keeps trying. An answer for the cabinet before is thrown away.
+- **The server goes away while the tab is open.** It stays open and can be looked at.
+- **A cabinet without a size** is a mistake in the list. The tab opens anyway.
+- **Guard:** `cabinetScreen.test.ts`, `cabinetLines.test.ts`, `cabinetOptions.test.ts`; 85 mistakes were planted on purpose, every one makes a test fail. By hand: 21 runs in a
+  browser with a stand-in database, also with fingers and on a phone size.
+- **Not tested:** Safari and Firefox, a real phone or tablet, the real database.

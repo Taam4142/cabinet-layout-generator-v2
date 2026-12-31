@@ -1,0 +1,154 @@
+/**
+ * The drawing area of the tab "Cabinet": the cabinet from the front, its second door, the inside with the panel, and both sides.
+ * The panel is changed in its own tab, here it is one picture. The lines are path data that readPictures has checked, so
+ * nothing out of a file can run here. Wheel, mouse and fingers move and zoom it as on a shared page (share/usePanZoom). The
+ * mouse can also move the handle and the master key lock; a finger always moves the drawing.
+ */
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type Ref } from "react";
+import NoAnswer from "../lib/NoAnswer";
+import { VIEW_NAME } from "../model/cabinet";
+import type { Movable } from "../model/cabinetOptions";
+import { inCabinet, nutsBehind, type InCabinet } from "../model/cabinetPanel";
+import type { Size } from "../model/geometry";
+import type { CabinetPictures, LayoutModel, Library } from "../model/types";
+import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Show } from "../render/cabinetScreen";
+import { usePanZoom } from "../share/usePanZoom";
+import { usePictures } from "../store/usePictures";
+import { READABLE_PX } from "./zoom";
+
+/** For the zoom buttons in the top bar. */
+export interface StageZoom { zoomBy: (factor: number) => void; fitAll: () => void }
+
+interface Common {
+  library: Library;
+  show: Show;
+  /** px per mm, whenever it changes. */
+  onZoom: (pxPerMm: number) => void;
+  /** Somebody moved it there. null = only for admins. */
+  onMove: ((what: Movable, y_mm: number) => void) | null;
+  ref: Ref<StageZoom>;
+}
+
+interface Props extends Common {
+  model: LayoutModel;
+  /** false = the other tab is in front. Then nothing is worked out, and the view stays as it is. */
+  active: boolean;
+  /** Choose a cabinet. null = only for admins. */
+  onChoose: (() => void) | null;
+}
+
+export default function CabinetStage({ model, library, active, onChoose, ...rest }: Props) {
+  const [now, setNow] = useState({ model, library });
+  if (active && (now.model !== model || now.library !== library)) setNow({ model, library });
+  const [pictures, load] = usePictures(now.model.cabinet?.drawing.id);
+
+  return (
+    <div className="cabinet-stage" hidden={!active}>
+      {!inCabinet(now.model) ? (
+        <div className="stage-says">
+          <h2>No cabinet yet</h2>
+          <p>Choose one to see this panel inside its cabinet: front, inside and side.</p>
+          {onChoose && <button type="button" onClick={onChoose}>Choose a cabinet…</button>}
+        </div>
+      ) : pictures ? (
+        <Drawing key={now.model.cabinet.drawing.id} {...rest} model={now.model} library={now.library} pictures={pictures} />
+      ) : (
+        <div className="stage-says">
+          {pictures === undefined ? <p>Loading the drawing of the cabinet…</p> : <NoAnswer onRetry={load}>The drawing of the cabinet didn't load.</NoAnswer>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common & { model: InCabinet; pictures: CabinetPictures }) {
+  const { cabinet, plate } = model;
+  const views = useMemo(() => screenViews({ cabinet, plate }, pictures, show), [cabinet, plate, pictures, show]);
+  const nuts = useMemo(() => nutsBehind({ cabinet, plate }), [cabinet, plate]);
+  const zoom = usePanZoom(useCallback((room: Size) => arrange(views, room), [views]));
+  const { box, content, view, at, fitAll, zoomBy } = zoom, now = view?.scale ?? 0;
+
+  const shown = useRef(show); // another view: all of it in sight, wherever somebody had moved the one before
+  useEffect(() => { if (shown.current !== show) fitAll(); shown.current = show; }, [show, fitAll]);
+  useEffect(() => { if (now) onZoom(now); }, [now, onZoom]);
+  useImperativeHandle(ref, () => ({ zoomBy, fitAll }));
+
+  const inside = views.find((v) => v.panel)?.panel, bold = boldAt(now || 1);
+  const panel = useMemo(() => inside && panelPicture(model, library, inside.covered, bold), [model, library, inside, bold]);
+  const { lines, texts } = useMemo(() => signs(views, content, now), [views, content, now]);
+
+  function down(e: PointerEvent) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
+    zoom.down(e.pointerId, at(e));
+  }
+  const up = (e: PointerEvent) => zoom.up(e.pointerId);
+
+  /** A thing on the front on its way. `held` = so far below its middle the mouse has it. */
+  const [drag, setDrag] = useState<{ thing: Movable; held: number; y: number } | null>(null);
+  const front = views.findIndex((v) => v.view === "front");
+  const height = (e: PointerEvent) => (at(e).y - view!.y) / now - content.places[front].y; // mm from the top of the cabinet
+  function take(e: PointerEvent, thing: Movable) {
+    if (!onMove || e.pointerType === "touch" || e.button !== 0) return;
+    e.stopPropagation(); // the drawing stays where it is
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ thing, held: height(e) - thing.y, y: thing.y });
+  }
+  const pull = (e: PointerEvent) => { if (drag) setDrag({ ...drag, y: dragTo(drag.thing, height(e) - drag.held, now) }); };
+  function drop() {
+    if (drag && drag.y !== drag.thing.y) onMove?.(drag.thing, drag.y);
+    setDrag(null);
+  }
+
+  return (
+    <div ref={box} tabIndex={0} className={`cabinet-drawing${zoom.dragging ? " moving" : ""}`}
+      aria-label="The cabinet. Scroll or pinch to zoom, drag to move it; keys + − 0 and arrows."
+      onPointerDown={down} onPointerMove={(e) => zoom.move(e.pointerId, at(e))} onPointerUp={up} onPointerCancel={up}
+      onKeyDown={(e) => { if (e.key === "Escape") setDrag(null); }}>
+      {view && (
+        <svg width="100%" height="100%" role="img" aria-label={`${cabinet.drawing.model}: ${views.map((v) => VIEW_NAME[v.view]).join(", ")}`}>
+          <g transform={`translate(${view.x} ${view.y}) scale(${now})`}>
+            {views.map((v, i) => (
+              <g key={v.view} className={`${v.view}${v.pale ? " pale" : ""}`} transform={`translate(${content.places[i].x} ${content.places[i].y})`}>
+                <path className="ground" d={v.ground} />
+                <path className="line" d={v.lines} />
+                {v.panel && panel && (
+                  <g transform={`translate(${v.panel.x} ${v.panel.y})`}>
+                    <image href={panel.url} x={panel.x} y={panel.y} width={panel.w} height={panel.h} />
+                    {nuts.map((n, k) => <circle key={k} className="nut" cx={n.x_mm} cy={n.y_mm} r={n.d_mm / 2} />)}
+                  </g>
+                )}
+                {v.front.map(({ area: a, lines: d, name: t }, k) => (
+                  <g key={k}>
+                    <rect className="ground" x={a.x} y={a.y} width={a.w} height={a.h} />
+                    <path className="line" d={d} />
+                    {t && t.em * now >= READABLE_PX && <text x={t.x} y={t.y} fontSize={t.em} textAnchor="middle">{t.text}</text>}
+                  </g>
+                ))}
+                {onMove && v.movable.map((thing) => (
+                  <rect key={thing.what} className="grip" x={thing.area.x} y={thing.area.y} width={thing.area.w} height={thing.area.h}
+                    onPointerDown={(e) => take(e, thing)} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>
+                    <title>Drag it up or down</title>
+                  </rect>
+                ))}
+                {drag && v.view === "front" && <path className="going" d={drag.thing.lines} transform={`translate(0 ${drag.y - drag.thing.y})`} />}
+              </g>
+            ))}
+          </g>
+          <g transform={`translate(${view.x} ${view.y})`}>
+            <path className="size" d={lines} />
+            {texts.map((t, i) => (
+              <text key={i} className={t.pale ? "off" : undefined} x={t.x} y={t.y} fontSize={t.em} fontWeight={t.bold ? 700 : undefined} textAnchor="middle"
+                transform={t.turn ? `rotate(${t.turn} ${t.x} ${t.y})` : undefined}>{t.text}</text>
+            ))}
+          </g>
+        </svg>
+      )}
+      {view && drag && front >= 0 && (
+        <div className="tip" style={{
+          left: view.x + (content.places[front].x + drag.thing.area.x + drag.thing.area.w) * now + 10, top: view.y + (content.places[front].y + drag.y) * now, transform: "translateY(-50%)",
+        }}>{+drag.y.toFixed(1)} mm from the top{drag.y === drag.thing.usual && (drag.thing.what === "handle" ? ": half height" : ": its usual place")}</div>
+      )}
+    </div>
+  );
+}

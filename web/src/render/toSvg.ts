@@ -59,6 +59,8 @@ export interface PlateOptions {
   /** 1:n, on a sheet with an exact scale. Lines and dashes come out as wide on the paper as at 1:5, whatever the scale is,
    *  and the sizes beside the plate not larger. */
   n?: number;
+  /** All lines so many times as thick, for the screen: there a thin one is less than one pixel. */
+  bold?: number;
   /** The nuts of the cabinet to be drawn. */
   nuts?: CabinetGeometry["nuts"];
   /** What hangs in front of the panel, a lamp for example. A wire duct behind it has no text then, instead of half a one. */
@@ -163,12 +165,12 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
   return `<text x="${cx}" y="${py - TAG_GAP_MM}" font-size="${h}" text-anchor="middle">${esc(text)}</text>`;
 }
 
-function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean, pen: Pen): string {
+function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean, pen: Pen, long: Pen): string {
   const item = library[el.lib_key];
   if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
   const f = rotatedFootprint(size, el.rot_deg);
-  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.4)}"${dash(sizeUnconfirmed(item), pen)}/>`;
+  const body = `<rect x="${el.x_mm}" y="${el.y_mm}" width="${f.w}" height="${f.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.4)}"${dash(sizeUnconfirmed(item), long)}/>`;
   if (item.source === "rect" && item.label_plate) {
     // marker plate: tag centered + vertical, fit to the plate so a long label (e.g.
     // "WARNING-LAMP") stays inside it — length fits the height, glyph fits the width
@@ -221,11 +223,11 @@ function renderDims(model: LayoutModel, pen: Pen, size: number): string {
   return parts.join("");
 }
 
-export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, nuts = [], covered = [] }: PlateOptions = {}): string {
+export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, bold = 1, nuts = [], covered = [] }: PlateOptions = {}): string {
   const { width_mm: W, height_mm: H } = model.plate;
-  const pen: Pen = (mm) => +((mm * n) / 5).toFixed(3), size = dimSize(n);
+  const long: Pen = (mm) => +((mm * n) / 5).toFixed(3), pen: Pen = (mm) => long(mm * bold), size = dimSize(n);
 
-  const pd = partDefs(n / 5); // define-once/use-many part artwork (R2-4)
+  const pd = partDefs((n / 5) * bold); // define-once/use-many part artwork (R2-4)
   const parts: string[] = [];
 
   // plate outline (PLATE layer)
@@ -255,7 +257,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     if (!layout) continue; // a red mark takes its place
     parts.push(`<g data-id="${g.id}" data-layer="EQUIP">`);
     for (const p of layout.pieces) {
-      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.3)}"${dash(sizeUnconfirmed(library[p.lib_key]), pen)}/>`);
+      parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.3)}"${dash(sizeUnconfirmed(library[p.lib_key]), long)}/>`);
       // real linework for members/caps too (an uploaded terminal drawing repeats)
       parts.push(pd.stamp(library[p.lib_key], p.x_mm, p.y_mm, g.rot_deg, p.w, p.h));
       // auto-number each member in place (caps stay untagged)
@@ -267,7 +269,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
   }
 
   // elements
-  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags, pen));
+  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags, pen, long));
 
   // labels (stopper labels)
   for (const l of model.labels) {

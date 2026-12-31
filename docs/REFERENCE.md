@@ -48,6 +48,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Text | `#111` canvas / black SVG; row dims `#333`; stopper labels (canvas) `#1a7f37`; a tag or name under 4 px is left out on the canvas |
 | Can't be drawn (`model/marks.ts`) | 40 × 40 mm box, fill `#fdecec`, stroke and text `#c00000` @ 1.5 (`MARK_STYLE`) — never silent |
 | Panel in its cabinet, mm on the paper (`render/cabinetPages.ts`, `model/cabinetSheet.ts`) | maker's lines `#111` @ 0.16, side view 0.12 · nuts `#6b7280` @ 0.18, dashes 0.5 / 0.32 (on the canvas 1.2 px, 2.5 / 2) · sizes @ 0.13, 3.2 em · titles 4.2 em bold · plate, ducts, parts as wide as at 1:5 on every scale |
+| The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetStage.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
 | Marquee | L→R window: solid `#2f6fed`, fill `rgba(47,111,237,.08)` · R→L crossing: dashed `#1a7f37`, fill `rgba(26,127,55,.08)` |
@@ -128,12 +129,15 @@ cabinet-layout-generator-v2/
 │     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
-│     │                            what is drawn where) · paperTags.ts (part tags on paper, readable) ·
+│     │                            what is drawn where) · cabinetScreen.ts (the same views and both sides for the tab, arranged for the window) ·
+│     │                            paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
-│     ├─ editor/                   FabricStage (canvas view-binding) · partPicture (each part drawing once) ·
+│     ├─ editor/                   StageTabs (Panel | Cabinet) · FabricStage (canvas view-binding) · CabinetStage (the cabinet, inline SVG) ·
+│     │                            partPicture (each part drawing once) ·
 │     │                            useHistory (model/history in React) · zoom · fingers (two of them zoom) ·
-│     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar · PropertiesPanel · PartSelect ·
+│     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar · PropertiesPanel, or CabinetPanel in the other tab
+│     │                            (both with CabinetSection and IssueList) · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
@@ -142,11 +146,11 @@ cabinet-layout-generator-v2/
 │     │                            ExportModal (panel only, or in its cabinet)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the
-│     │                            check window of a cabinet) · share.css
+│     │                            check window of a cabinet; usePanZoom in the tab Cabinet, too) · share.css
 │     ├─ store/                    projectStore (cloud projects+folders+revisions+audit+share, stale-save CAS) ·
 │     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
-│     │                            draft + useDraft (safety copy) · localFile (JSON) · cabinetStore (pictures of the cabinets, stored once) ·
+│     │                            draft + useDraft (safety copy) · localFile (JSON) · cabinetStore + usePictures (pictures of the cabinets, stored once) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · allRows (lists over 1,000 rows) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css
