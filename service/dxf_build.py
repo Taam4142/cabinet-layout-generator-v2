@@ -8,7 +8,7 @@ Conventions honoured here:
     The flip happens in ONE function: `_to_dxf`. (CLAUDE.md §4) Angles flip with the
     axis (editor turns clockwise, DXF counter-clockwise) — also once: `_dxf_angle`.
   - Layers: PLATE / DUCT / EQUIP / TEXT / GROUND.
-  - Text style "ARIAL" (TrueType arial.ttf) — matches the engineer's GstarCAD text.
+  - Text style "ARIAL" (TrueType arial.ttf) — matches the engineer's GstarCAD text. Texts with Thai letters: "THAI".
   - Scale: 1:1 (factor 1.0) or 1:100 (factor 0.01). Geometry is multiplied by the
     factor. (Dimension entities that must read the REAL value are a later feature;
     no dimensions are emitted yet, so the rule does not yet apply — see TODO.)
@@ -44,7 +44,10 @@ LAYERS = {
 }
 # red boxes in place of what can't be drawn; the layer exists only in a drawing that has some
 MISTAKE_LAYER, RED = "MISTAKE", 1
+GREY = 8
 TEXT_STYLE = "ARIAL"
+# Arial has no Thai letters, and a program that doesn't look for another font shows boxes. Tahoma is on every Windows.
+THAI = "THAI"
 
 # ── drawing-sheet template (paper mm) — MUST match web/src/model/sheet.ts ──
 # Measured 1:1 from the engineer's real Template.dxf (2026-07-20), normalized to
@@ -324,6 +327,7 @@ class DxfAssembler:
                 self.doc.layers.add(name, color=color)
         if TEXT_STYLE not in self.doc.styles:
             self.doc.styles.add(TEXT_STYLE, font="arial.ttf")
+        self.doc.layers.add("VIEWPORTS", color=GREY, plot=False)  # the frames of the windows in the tabs: seen, never printed
         self.msp = self.doc.modelspace()
         self._imported_blocks: dict[str, str] = {}  # lib_key -> block name
 
@@ -350,8 +354,12 @@ class DxfAssembler:
             dxfattribs={"layer": layer},
         )
 
-    def _style(self, _text: str) -> str:
-        return TEXT_STYLE
+    def _style(self, text: str) -> str:
+        if not re.search("[\u0e00-\u0e7f]", text):
+            return TEXT_STYLE
+        if THAI not in self.doc.styles:
+            self.doc.styles.add(THAI, font="tahoma.ttf")
+        return THAI
 
     def _text(self, s: str, cx_mm: float, cy_top_mm: float, height_mm: float,
               rot_deg: float = 0, layer: str = "TEXT",
@@ -650,6 +658,20 @@ class DxfAssembler:
 
     # ----- paper-space sheets (frame + zone grid + AMR title band + content) -----
 
+    def _tab(self, name: str, paper_w: float = 420.0, paper_h: float = 297.0) -> Any:
+        """An empty sheet. The first one takes the place of "Layout1", which every new DXF has."""
+        if "Layout1" in self.doc.layouts:
+            self.doc.layouts.rename("Layout1", name)
+        layout = self.doc.layouts.get(name) if name in self.doc.layouts else self.doc.layouts.new(name)
+        layout.page_setup(size=(int(paper_w), int(paper_h)), margins=(0, 0, 0, 0), units="mm")
+        return layout
+
+    def _show_all(self, areas: list[dict[str, float]]) -> None:
+        """What people see first when they open the file: all of the drawing. Areas in mm of the editor."""
+        left, top = min(a["x"] for a in areas), min(a["y"] for a in areas)
+        right, bottom = max(a["x"] + a["w"] for a in areas), max(a["y"] + a["h"] for a in areas)
+        self.doc.set_modelspace_vport(self._s(max(bottom - top, (right - left) / 1.6)), self._to_dxf((left + right) / 2, (top + bottom) / 2))
+
     @staticmethod
     def _draw_area(paper_w: float, paper_h: float) -> tuple[float, float, float, float]:
         """Usable draw area (x, y, w, h) in top-left mm: inside the inner frame
@@ -793,11 +815,11 @@ class DxfAssembler:
 
         return fy, line, text, center
 
-    def _paper_sheet(self, paper_w: float = 420.0, paper_h: float = 297.0) -> None:
+    def _paper_sheet(self, paper_w: float = 420.0, paper_h: float = 297.0) -> dict[str, float]:
         """An A3-landscape layout tab: the AMR sheet template with a viewport onto
-        the plate at the nearest standard scale. Model space is untouched."""
-        layout = self.doc.layouts.new("A3 SHEET")
-        layout.page_setup(size=(int(paper_w), int(paper_h)), margins=(0, 0, 0, 0), units="mm")
+        the plate at the nearest standard scale. Model space is untouched. Gives back the area
+        that it shows: the plate with the sizes beside it."""
+        layout = self._tab("A3 SHEET", paper_w, paper_h)
         draw_x, draw_y, draw_w, draw_h = self._draw_area(paper_w, paper_h)
 
         # viewport scale: smallest standard 1:N that fits the draw area (real mm)
@@ -826,6 +848,7 @@ class DxfAssembler:
             view_center_point=(view_cx, view_cy),
             view_height=content_h * self.scale,
         )
+        return {"x": -PLATE_DIMS_LEFT_MM, "y": 0.0, "w": content_w, "h": content_h}
 
     def _bom_sheets(self, paper_w: float = 420.0, paper_h: float = 297.0) -> None:
         """One or more BOM layout tabs ("BOM", or "BOM 1".."BOM N" when paginated):
@@ -871,8 +894,7 @@ class DxfAssembler:
 
         for pi, page_rows in enumerate(pages):
             name = "BOM" if n_pages == 1 else f"BOM {pi + 1}"
-            layout = self.doc.layouts.new(name)
-            layout.page_setup(size=(int(paper_w), int(paper_h)), margins=(0, 0, 0, 0), units="mm")
+            layout = self._tab(name, paper_w, paper_h)
             _fy, line, text, center = self._sheet_chrome(layout, paper_w, paper_h, "-")
 
             # heading — just the title (no page counter, even across "BOM 1".."BOM N")
@@ -938,8 +960,8 @@ class DxfAssembler:
     def build(self) -> ezdxf.document.Drawing:
         self._panel()
         self._around()
-        self._paper_sheet()  # A3 layout tab: frame + title block + viewport
-        self._bom_sheets()   # BOM layout tab(s): frame + title block + BOM table
+        self._show_all([self._paper_sheet()])  # A3 layout tab: frame + title block + viewport
+        self._bom_sheets()                     # BOM layout tab(s): frame + title block + BOM table
         return self.doc
 
 

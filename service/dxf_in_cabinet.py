@@ -16,15 +16,13 @@ from typing import Any, Iterator
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
-from dxf_build import ARIAL_CAP_PER_EM, MONO, DxfAssembler
+from dxf_build import ARIAL_CAP_PER_EM, GREY, MONO, DxfAssembler
 
 BLOCKS = {"front": "CABINET_FRONT", "door2": "CABINET_INNER", "inner": "CABINET_PLATE", "left": "CABINET_SIDE", "right": "CABINET_SIDE"}
 CABINET, NUTS = "CABINET", "NUTS"
 # How thick lines are on paper (1/100 mm), about as in the PDF: a side has thousands of them. For what has no other word.
 THIN = {CABINET: 13, NUTS: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
-GREY = 8
-# Arial has no Thai letters, and a program that doesn't look for another font shows boxes. Tahoma is on every Windows.
-BOLD, THAI = "ARIAL_BOLD", "THAI"
+BOLD = "ARIAL_BOLD"
 PAPER_W, PAPER_H = 420.0, 297.0
 
 
@@ -39,12 +37,7 @@ class InCabinet(DxfAssembler):
         self.doc.layers.add(NUTS, color=GREY)
         for name, lineweight in THIN.items():
             self.doc.layers.get(name).dxf.lineweight = lineweight
-        self.doc.layers.add("VIEWPORTS", color=GREY, plot=False)  # the frames of the windows in the tabs: seen, never printed
         self.doc.styles.add(BOLD, font="arialbd.ttf")
-        self.doc.styles.add(THAI, font="tahoma.ttf")
-
-    def _style(self, text: str) -> str:
-        return THAI if re.search("[\u0e00-\u0e7f]", text) else super()._style(text)
 
     def _mono(self, block: Any, done: set[str]) -> None:
         super()._mono(block, done)
@@ -130,10 +123,7 @@ class InCabinet(DxfAssembler):
     def _sheet(self, sheet: dict[str, Any]) -> None:
         """A tab: frame, title block, and a window through which people see a part of the drawing at 1:n."""
         tab, n, area = str(sheet["tab"]), float(sheet["n"]), {k: float(v) for k, v in sheet["area"].items()}
-        if "Layout1" in self.doc.layouts:
-            self.doc.layouts.rename("Layout1", tab)  # every new DXF has this empty one
-        layout = self.doc.layouts.get(tab) if tab in self.doc.layouts else self.doc.layouts.new(tab)
-        layout.page_setup(size=(int(PAPER_W), int(PAPER_H)), margins=(0, 0, 0, 0), units="mm")
+        layout = self._tab(tab)
         fy, *_ = self._sheet_chrome(layout, PAPER_W, PAPER_H, f"1:{n:g}", str(sheet["remark"]), str(sheet["sheet_no"]))
         layout.add_viewport(center=(float(sheet["x"]), fy(float(sheet["y"]))), size=(area["w"] / n, area["h"] / n),
                             view_center_point=self._to_dxf(area["x"] + area["w"] / 2, area["y"] + area["h"] / 2), view_height=area["h"])
@@ -155,12 +145,6 @@ class InCabinet(DxfAssembler):
         self._bom_sheets()
         self._show_all([sheet["area"] for sheet in self.cabinet["sheets"]])
         return self.doc
-
-    def _show_all(self, areas: list[dict[str, float]]) -> None:
-        """What people see first when they open the file: all of the drawing."""
-        left, top = min(a["x"] for a in areas), min(a["y"] for a in areas)
-        right, bottom = max(a["x"] + a["w"] for a in areas), max(a["y"] + a["h"] for a in areas)
-        self.doc.set_modelspace_vport(max(bottom - top, (right - left) / 1.6), self._to_dxf((left + right) / 2, (top + bottom) / 2))
 
 
 def assemble(model: dict[str, Any], library: dict[str, Any], cabinet: dict[str, Any],
