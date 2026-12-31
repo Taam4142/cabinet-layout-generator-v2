@@ -10,11 +10,11 @@
  * · pinch = zoom + pan (touch) · keys + − 0 and arrows · the floating buttons.
  */
 import { usePanZoom } from "./usePanZoom";
-import type { Size } from "./viewport";
+import { ZOOM_CORNER, type Size } from "./viewport";
 import ZoomButtons from "./ZoomButtons";
 
 export default function DrawingViewport({ src, content, alt }: { src: string; content: Size; alt: string }) {
-  const zoom = usePanZoom(content, { everywhere: true });
+  const zoom = usePanZoom(content, { everywhere: true, corner: ZOOM_CORNER });
   const { box, view, at, dragging } = zoom;
   const end = (e: React.PointerEvent) => zoom.up(e.pointerId);
 

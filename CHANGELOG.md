@@ -18,6 +18,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 - **No sheet with an exact scale gets a smaller one for them.** Those are the A3 sheet in the DXF, and the two sheets of "Panel in cabinet".
 - **At 1:2 the row heights are not huge any more.** What stands beside the plate is as large on the paper as at 1:5.
 - The line DASHED = SIZE NOT CONFIRMED is below the width of the plate.
+- **On a shared page the zoom buttons don't lie on the drawing any more**, which hid the width on a phone.
 
 ### Added — the panel in its cabinet, as PDF, PNG and SVG (only admins see it for now)
 The fifth step. DXF comes next.

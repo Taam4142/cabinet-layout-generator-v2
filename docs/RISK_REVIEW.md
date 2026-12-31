@@ -956,8 +956,10 @@ should show.
 - **A program that reads the SVG cuts off what is left of 0.** The drawing is moved, so the file starts at 0.
 - **They get in the way on the screen.** They can't be selected. A box or a push can begin on them, as on every empty place. Fit shows them whole on all five
   window sizes, down to 375 px.
+- **The zoom buttons of a shared page hide the width**, on a phone they did. If they would lie on the drawing, it stays above them (`fitAbove`). Checked with
+  three plates on five window sizes.
 - **A plate of 0 mm** is a mistake in the list and has no sizes.
 - **Web and DXF differ.** Both are tested with the same places. Small on purpose: slanted ticks on the screen and in the DXF, arrows on paper, as with the row heights.
-- **Guard:** `plateDims.test.ts`, `cabinetPages.test.ts`, 6g and 6h in `service/test_build.py`; 69 mistakes were planted on purpose, every one makes a test fail.
-  By hand: 9 runs in a browser with a stand-in database.
+- **Guard:** `plateDims.test.ts`, `cabinetPages.test.ts`, `viewport.test.ts`, 6g and 6h in `service/test_build.py`; 69 mistakes were planted on purpose, every one makes a test fail.
+  By hand: 10 runs in a browser with a stand-in database.
 - **Not tested:** a real printer, a real phone, GstarCAD.

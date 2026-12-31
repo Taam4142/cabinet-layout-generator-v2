@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  fitView, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
+  fitAbove, fitView, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
   type Content, type Point, type Size, type View,
 } from "./viewport";
 
@@ -17,11 +17,13 @@ interface Options {
   pad?: number;
   /** so much more room under it, in px: for the zoom buttons */
   foot?: number;
+  /** or only when they would lie on it: the corner at the lower right that they cover */
+  corner?: Size;
   /** so many times bigger than the whole drawing is as close as it gets (else 10 px per mm) */
   closest?: number;
 }
 
-export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0, closest }: Options = {}) {
+export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0, corner, closest }: Options = {}) {
   const box = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
@@ -30,7 +32,7 @@ export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0
   const pointers = useRef(new Map<number, Point>());
   const [dragging, setDragging] = useState(false);
 
-  const fit = useMemo(() => fitView(content, { w: vp.w, h: vp.h - foot }, pad), [content, vp, foot, pad]);
+  const fit = useMemo(() => (corner ? fitAbove(content, vp, corner, pad) : fitView(content, { w: vp.w, h: vp.h - foot }, pad)), [content, vp, foot, corner, pad]);
   const limits = useMemo(() => zoomLimits(fit.scale, closest), [fit.scale, closest]);
   // listeners registered once read the latest ones through a ref
   const latest = useRef({ fit, limits });
