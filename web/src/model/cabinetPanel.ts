@@ -8,6 +8,8 @@ export type PanelSize = Pick<LayoutModel["plate"], "width_mm" | "height_mm">;
 
 /** A layout that has a cabinet. */
 export type InCabinet = LayoutModel & Required<Pick<LayoutModel, "cabinet">>;
+/** Only the cabinet and the size of the plate: all that the pictures of a cabinet need to know. What is on the plate can change meanwhile. */
+export type PlateIn = Pick<InCabinet, "cabinet" | "plate">;
 export const inCabinet = (m: LayoutModel): m is InCabinet => !!m.cabinet;
 
 /** The panel that this cabinet is made for. Whole mm, as the list shows it: a drawing out of a PDF says 700.1 × 1499.7. */
@@ -28,7 +30,7 @@ export function panelPlace({ width_mm, height_mm }: PanelSize, { geometry: { pan
 
 /** The nuts behind the panel, from its top left corner. They belong to the cabinet: a panel that is too small for them
  *  has them outside. */
-export function nutsBehind({ plate, cabinet }: LayoutModel): CabinetGeometry["nuts"] {
+export function nutsBehind({ plate, cabinet }: Pick<LayoutModel, "cabinet" | "plate">): CabinetGeometry["nuts"] {
   if (!cabinet) return [];
   const { panel, nuts } = cabinet.drawing.geometry;
   const dx = (plate.width_mm - panel.width_mm) / 2, dy = (plate.height_mm - panel.height_mm) / 2;

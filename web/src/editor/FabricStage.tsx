@@ -36,7 +36,7 @@ import { nutsBehind } from "../model/cabinetPanel";
 import { pinchStep } from "../share/viewport";
 import { onTwoFingers } from "./fingers";
 import { PartBox, PartPictures } from "./partPicture";
-import { MAX_ZOOM, MIN_ZOOM, clampZoom } from "./zoom";
+import { MAX_ZOOM, MIN_ZOOM, READABLE_PX, clampZoom } from "./zoom";
 
 export interface Selection {
   id: string;
@@ -95,9 +95,7 @@ const role = (o: FabricObject | undefined): Role => (o ?? {}) as Role;
 /** Least width of the outline of a part or a set on the screen (px). */
 const OUTLINE_PX = 0.8;
 
-/** A text smaller than this (px) can't be read. It would only be dust on the drawing, so it is left out; the note at the
- *  mouse says the same. */
-const READABLE_PX = 4;
+/** The note at the mouse says the same as a text that is too small. */
 class SmallText extends FabricText {
   override render(ctx: CanvasRenderingContext2D): void {
     if (this.fontSize * (this.canvas?.getZoom() ?? 1) >= READABLE_PX) super.render(ctx);

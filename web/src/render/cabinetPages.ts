@@ -6,7 +6,7 @@
 import { bodyIn } from "../model/cabinet";
 import { cutOut, linesOutside } from "../model/cabinetLines";
 import { withOptions, type WithOptions } from "../model/cabinetOptions";
-import { nutsBehind, panelPlace, type InCabinet } from "../model/cabinetPanel";
+import { nutsBehind, panelPlace, type InCabinet, type PlateIn } from "../model/cabinetPanel";
 import { cabinetSheet, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
 import { rect } from "../model/cabinetSymbols";
 import { unconfirmedKeys } from "../model/confirm";
@@ -51,7 +51,7 @@ const inFrontText = (text: string, { x, y, w, h }: Box, n: number) => {
   return { text, x: x + w / 2, y: +(y + h / 2 + 0.358 * em).toFixed(2), em };
 };
 
-/** One view of the first sheet, before anybody draws it: here as SVG, in cabinetDxf.ts for the DXF. */
+/** One view of the first sheet, before anybody draws it: here as SVG, in cabinetDxf.ts for the DXF, in cabinetScreen.ts for the screen. */
 export interface DrawnView {
   view: CabinetView;
   /** The top left corner of the cabinet itself on the paper. All the rest is in mm from there. */
@@ -64,7 +64,7 @@ export interface DrawnView {
 }
 
 /** Inside, the panel of this layout takes the place of the maker's own one, and nothing of the cabinet is drawn behind it. */
-export function drawnViews(model: InCabinet, pictures: CabinetPictures, inFront: WithOptions["inFront"], { n, views }: CabinetSheet): DrawnView[] {
+export function drawnViews(model: PlateIn, pictures: CabinetPictures, inFront: WithOptions["inFront"], { n, views }: Pick<CabinetSheet, "n" | "views">): DrawnView[] {
   const { drawing } = model.cabinet, { body, panel } = drawing.geometry, { x_mm, y_mm } = panelPlace(model.plate, drawing);
   const own = { x: panel.x_mm, y: panel.y_mm, w: panel.width_mm, h: panel.height_mm }, place = { x: x_mm, y: y_mm, w: model.plate.width_mm, h: model.plate.height_mm };
   return views.map(({ view, x, y }) => {

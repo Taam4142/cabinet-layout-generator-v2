@@ -12,6 +12,7 @@ import { allRows } from "./allRows";
 import { changed } from "./changed";
 
 const here = new Map<string, CabinetPictures>();
+const asked = new Map<string, Promise<CabinetPictures | null>>(); // on their way: two parts of the window may want the same ones
 const stored = new Set<string>(); // the database has these for sure
 
 /** Pictures that came with a file. */
@@ -23,7 +24,12 @@ export function rememberPictures(id: string, pictures: CabinetPictures): void {
 export async function picturesOf(id: string): Promise<CabinetPictures | null> {
   const known = here.get(id);
   if (known || !supabase) return known ?? null;
-  const { data } = await supabase.from("cabinets").select("pictures").eq("id", id).maybeSingle();
+  const answer = asked.get(id) ?? fetchPictures(id).finally(() => asked.delete(id));
+  asked.set(id, answer);
+  return answer;
+}
+async function fetchPictures(id: string): Promise<CabinetPictures | null> {
+  const { data } = await supabase!.from("cabinets").select("pictures").eq("id", id).maybeSingle();
   const pictures = readPictures((data as { pictures: unknown } | null)?.pictures);
   if (!pictures) return null;
   stored.add(id);

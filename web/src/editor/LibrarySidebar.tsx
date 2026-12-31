@@ -40,12 +40,14 @@ interface Props {
   onAddDuct: (orientation: "horizontal" | "vertical") => void;
   onAddCustomPart: () => void;
   onAddSet: (spec: SetSpec) => void;
+  /** Another tab is open: its parts go on the panel, so this leads there. null = the panel is open. */
+  onPanel: (() => void) | null;
 }
 
 export default function LibrarySidebar({
   library, sharedState, onRetryShared, upload, svc,
   onUpload, onCloseProblems,
-  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet,
+  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet, onPanel,
 }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -69,6 +71,13 @@ export default function LibrarySidebar({
   };
   const dragOver = useFileDrop({ take, busy: () => !now && !!document.querySelector("dialog[open]") }); // another window is open
 
+  if (onPanel) return ( // what is typed for a set stays, and a file can still be dropped
+    <aside className="library">
+      <h3>Library</h3>
+      <p className="muted small">The parts of the library go on the panel.</p>
+      <button type="button" className="lib-item" onClick={onPanel}>Open the Panel tab</button>
+    </aside>
+  );
   return (
     <aside className="library">
       <h3>Library</h3>

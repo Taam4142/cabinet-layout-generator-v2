@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cutOut, mirrorLine, readLine, readLines } from "./cabinetLines";
+import { areaOf, cutOut, mirrorLine, readLine, readLines } from "./cabinetLines";
+import { circle, rect } from "./cabinetSymbols";
 
 describe("a line in a mirror", () => {
   it("counts from the other side, and a bend goes round the other way", () => {
@@ -25,6 +26,41 @@ describe("a line in a mirror", () => {
   it("only what this app writes can be read", () => {
     expect(readLines("M0 0L5 0M1 1L2 2").map((l) => l.d)).toEqual(["M0 0L5 0", "M1 1L2 2"]);
     expect([readLines("M0 0H600V901H0Z"), readLines("m0 0l5 0"), readLines("")]).toEqual([[], [], []]);
+  });
+});
+
+describe("what a drawing covers", () => {
+  const area = (d: string) => areaOf(readLines(d));
+  /** Is this place in the area? */
+  const holds = (d: string, x: number, y: number) => {
+    const p = readLine(area(d)).points;
+    return p.slice(1).filter((b, i) => (p[i].y > y) !== (b.y > y) && x < p[i].x + ((y - p[i].y) / (b.y - p[i].y)) * (b.x - p[i].x)).length % 2 === 1;
+  };
+
+  it("a plain box is its outline, whatever is drawn in it", () => {
+    expect(area(rect(0, 0, 600, 900))).toBe("M0 0L0 900L600 900L600 0Z");
+    expect(area(rect(0, 0, 600, 900) + rect(100, 100, 50, 50) + "M300 5L300 800" + circle(400, 400, 20))).toBe("M0 0L0 900L600 900L600 0Z");
+    expect(area("M0 0L600 0M600 900L0 900M0 0L0 900M600 0L600 900")).toBe("M0 0L0 900L600 900L600 0Z"); // four loose lines
+  });
+
+  it("a roof that sticks out ends where it ends", () => {
+    expect(area(rect(-10, -20, 620, 20) + rect(0, 0, 600, 900))).toBe("M-10 -20L-10 0L0 0L0 900L600 900L600 0L610 0L610 -20Z");
+    const light = rect(0, 0, 600, 900) + rect(-60, 200, 60, 97.3);
+    expect(area(light)).toBe("M0 0L0 200L-60 200L-60 297.3L0 297.3L0 900L600 900L600 0Z");
+  });
+
+  it("follows a slanted edge and a bend", () => {
+    const gable = "M0 100L300 0L600 100L600 900L0 900Z";
+    for (const [x, y, is] of [[300, 2, true], [150, 48, false], [150, 52, true], [450, 48, false], [450, 52, true], [10, 95, false], [599, 105, true], [601, 500, false]] as const) expect([x, y, holds(gable, x, y)]).toEqual([x, y, is]);
+    for (const angle of [0.1, 0.9, 2, 3.3, 4.4, 5.9]) for (const [r, is] of [[96, true], [101, false]] as const) expect(holds(circle(200, 200, 100), 200 + r * Math.cos(angle), 200 + r * Math.sin(angle))).toBe(is);
+  });
+
+  it("without lines, or with lines that can't be read, there is none", () => {
+    expect([area(""), area("M0 0H600V901H0Z"), area("M0 0L600 0")]).toEqual(["", "", ""]);
+  });
+
+  it("two things with nothing between them: one area, and only numbers in it", () => {
+    expect(area(rect(0, 0, 100, 100) + rect(20, 300, 50, 100))).toBe("M0 0L0 100L20 300L20 400L70 400L70 300L100 100L100 0Z");
   });
 });
 

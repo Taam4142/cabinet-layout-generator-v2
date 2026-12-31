@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
+import { moved } from "./model/cabinetOptions";
 import { inCabinet, withCabinet, type PanelSize } from "./model/cabinetPanel";
 import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
@@ -36,9 +37,12 @@ import {
 import { useHistory } from "./editor/useHistory";
 import { finishTyping } from "./editor/finishTyping";
 import FabricStage, { type Selection } from "./editor/FabricStage";
+import CabinetStage, { type StageZoom } from "./editor/CabinetStage";
+import StageTabs, { type Tab } from "./editor/StageTabs";
 import Toolbar from "./editor/Toolbar";
 import LibrarySidebar, { type SetSpec } from "./editor/LibrarySidebar";
 import PropertiesPanel, { type InsertTarget, type SetModel } from "./editor/PropertiesPanel";
+import CabinetPanel from "./editor/CabinetPanel";
 import NumberInput from "./editor/NumberInput";
 import OpenDialog from "./editor/OpenDialog";
 import UploadModal, { type PartForm } from "./editor/UploadModal";
@@ -61,6 +65,8 @@ import { NO_UPLOAD, next, notAdded, queue, stop, type Upload } from "./editor/pa
 import { downloadInCabinet, downloadSvg, downloadPng, downloadPdf } from "./export/inBrowser";
 import { cabinetDxf } from "./render/cabinetDxf";
 import { downloadBundle } from "./export/bundle";
+import { clampZoom } from "./editor/zoom";
+import type { Show } from "./render/cabinetScreen";
 import type { Paper } from "./render/page";
 import "./App.css";
 
@@ -68,6 +74,9 @@ import "./App.css";
 const belongsToField = (t: EventTarget | null, arrow: boolean) =>
   t instanceof HTMLTextAreaElement || (t instanceof HTMLSelectElement && arrow)
   || (t instanceof HTMLInputElement && t.type !== "checkbox" && (t.type !== "radio" || arrow));
+
+/** A layout opens with its panel. The drawing of the cabinet is there from the first time that somebody opens its tab (`seen`). */
+const PANEL_TAB: { tab: Tab; seen: boolean; show: Show } = { tab: "panel", seen: false, show: "all" };
 
 const withoutKey = (lib: Library, key: string): Library => { const c = { ...lib }; delete c[key]; return c; };
 
@@ -99,6 +108,12 @@ export default function App() {
   const [pane, setPane] = useState<"parts" | "drawing" | "details">("drawing"); // a small screen shows one of the three
   const [zoom, setZoom] = useState(0.45); // px per mm (fit-to-view overrides on load)
   const [fitNonce, setFitNonce] = useState(0);
+  const [stage, setStage] = useState(PANEL_TAB); // which of the two drawings is in front
+  const cabinetStage = useRef<StageZoom>(null);
+  const [cabinetZoom, setCabinetZoom] = useState(0); // of that one
+  const openTab = (tab: Tab) => setStage((s) => ({ ...s, tab, seen: s.seen || tab === "cabinet" }));
+  const onCabinet = stage.tab === "cabinet";
+  const show = stage.show === "door2" && !model.cabinet?.drawing.geometry.views.door2 ? "all" : stage.show; // another cabinet, without a second door
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
   const [paper, setPaper] = useState<Paper>("A3");
   const [upload, setUpload] = useState<Upload>(NO_UPLOAD);
@@ -123,7 +138,7 @@ export default function App() {
   const dirty = snapshot !== cleanSnap;
 
   /** Another layout comes into the editor: all of it in sight. */
-  const showNew: typeof reset = (d) => { reset(d); setFitNonce((n) => n + 1); setPane("drawing"); };
+  const showNew: typeof reset = (d) => { reset(d); setFitNonce((n) => n + 1); setPane("drawing"); setStage(PANEL_TAB); };
 
   // cloud project state + handlers (open/save/duplicate/folders/history)
   const cloud = useCloudProjects({
@@ -213,6 +228,7 @@ export default function App() {
   // the cabinets, for admins only. `admin` = who opened the window: it stays open if the server is away for a moment
   const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose" | "options"; admin: string } | null>(null);
   const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose" | "options") => setCabinetWindow({ what, admin: userId }) : null;
+  const chooseCabinet = openCabinets && (() => openCabinets("choose")), cabinetOptions = openCabinets && (() => openCabinets("options"));
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
   const checkSvc = async () => {
@@ -338,6 +354,11 @@ export default function App() {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
       if (inWindow || belongsToField(e.target, !!arrows[e.key])) return;
+      const undoKey = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase());
+      if (onCabinet && !undoKey) { // what is selected on the panel is out of sight: no key may move or delete it
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") e.preventDefault(); // nor mark all texts of the page
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selections.length) { e.preventDefault(); deleteSelected(); }
       else if (arrows[e.key] && selections.length) {
         e.preventDefault();
@@ -536,14 +557,16 @@ export default function App() {
         mistakes={mistakes(issues)} onMistakes={showMistakes}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
         onCabinets={openCabinets && (() => openCabinets("list"))}
-        dxfScale={dxfScale} paper={paper} zoom={zoom} alignEnabled={alignEnabled}
+        dxfScale={dxfScale} paper={paper} zoom={onCabinet ? (model.cabinet && cabinetZoom) || null : zoom} alignEnabled={alignEnabled} canAlign={!onCabinet}
         canUndo={canUndo} canRedo={canRedo}
         onRename={renameProject} onNew={() => (openCabinets ? openCabinets("new") : startProject("", null))} onOpenProjects={cloud.openProjectsModal}
         onSave={cloud.doSaveCloud} onSignOut={doSignOut} onDuplicate={cloud.doDuplicateCurrent}
         onDownload={doDownload} onOpenFile={doOpenFile}
         onBundle={() => make("Bundle", () => downloadBundle(model, library), waking)}
         shareableId={cloud.row?.id ?? null} onShare={() => setShowShare(true)}
-        onUndo={undo} onRedo={redo} onZoom={setZoom} onFit={() => setFitNonce((n) => n + 1)}
+        onUndo={undo} onRedo={redo}
+        onZoom={(factor) => (onCabinet ? cabinetStage.current?.zoomBy(factor) : setZoom((z) => clampZoom(z * factor)))}
+        onFit={() => (onCabinet ? cabinetStage.current?.fitAll() : setFitNonce((n) => n + 1))}
         onAlign={setAlignEnabled} onCheckSvc={checkSvc}
         onDxfScale={setDxfScale} onPaper={setPaper}
         onDrawing={startExport}
@@ -553,13 +576,18 @@ export default function App() {
       <LibrarySidebar
         library={library} sharedState={catalog.state} onRetryShared={catalog.retry}
         upload={upload} svc={svc}
-        onUpload={(files, problems) => setUpload((u) => queue(u, files, problems))}
+        onUpload={(files, problems) => { openTab("panel"); setUpload((u) => queue(u, files, problems)); }}
         onCloseProblems={() => setUpload((u) => ({ ...u, problems: [] }))}
         onAddPart={addPart} onEditPart={setEditKey} onDeletePart={deleteLibraryPart}
         onAddDuct={doAddDuct} onAddCustomPart={addCustomPart} onAddSet={doAddSet}
+        onPanel={onCabinet ? () => openTab("panel") : null}
       />
 
       <main className="stage">
+        {/* for admins only until everything about cabinets is there; without a server it stays as long as it is open */}
+        {(openCabinets || onCabinet) && (
+          <StageTabs tab={stage.tab} onTab={openTab} cabinet={model.cabinet?.drawing} show={show} onShow={(to) => setStage((s) => ({ ...s, show: to }))} />
+        )}
         <div className="sheet">
           <FabricStage
             model={model} library={library} zoom={zoom} alignEnabled={alignEnabled}
@@ -577,21 +605,32 @@ export default function App() {
             onDropPart={dropPart}
             onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
           />
+          {stage.seen && (
+            <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} show={show}
+              onZoom={setCabinetZoom} onChoose={chooseCabinet}
+              onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: moved(m.cabinet, what, y) } : m)))} />
+          )}
         </div>
       </main>
 
-      <PropertiesPanel
-        model={model} library={library} issues={issues} set={set} editPart={editPart} setWithPart={setWithPart}
-        selections={selections} setSelections={setSelections}
-        rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
-        deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-        onInsertFor={setInsertFor} onCabinet={openCabinets && (() => openCabinets("choose"))} onOptions={openCabinets && (() => openCabinets("options"))}
-      />
+      {onCabinet ? (
+        <CabinetPanel model={model} issues={issues} set={set} onCabinet={chooseCabinet} onOptions={cabinetOptions}
+          onPanel={() => { openTab("panel"); setPane("drawing"); }}
+          onShow={(place) => { openTab("panel"); setSelections(place ? [{ id: place.id, kind: place.kind }] : []); }} />
+      ) : (
+        <PropertiesPanel
+          model={model} library={library} issues={issues} set={set} editPart={editPart} setWithPart={setWithPart}
+          selections={selections} setSelections={setSelections}
+          rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
+          deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
+          onInsertFor={setInsertFor} onCabinet={chooseCabinet} onOptions={cabinetOptions}
+        />
+      )}
 
       <nav className="panes" aria-label="Show">
         {([["parts", "Parts"], ["drawing", "Drawing"], ["details", "Details"]] as const).map(([p, label]) => (
           <button key={p} type="button" aria-pressed={pane === p} onClick={() => setPane(p)}>
-            {label}{p === "details" && selections.length > 0 && <span title="Something is selected"> •</span>}
+            {label}{p === "details" && !onCabinet && selections.length > 0 && <span title="Something is selected"> •</span>}
           </button>
         ))}
       </nav>

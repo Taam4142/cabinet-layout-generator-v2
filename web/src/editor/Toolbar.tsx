@@ -8,7 +8,6 @@ import type { useAuth } from "../auth/AuthContext";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { timeAgo } from "../lib/timeAgo";
 import type { ExportFile } from "./ExportModal";
-import { clampZoom } from "./zoom";
 import Menu from "./Menu";
 import TextInput from "./TextInput";
 import type { DxfScale } from "../service/dxfClient";
@@ -38,8 +37,11 @@ interface Props {
   onCabinets: (() => void) | null;
   dxfScale: DxfScale;
   paper: Paper;
-  zoom: number;
+  /** px per mm; null = there is no drawing */
+  zoom: number | null;
   alignEnabled: boolean;
+  /** false = nothing can be aligned here */
+  canAlign: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onRename: (name: string) => void;
@@ -56,7 +58,7 @@ interface Props {
   onShare: () => void;
   onUndo: () => void;
   onRedo: () => void;
-  onZoom: (z: number) => void;
+  onZoom: (factor: number) => void;
   onFit: () => void;
   onAlign: (on: boolean) => void;
   onCheckSvc: () => void;
@@ -68,7 +70,7 @@ interface Props {
 
 export default function Toolbar({
   model, auth, ready, dirty, status, onCloseMessage, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, onCabinets, dxfScale, paper,
-  zoom, alignEnabled, canUndo, canRedo,
+  zoom, alignEnabled, canAlign, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
   onDrawing, onBom,
@@ -164,12 +166,12 @@ export default function Toolbar({
           <button type="button" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
         </span>
         <span className="group">
-          <button type="button" className="icon" title="Zoom out" aria-label="Zoom out" onClick={() => onZoom(clampZoom(zoom / 1.25))}>−</button>
-          <span className="zoompct" title="Current zoom">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="icon" title="Zoom in" aria-label="Zoom in" onClick={() => onZoom(clampZoom(zoom * 1.25))}>+</button>
-          <button type="button" className="ghost" title="Fit to view" onClick={onFit}>Fit</button>
+          <button type="button" className="icon" title="Zoom out" aria-label="Zoom out" disabled={!zoom} onClick={() => onZoom(1 / 1.25)}>−</button>
+          <span className="zoompct" title="Current zoom">{zoom ? `${Math.round(zoom * 100)}%` : "–"}</span>
+          <button type="button" className="icon" title="Zoom in" aria-label="Zoom in" disabled={!zoom} onClick={() => onZoom(1.25)}>+</button>
+          <button type="button" className="ghost" title="Fit to view" disabled={!zoom} onClick={onFit}>Fit</button>
           <label className="field align" title="Snap a dragged part adjacent to its neighbour with the 0.1mm gap, aligned to the rail centerline">
-            <input type="checkbox" checked={alignEnabled} onChange={(e) => onAlign(e.target.checked)} />
+            <input type="checkbox" checked={alignEnabled} disabled={!canAlign} onChange={(e) => onAlign(e.target.checked)} />
             Align
           </label>
         </span>

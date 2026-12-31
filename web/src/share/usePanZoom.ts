@@ -1,10 +1,11 @@
 /**
  * Zoom and pan of a drawing in a box of the page: the wheel zooms where the mouse is, one pointer pans, two pinch, and
- * the keys + − 0 and the arrows. All math is in ./viewport.
+ * the keys + − 0 and the arrows. All math is in ./viewport. A drawing can also be a function of the room (px) that there is
+ * for it in the box: then it is arranged for that.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  fitAbove, fitView, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
+  fitAbove, fitView, FIT_PADDING, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
   type Content, type Point, type Size, type View,
 } from "./viewport";
 
@@ -23,7 +24,7 @@ interface Options {
   closest?: number;
 }
 
-export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0, corner, closest }: Options = {}) {
+export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), { everywhere = false, pad = FIT_PADDING, foot = 0, corner, closest }: Options = {}) {
   const box = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
@@ -32,6 +33,7 @@ export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0
   const pointers = useRef(new Map<number, Point>());
   const [dragging, setDragging] = useState(false);
 
+  const content = useMemo(() => (drawing instanceof Function ? drawing({ w: vp.w - 2 * pad, h: vp.h - foot - 2 * pad }) : drawing), [drawing, vp, pad, foot]);
   const fit = useMemo(() => (corner ? fitAbove(content, vp, corner, pad) : fitView(content, { w: vp.w, h: vp.h - foot }, pad)), [content, vp, foot, corner, pad]);
   const limits = useMemo(() => zoomLimits(fit.scale, closest), [fit.scale, closest]);
   // listeners registered once read the latest ones through a ref
@@ -133,7 +135,7 @@ export function usePanZoom(content: Content, { everywhere = false, pad, foot = 0
   };
 
   return {
-    box, vp, view, dragging, at, zoomBy, fitAll, down, move, up,
+    box, vp, content, view, dragging, at, zoomBy, fitAll, down, move, up,
     /** how big it is, compared to the whole drawing in sight */
     percent: view && fit.scale > 0 ? Math.round((view.scale / fit.scale) * 100) : 100,
   };

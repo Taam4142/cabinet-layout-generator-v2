@@ -114,6 +114,8 @@ When/if AI is enabled, its output is **always** the validated JSON schema (SKILL
 - **One renderer: model → SVG.** Preview, PDF, PNG, and SVG export all share this single renderer so
   what you see is what you get. DXF is the separate deterministic assembler (ezdxf service).
   One exception: part tags on paper (PDF/PNG) have their own size and place (`render/paperTags.ts`).
+  The cabinet around the panel is worked out once (`withOptions`, `drawnViews`): PDF/PNG/SVG, DXF and the tab on the screen
+  (`render/cabinetScreen.ts`) only draw it. There the panel is one picture out of the same renderer.
 - **Pure, testable core.** Re-flow, auto-pack, bbox/rotation math, and the coordinate transform are
   pure functions with unit tests — no Fabric or DOM dependency. The riskiest logic must be testable
   without the UI.
