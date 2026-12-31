@@ -25,10 +25,11 @@ import { marks } from "../model/marks";
 import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
-import { rowDims, detectRows } from "../model/rows";
+import { rowDims, detectRows, DIM_TEXT_MM } from "../model/rows";
+import { plateDims } from "../model/plateDims";
 import {
-  contentHeight, contentWidth, fitFontSize, noteFontMm, tagFontMm, unconfirmedNote,
-  LABEL_FONT_MM, MARK_STYLE, NOTE_MARGIN_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, VERTICAL_TEXT_DEG,
+  contentHeight, contentLeft, contentWidth, fitFontSize, noteFontMm, tagFontMm, unconfirmedNote,
+  LABEL_FONT_MM, MARK_STYLE, NOTE_AT_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { nutsBehind } from "../model/cabinetPanel";
@@ -161,12 +162,12 @@ export default function FabricStage(props: Props) {
     if (!canvas) return;
     const cw = canvas.getWidth();
     const ch = canvas.getHeight();
-    const W = contentWidth(ref.current.model); // include the row-dimension margin
+    const W = contentWidth(ref.current.model); // with the sizes beside the plate
     const H = contentHeight(ref.current.model, ref.current.library);
     if (cw <= 1 || ch <= 1) return;
     const pad = 24, top = nutsBehind(ref.current.model).length ? 38 : pad; // the key to the nuts is there
     const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - top - pad) / H));
-    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2, (ch + top - pad - H * z) / 2]);
+    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2 + contentLeft() * z, (ch + top - pad - H * z) / 2]);
     canvas.requestRenderAll();
     ref.current.onZoomChange(z);
   }
@@ -643,24 +644,29 @@ export default function FabricStage(props: Props) {
     if (unconfirmedKeys(model, library).size > 0) {
       const note = unconfirmedNote(nuts);
       add(new FabricText(note, {
-        left: 0, top: model.plate.height_mm + NOTE_MARGIN_MM / 2, originX: "left", originY: "center",
+        left: 0, top: model.plate.height_mm + NOTE_AT_MM, originX: "left", originY: "center",
         fontSize: noteFontMm(model.plate.width_mm, note), fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
       }));
     }
 
+    // the size of the plate at the left and below (non-interactive)
+    const lopt = { stroke: "#333", strokeWidth: 0.4, selectable: false, evented: false };
+    const topt = { fontSize: DIM_TEXT_MM, fontFamily: "Arial", fill: "#111", selectable: false, evented: false };
+    const tick = (x: number, y: number) => add(new Line([x - 3, y + 3, x + 3, y - 3], lopt)); // architectural: a short 45° stroke
+    for (const { value, lines, tips, text } of plateDims(model)) {
+      for (const l of lines) add(new Line([l.x1, l.y1, l.x2, l.y2], lopt));
+      for (const t of tips) tick(t.x, t.y);
+      add(new FabricText(String(+value.toFixed(2)), { ...topt, left: text.x, top: text.y, originX: "center", originY: "bottom", angle: text.turn }));
+    }
+
     // row-height dimensions in the right margin (non-interactive)
     for (const d of rowDims(model)) {
-      const lopt = { stroke: "#333", strokeWidth: 0.4, selectable: false, evented: false };
       add(new Line([d.plateRightX, d.topY, d.extEndX, d.topY], lopt));
       add(new Line([d.plateRightX, d.bottomY, d.extEndX, d.bottomY], lopt));
       add(new Line([d.dimX, d.topY, d.dimX, d.bottomY], lopt));
-      // architectural tick marks at each end (short 45° strokes)
-      add(new Line([d.dimX - 3, d.topY + 3, d.dimX + 3, d.topY - 3], lopt));
-      add(new Line([d.dimX - 3, d.bottomY + 3, d.dimX + 3, d.bottomY - 3], lopt));
-      add(new FabricText(String(d.value), {
-        left: d.textX, top: d.midY, originX: "left", originY: "center",
-        fontSize: 16, fontFamily: "Arial", fill: "#111", selectable: false, evented: false,
-      }));
+      tick(d.dimX, d.topY);
+      tick(d.dimX, d.bottomY);
+      add(new FabricText(String(d.value), { ...topt, left: d.textX, top: d.midY, originX: "left", originY: "center" }));
       // invisible click target over the whole dimension strip → inline edit
       add(new Rect({
         left: d.plateRightX, top: d.topY, width: d.textX + 50 - d.plateRightX, height: d.bottomY - d.topY,

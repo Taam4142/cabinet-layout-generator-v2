@@ -227,7 +227,8 @@ tdoc = dxf_build.assemble({
                  for r in (0, 90, 180, 270)],
 }, _lib)
 facing = {e.dxf.text: round(e.dxf.rotation) % 360 for e in tdoc.modelspace() if e.dxftype() == "TEXT"}
-assert facing == {"WIRE DUCT 60X60 MM": 90, "M0": 90, "M90": 0, "M180": 270, "M270": 180}, f"text facing: {facing}"
+assert facing == {"WIRE DUCT 60X60 MM": 90, "M0": 90, "M90": 0, "M180": 270, "M270": 180,
+                  "1000": 90, "800": 0}, f"text facing: {facing}"  # the last two: the size of the plate
 print("OK: vertical text reads bottom-to-top; a marker's text turns with its plate")
 
 # 6c) a free label prints where it was dropped: dx/dy is its top-left corner, the text
@@ -282,10 +283,10 @@ for scale in (1.0, 0.01):
         ends = {(round(p.x, 2), round(p.y, 2)) for l in lines for p in (l.dxf.start, l.dxf.end)}
         assert {(0, 0), (60, 0), (60, 60), (0, 60)} <= ends, "corners stay closed (and snap-able)"
         note = [t for t in edoc.modelspace().query("TEXT") if t.dxf.text == dxf_build.UNCONFIRMED_NOTE]
-        assert len(note) == 1 and abs(note[0].get_placement()[1].y - -15 * scale) < 1e-6, "one line, under the plate"
+        assert len(note) == 1 and abs(note[0].get_placement()[1].y - -45 * scale) < 1e-6, "one line, under the width of the plate"
         vp = [v for v in edoc.layouts.get("A3 SHEET").query("VIEWPORT") if v.dxf.id != 1][-1]
         bottom = vp.dxf.view_center_point.y - vp.dxf.view_height / 2
-        assert abs(bottom - -30 * scale) < 1e-6, "the A3 sheet must show that line too"
+        assert abs(bottom - -60 * scale) < 1e-6, "the A3 sheet must show that line too"
     plain = _est_doc("ok", scale)
     assert plain.blocks.get("EQ_ok").query("LWPOLYLINE") and not plain.blocks.get("EQ_ok").query("LINE")
     assert not [t for t in plain.modelspace().query("TEXT") if "DASHED" in t.dxf.text]
@@ -312,7 +313,8 @@ _bad = {
 for scale in (1.0, 0.01):
     for what, m in _bad.items():
         bdoc = dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": FPH}, "elements": [], **m}, _bad_lib, scale, marks=[_mark])
-        drawn = [e for e in bdoc.modelspace() if e.dxf.layer != "PLATE"]
+        drawn = [e for e in bdoc.modelspace() if e.dxf.layer == "MISTAKE"]
+        assert not [e for e in bdoc.modelspace() if e.dxf.layer not in ("MISTAKE", "PLATE", "TEXT")], what
         kinds = Counter((e.dxftype(), e.dxf.layer) for e in drawn)
         assert kinds == {("WIPEOUT", "MISTAKE"): 1, ("LWPOLYLINE", "MISTAKE"): 1, ("TEXT", "MISTAKE"): 2}, f"{what}: {kinds}"
         assert bdoc.layers.get("MISTAKE").dxf.color == 1, "red"
@@ -331,6 +333,41 @@ assert not dxf_build.assemble({"plate": {"width_mm": 0, "height_mm": 0}, "elemen
 assert "MISTAKE" not in doc.layers
 print("OK: what can't be drawn is a red box that says why")
 
+# 6g) the size of the plate: its height at the left, its width below. SAME places as web/src/model/plateDims.test.ts
+def _plate_doc(w: float, h: float, scale: float = 1.0, **more):
+    return dxf_build.assemble({"plate": {"width_mm": w, "height_mm": h}, "elements": [], **more}, _est, scale)
+for scale in (1.0, 0.01):
+    pdoc = _plate_doc(540, 1040.25, scale)
+    lines = {tuple(round(v / scale, 3) + 0.0 for p in sorted([(l.dxf.start.x, l.dxf.start.y), (l.dxf.end.x, l.dxf.end.y)]) for v in p)
+             for l in pdoc.modelspace().query("LINE") if l.dxf.layer == "TEXT"}
+    assert {(-28, 1040.25, 0, 1040.25), (-28, 0, 0, 0), (-24, 0, -24, 1040.25)} <= lines, f"its height, at the left: {lines}"
+    assert {(0, -28, 0, 0), (540, -28, 540, 0), (0, -24, 540, -24)} <= lines, f"its width, below: {lines}"
+    assert len(lines) == 6 + 4, "and a tick at each of the four ends"
+    placed = {t.dxf.text: (tuple(round(v / scale, 3) for v in t.get_placement()[1])[:2], round(t.dxf.rotation), round(t.dxf.height / scale, 6))
+              for t in pdoc.modelspace().query("TEXT")}
+    assert placed == {"1040.25": ((-28, 520.125), 90, 16), "540": ((270, -20), 0, 16)}, f"real mm at every scale: {placed}"
+    assert not pdoc.audit().errors
+for w, h in ((0, 1500), (700, 0), (-5, 1500)):
+    assert not _plate_doc(w, h).modelspace().query("LINE TEXT"), "a plate with a wrong size has no sizes"
+print("OK: the size of the plate stands beside it, at the left and below")
+
+# 6h) and no plate gets a smaller scale on the A3 sheet because of it: the sizes may use a little of the empty pad
+_rows = [{"id": f"r{y}", "x_mm": 0, "y_mm": y, "length_mm": 300, "width_mm": 40, "label_h_mm": 60, "rot_deg": 0} for y in (0, 240)]
+_frame = (dxf_build.SHEET_MARGIN_X, dxf_build.SHEET_MARGIN_TOP, dxf_build.SHEET_BAND_MM)
+for (w, h), want in {(400, 460): 2, (600, 600): 2.5, (690, 1218): 5, (1200, 1200): 5, (700, 1500): 10, (1600, 2400): 10, (2400, 2400): 10,
+                       (700, 1219): 10, (690, 400): 2.5, (200, 229): 1, (200, 230): 2}.items():  # these just fit, or just don't
+    pdoc = _plate_doc(w, h, ducts=_rows)
+    sheet = pdoc.layouts.get("A3 SHEET")
+    vp = [v for v in sheet.query("VIEWPORT") if v.dxf.id != 1][-1]
+    n = vp.dxf.view_height / vp.dxf.height
+    assert abs(n - want) < 1e-6 and f"1:{want:g}" in [t.dxf.text for t in sheet.query("TEXT")], f"{w}x{h}: 1:{n:g}, not 1:{want}"
+    cx, cy, wide, high = vp.dxf.center.x, 297 - vp.dxf.center.y, vp.dxf.width, vp.dxf.height
+    assert cx - wide / 2 > _frame[0] + 1 and cy - high / 2 > _frame[1] + 1 and cy + high / 2 < 297 - _frame[2] - 1, f"{w}x{h}: inside the frame"
+    see = vp.dxf.view_center_point
+    assert math.dist((see.x - n * wide / 2, see.y - n * high / 2), (-46, -30)) < 1e-6, "the sheet starts left of the height, and under the width"
+    assert math.dist((see.x + n * wide / 2, see.y + n * high / 2), (w + 90, h)) < 1e-6
+print("OK: the A3 sheet shows the size of the plate, at the scale it had without it")
+
 # 7) the paper-space sheet: A3 layout tab with the AMR title band + a viewport
 sheet = doc.layouts.get("A3 SHEET")
 s_texts = [e.dxf.text for e in sheet if e.dxftype() == "TEXT"]
@@ -344,12 +381,12 @@ _reloaded = ezdxf.readfile("out_service.dxf")
 _r_texts = [e.dxf.text for e in _reloaded.layouts.get("A3 SHEET") if e.dxftype() == "TEXT"]
 assert "ตู้ RTU Service Test" in _r_texts, "Thai title lost in DXF file round-trip"
 print("OK: Thai title survives the DXF write/read round-trip")
-# one horizontal duct -> no row-dim margin (mirrors web contentWidth): content is
-# the bare 800x1500 plate; in the ~392x239 draw area that needs 1:6.28 -> std 1:10
+# one horizontal duct -> no row-dim margin (mirrors web contentWidth): content is the
+# 800x1500 plate with its size beside it; in the ~392x239 draw area that needs 1:6.28 -> std 1:10
 assert "1:10" in s_texts, f"expected scale 1:10 in {[t for t in s_texts if t.startswith('1:')]}"
 assert len(vports) >= 1, "sheet must carry a viewport onto the plate"
 vp = vports[-1]
-assert abs(vp.dxf.width - 800 / 10) < 0.1 and abs(vp.dxf.height - 1500 / 10) < 0.1, \
+assert abs(vp.dxf.width - (46 + 800) / 10) < 0.1 and abs(vp.dxf.height - (1500 + 30) / 10) < 0.1, \
     f"viewport {vp.dxf.width}x{vp.dxf.height} should be content/10"
 print("OK: A3 SHEET layout — title band populated, viewport at 1:10")
 

@@ -15,7 +15,8 @@ import type { CabinetGeometry, LayoutModel, Library, Element, LibItem } from "..
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { marks } from "../model/marks";
 import { rotatedFootprint } from "../model/geometry";
-import { rowDims, ROW_DIM_MARGIN_MM, detectRows } from "../model/rows";
+import { rowDims, ROW_DIM_MARGIN_MM, detectRows, DIM_ARROW_MM, DIM_TEXT_MM } from "../model/rows";
+import { dimSize, plateDims, PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "../model/plateDims";
 import { stepTag } from "../model/tags";
 import { esc } from "../model/xml";
 import { groupLayout } from "../model/sets";
@@ -53,9 +54,10 @@ function partDefs(thick: number): { stamp: StampArt; defsMarkup: () => string } 
 export interface PlateOptions {
   /** Part tags. Paper has its own (paperTags.ts). */
   tags?: boolean;
-  /** The row heights, and the note under the plate. */
+  /** The sizes beside the plate, and the note under it. */
   margins?: boolean;
-  /** 1:n. Lines and dashes come out as wide on the paper as at 1:5, whatever the scale is. */
+  /** 1:n, on a sheet with an exact scale. Lines and dashes come out as wide on the paper as at 1:5, whatever the scale is,
+   *  and the sizes beside the plate not larger. */
   n?: number;
   /** The nuts of the cabinet to be drawn. */
   nuts?: CabinetGeometry["nuts"];
@@ -118,10 +120,12 @@ export const UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED";
 export const UNCONFIRMED_NOTE_NUTS = "LONG DASHES = SIZE NOT CONFIRMED";
 export const unconfirmedNote = (nuts: readonly unknown[]): string => (nuts.length ? UNCONFIRMED_NOTE_NUTS : UNCONFIRMED_NOTE);
 export const UNCONFIRMED_DASH_MM = [8, 5];
-/** Room under the plate for that line; the text sits in the middle of it. */
+/** Room for that line, under the width of the plate; the text sits in the middle of it. */
 export const NOTE_MARGIN_MM = 30;
+/** The middle of that line, under the plate. MUST match dxf_build.py. */
+export const NOTE_AT_MM = PLATE_DIMS_BELOW_MM + NOTE_MARGIN_MM / 2;
 /** Same height as the row dimensions, smaller on a plate too narrow for it. */
-export const noteFontMm = (plateW: number, note = UNCONFIRMED_NOTE): number => Math.min(16, (0.95 * plateW) / (note.length * 0.62));
+export const noteFontMm = (plateW: number, note = UNCONFIRMED_NOTE, size = 1): number => Math.min(DIM_TEXT_MM * size, (0.95 * plateW) / (note.length * 0.62));
 /** The width of a line in mm of the plate, for a sheet with an exact scale. */
 type Pen = (mm: number) => number;
 const dash = (on: boolean, pen: Pen) => (on ? ` stroke-dasharray="${UNCONFIRMED_DASH_MM.map(pen).join(" ")}"` : "");
@@ -188,19 +192,28 @@ function renderElement(el: Element, library: Library, stampArt: StampArt, tags: 
  * under a transform for paper-sized PDF/PNG output, while `renderToSvg` wraps it
  * for the live preview and the lightweight SVG export.
  */
-/** Row-height dimensions in the right margin (extension lines + arrows + value). */
-function renderRowDims(model: LayoutModel, pen: Pen): string {
-  const parts: string[] = [];
+/** The sizes beside the plate: row heights at the right, height and width of the plate at the left and below
+ *  (extension lines + arrows + value). */
+function renderDims(model: LayoutModel, pen: Pen, size: number): string {
+  const parts: string[] = [], [em, long, wide] = [DIM_TEXT_MM, DIM_ARROW_MM.long, DIM_ARROW_MM.wide / 2].map((mm) => mm2(mm * size));
   const ln = (x1: number, y1: number, x2: number, y2: number) =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#333" stroke-width="${pen(0.4)}"/>`;
-  for (const d of rowDims(model)) {
+  /** `dx`, `dy`: the direction in which it gets wider */
+  const arrow = (x: number, y: number, dx: number, dy: number) =>
+    `<path d="M${x} ${y} L${x + dx * long - dy * wide} ${y + dy * long - dx * wide} L${x + dx * long + dy * wide} ${y + dy * long + dx * wide} Z" fill="#333"/>`;
+  for (const d of rowDims(model, size)) {
     parts.push(`<g data-layer="TEXT">`);
     parts.push(ln(d.plateRightX, d.topY, d.extEndX, d.topY));       // extension lines
     parts.push(ln(d.plateRightX, d.bottomY, d.extEndX, d.bottomY));
     parts.push(ln(d.dimX, d.topY, d.dimX, d.bottomY));             // dimension line
-    parts.push(`<path d="M${d.dimX} ${d.topY} L${d.dimX - 2} ${d.topY + 7} L${d.dimX + 2} ${d.topY + 7} Z" fill="#333"/>`);
-    parts.push(`<path d="M${d.dimX} ${d.bottomY} L${d.dimX - 2} ${d.bottomY - 7} L${d.dimX + 2} ${d.bottomY - 7} Z" fill="#333"/>`);
-    parts.push(`<text x="${d.textX}" y="${centredBaseline(d.midY, 16)}" font-size="16">${d.value}</text>`);
+    parts.push(arrow(d.dimX, d.topY, 0, 1), arrow(d.dimX, d.bottomY, 0, -1));
+    parts.push(`<text x="${d.textX}" y="${centredBaseline(d.midY, em)}" font-size="${em}">${d.value}</text>`);
+    parts.push(`</g>`);
+  }
+  for (const { value, lines, tips, text: { x, y, turn } } of plateDims(model, size)) {
+    parts.push(`<g data-id="plate" data-layer="TEXT">`);
+    parts.push(...lines.map((l) => ln(l.x1, l.y1, l.x2, l.y2)), ...tips.map((t) => arrow(t.x, t.y, t.dx, t.dy)));
+    parts.push(`<text x="${x}" y="${y}" font-size="${em}" text-anchor="middle"${turn ? ` transform="rotate(${turn} ${x} ${y})"` : ""}>${+value.toFixed(2)}</text>`);
     parts.push(`</g>`);
   }
   return parts.join("");
@@ -208,7 +221,7 @@ function renderRowDims(model: LayoutModel, pen: Pen): string {
 
 export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, nuts = [] }: PlateOptions = {}): string {
   const { width_mm: W, height_mm: H } = model.plate;
-  const pen: Pen = (mm) => +((mm * n) / 5).toFixed(3);
+  const pen: Pen = (mm) => +((mm * n) / 5).toFixed(3), size = dimSize(n);
 
   const pd = partDefs(n / 5); // define-once/use-many part artwork (R2-4)
   const parts: string[] = [];
@@ -272,12 +285,11 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     parts.push(`<circle cx="${x_mm}" cy="${y_mm}" r="${d_mm / 2}" fill="none" stroke="${NUT.stroke}" stroke-width="${+(NUT.w * n).toFixed(3)}" stroke-dasharray="${NUT.dash.map((mm) => +(mm * n).toFixed(3)).join(" ")}" data-layer="NUT"/>`);
   }
 
-  // row-height dimensions in the right margin
-  if (margins) parts.push(renderRowDims(model, pen));
+  if (margins) parts.push(renderDims(model, pen, size));
 
   if (margins && unconfirmedKeys(model, library).size > 0) {
-    const note = unconfirmedNote(nuts), h = noteFontMm(W, note);
-    parts.push(`<text x="0" y="${centredBaseline(H + NOTE_MARGIN_MM / 2, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${note}</text>`);
+    const note = unconfirmedNote(nuts), h = noteFontMm(W, note, size);
+    parts.push(`<text x="0" y="${centredBaseline(H + NOTE_AT_MM * size, h)}" font-size="${+h.toFixed(2)}" data-layer="TEXT">${note}</text>`);
   }
 
   // mistakes, on top of everything
@@ -295,26 +307,32 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
   return parts.join("");
 }
 
-/** Total drawing width including the right-margin row-dimension stack (if any). At least 1 mm: a page
+const mm2 = (mm: number): number => +mm.toFixed(2);
+
+/** How far the drawing starts left of the plate: the height of the plate stands there. `n` as in PlateOptions. */
+export const contentLeft = (n = 5): number => mm2(PLATE_DIMS_LEFT_MM * dimSize(n));
+
+/** Total drawing width: the plate, its height at the left, and the row heights at the right (if any). At least 1 mm: a page
  *  can't be fitted to a plate of 0 mm (a mistake, but it must open). */
-export function contentWidth(model: LayoutModel): number {
-  return Math.max(1, model.plate.width_mm + (detectRows(model).length > 0 ? ROW_DIM_MARGIN_MM : 0));
+export function contentWidth(model: LayoutModel, n = 5): number {
+  return Math.max(1, mm2(contentLeft(n) + model.plate.width_mm + (detectRows(model).length > 0 ? ROW_DIM_MARGIN_MM * dimSize(n) : 0)));
 }
 
-/** Total drawing height including the "not confirmed" line under the plate (if any). */
-export function contentHeight(model: LayoutModel, library: Library): number {
-  return Math.max(1, model.plate.height_mm + (unconfirmedKeys(model, library).size > 0 ? NOTE_MARGIN_MM : 0));
+/** Total drawing height: the plate, its width below, and under that the "not confirmed" line (if any). */
+export function contentHeight(model: LayoutModel, library: Library, n = 5): number {
+  return Math.max(1, mm2(model.plate.height_mm + (PLATE_DIMS_BELOW_MM + (unconfirmedKeys(model, library).size > 0 ? NOTE_MARGIN_MM : 0)) * dimSize(n)));
 }
 
 export function renderToSvg(model: LayoutModel, library: Library, opts: RenderOptions = {}): string {
-  const H = contentHeight(model, library);
-  const W = contentWidth(model); // include the dimension margin in the viewBox
+  const H = contentHeight(model, library, opts.n);
+  const W = contentWidth(model, opts.n); // with the sizes beside the plate
   const scale = opts.unitsPerMm ?? 1;
   const wPx = W * scale;
   const hPx = H * scale;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${wPx}" height="${hPx}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">`,
+    `<g transform="translate(${contentLeft(opts.n)} 0)">`, // from 0 on: not every program reads a drawing that starts left of it
     renderPlateBody(model, library, opts),
-    `</svg>`,
+    `</g></svg>`,
   ].join("");
 }

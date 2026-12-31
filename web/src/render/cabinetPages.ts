@@ -13,7 +13,7 @@ import { sheetSpec } from "../model/sheet";
 import type { CabinetPictures, LayoutModel, Library, ProjectMeta } from "../model/types";
 import { frameSvg, PAPER_MM, svgOpen, type Paper } from "./page";
 import { paperTags } from "./paperTags";
-import { contentHeight, contentWidth, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
+import { contentHeight, contentLeft, contentWidth, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
 
 /** mm on the paper. A side has far more lines than the other views. */
 const CABINET_LINE = 0.16, SIDE_LINE = 0.12;
@@ -37,8 +37,9 @@ const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): Cabi
 const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)
   .filter(({ x_mm, y_mm }) => x_mm > 0 && y_mm > 0 && x_mm < model.plate.width_mm && y_mm < model.plate.height_mm);
 
+/** The sizes beside the plate may use 3 of the 10 mm of air on each side of the area: a plate keeps the scale it had without them. */
 const panelScale = (model: LayoutModel, library: Library, area: Box): number =>
-  sheetScale((n) => contentWidth(model) / n <= area.w && contentHeight(model, library) / n <= area.h);
+  sheetScale((n) => contentWidth(model, n) / n <= area.w + 6 && contentHeight(model, library, n) / n <= area.h + 6);
 
 /** The views of the cabinet, with their sizes and titles. Inside, the panel of this layout takes the place of the maker's own one. */
 function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictures, sheet: CabinetSheet): string {
@@ -67,7 +68,8 @@ export function composeCabinetPages(model: InCabinet, library: Library, pictures
 
   const first = sheetOf(model, library, drawArea, pageW / PAPER_MM.A3.h);
   const n = panelScale(model, library, drawArea);
-  const x = drawArea.x + (drawArea.w - contentWidth(model) / n) / 2, y = drawArea.y + (drawArea.h - contentHeight(model, library) / n) / 2;
+  const x = drawArea.x + (drawArea.w - contentWidth(model, n) / n) / 2 + contentLeft(n) / n;
+  const y = drawArea.y + (drawArea.h - contentHeight(model, library, n) / n) / 2;
   const panel = renderPlateBody(model, library, { tags: false, n, nuts: nutsOnPanel(model) }) + paperTags(model, library, 1 / n);
   return {
     svgs: [

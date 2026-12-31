@@ -943,3 +943,21 @@ should show.
 - **Guard:** `cabinetSheet.test.ts`, `cabinetPages.test.ts`; almost 100 mistakes were planted in the code on purpose, every one makes a test fail. By hand: 16 runs
   through the window in a browser with a stand-in database, on four screen sizes.
 - **Not tested:** a real printer, a real phone, Safari and Firefox (two downloads one after the other).
+
+## R6-37. The size of the plate beside it: what could go wrong — ✅ BUILT (2026-12-31)
+`plateDims.ts` has the places, `toSvg.ts`, `FabricStage` and `_plate_dims` in `dxf_build.py` draw them. It is for everybody, so every drawing changes.
+- **Something else moves.** The two sizes were taken out of the new files again, and the rest compared with the version before: 156 drawings and sheets, 12 DXF
+  files. All the same, except the line about dashes, which is 30 mm lower. The drawing on a PDF or PNG is 2 to 4 % smaller.
+- **A sheet with an exact scale gets a smaller one**, and the plate comes out half as large: 1200 mm fits at 1:5 with 18 mm to spare, and the width needs 30.
+  The sizes may use a part of the empty 10 mm around the drawing area, 3 mm on the sheets of the web and up to 8 mm in the DXF. All 28 real cabinets
+  keep their scale, on both papers. A panel that is almost as wide as the paper can still fall by one step (1845 mm at 1:5).
+- **Numbers much too large at 1:2.** There 16 mm of the plate are 8 mm of paper. Beside the plate everything is as large as at 1:5 (`dimSize`).
+  In the DXF they are 16 mm of the plate, whatever the sheet shows.
+- **A program that reads the SVG cuts off what is left of 0.** The drawing is moved, so the file starts at 0.
+- **They get in the way on the screen.** They can't be selected. A box or a push can begin on them, as on every empty place. Fit shows them whole on all five
+  window sizes, down to 375 px.
+- **A plate of 0 mm** is a mistake in the list and has no sizes.
+- **Web and DXF differ.** Both are tested with the same places. Small on purpose: slanted ticks on the screen and in the DXF, arrows on paper, as with the row heights.
+- **Guard:** `plateDims.test.ts`, `cabinetPages.test.ts`, 6g and 6h in `service/test_build.py`; 69 mistakes were planted on purpose, every one makes a test fail.
+  By hand: 9 runs in a browser with a stand-in database.
+- **Not tested:** a real printer, a real phone, GstarCAD.

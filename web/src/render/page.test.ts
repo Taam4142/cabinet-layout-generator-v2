@@ -25,6 +25,6 @@ describe("the scale on the sheet", () => {
       expect(svg).not.toMatch(/>1:\d/);
     }
     const [, scale] = /scale\(([\d.]+)\)/.exec(composePageSvg(newModel("T", "tall_floor"), {}, "A3").svg)!;
-    expect(1 / Number(scale)).toBeCloseTo(6.156, 3);
+    expect(1 / Number(scale)).toBeCloseTo((1500 + 30) / 243.66, 3); // the plate and its width under it
   });
 });

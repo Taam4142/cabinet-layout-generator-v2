@@ -11,7 +11,7 @@
  * into a mm-unit jsPDF) and a rasterised PNG (mm → px at the chosen DPI).
  */
 import type { LayoutModel, Library } from "../model/types";
-import { renderPlateBody, contentHeight, contentWidth } from "./toSvg";
+import { renderPlateBody, contentHeight, contentLeft, contentWidth } from "./toSvg";
 import { paperTags } from "./paperTags";
 import { sheetSpec, SHEET, type SheetLine, type SheetText } from "../model/sheet";
 import { bomSheetPages } from "../model/bomsheet";
@@ -64,7 +64,7 @@ function bestFit(paper: Paper, plateW: number, plateH: number): Fit {
 }
 
 export function composePageSvg(model: LayoutModel, library: Library, paper: Paper): PageResult {
-  const plateW = contentWidth(model); // include the row-dimension margin
+  const plateW = contentWidth(model); // with the sizes beside the plate
   const plateH = contentHeight(model, library);
   const fit = bestFit(paper, plateW, plateH);
   const sheet = sheetSpec(fit.pageW, fit.pageH, model.project, "NOT TO SCALE");
@@ -72,7 +72,7 @@ export function composePageSvg(model: LayoutModel, library: Library, paper: Pape
   // centre the fitted drawing inside the sheet's draw area
   const drawnW = plateW * fit.scale;
   const drawnH = plateH * fit.scale;
-  const offsetX = sheet.drawArea.x + (sheet.drawArea.w - drawnW) / 2;
+  const offsetX = sheet.drawArea.x + (sheet.drawArea.w - drawnW) / 2 + contentLeft() * fit.scale;
   const offsetY = sheet.drawArea.y + (sheet.drawArea.h - drawnH) / 2;
 
   const body = renderPlateBody(model, library, { tags: false }) + paperTags(model, library, fit.scale);

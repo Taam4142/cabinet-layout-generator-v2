@@ -52,7 +52,7 @@ describe("tags on paper", () => {
     const tags = tagsOn(panel, paper);
     expect(tags).toHaveLength(3 + 12 + 2 + 2 + 2);
     for (const t of tags) {
-      expect(t.mm, t.text).toBeGreaterThan(0.6); // 0.4 mm before, terminals 0.2 mm; F101 on A4 is the smallest
+      expect(t.mm, t.text).toBeGreaterThan(0.59); // 0.4 mm before, terminals 0.2 mm; F101 on A4 is the smallest
       expect(t.mm, t.text).toBeLessThan(0.81);
     }
     const parts = placedBoxes(panel, LIB).map((p) => p.box);

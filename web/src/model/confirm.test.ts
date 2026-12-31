@@ -5,6 +5,7 @@ import { addElement, addSet } from "./edit";
 import { validate } from "./validate";
 import { buildBom } from "./bom";
 import { contentHeight, renderToSvg, NOTE_MARGIN_MM, UNCONFIRMED_NOTE } from "../render/toSvg";
+import { PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "./plateDims";
 import type { Library, RectLibItem } from "./types";
 
 const known: RectLibItem = { lib_key: "known", source: "rect", name: "Relay", width_mm: 15, height_mm: 80 };
@@ -51,8 +52,9 @@ describe("a drawing with an unconfirmed size", () => {
       const svg = renderToSvg(m, library);
       expect(svg.match(/stroke-dasharray="8 5"/g)).toHaveLength(1);
       expect(svg).toContain(`>${UNCONFIRMED_NOTE}</text>`);
-      expect(contentHeight(m, library)).toBe(m.plate.height_mm + NOTE_MARGIN_MM);
-      expect(svg).toContain(`viewBox="0 0 ${m.plate.width_mm} ${m.plate.height_mm + NOTE_MARGIN_MM}"`); // room for the line
+      const high = m.plate.height_mm + PLATE_DIMS_BELOW_MM + NOTE_MARGIN_MM; // room for the width of the plate, and for the line
+      expect(contentHeight(m, library)).toBe(high);
+      expect(svg).toContain(`viewBox="0 0 ${m.plate.width_mm + PLATE_DIMS_LEFT_MM} ${high}"`);
       expect(validate(m, library).filter((i) => i.code === "SIZE_UNCONFIRMED").map((i) => i.message))
         .toEqual([`"Custom part": the size 60 × 60 mm is not confirmed`]);
       expect(buildBom(m, library).rows.filter((r) => r.confirm).map((r) => r.key)).toEqual(["est"]);
@@ -63,6 +65,6 @@ describe("a drawing with an unconfirmed size", () => {
     const svg = renderToSvg(clean, library);
     expect(svg).not.toContain("dasharray");
     expect(svg).not.toContain("DASHED");
-    expect(contentHeight(clean, library)).toBe(clean.plate.height_mm);
+    expect(contentHeight(clean, library)).toBe(clean.plate.height_mm + PLATE_DIMS_BELOW_MM);
   });
 });
