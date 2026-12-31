@@ -79,8 +79,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 5, the panel in its cabinet as PDF, PNG and SVG** — DONE (2026-12-30): two sheets with an exact scale, and a window that asks what the file
   should show (admins, projects with a cabinet). "Panel only" is as before (RISK_REVIEW R6-36).
 - ✅ **Step 5b, the size of the plate beside it** — DONE (2026-12-31): on the screen, on shared pages and in all files, for everybody (RISK_REVIEW R6-37).
-- ✅ **Step 5c, a handle and a master key lock** — DONE (2026-12-31): a choice for each project (admins), on the page with the cabinet (RISK_REVIEW R6-38).
-- Next: the same in DXF, with the scale and the places of `model/cabinetSheet.ts`, and the pictures out of `withLocks`. Each step can go live alone.
+- ✅ **Step 5c, options of a cabinet** — DONE (2026-12-31): side of the lock, handle, master key lock, limit switch and lamp for each project (admins), in one
+  window with a picture, and on the page with the cabinet (RISK_REVIEW R6-38).
+- Next: the same in DXF, with the scale and the places of `model/cabinetSheet.ts`, and what `withOptions` gives back. Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

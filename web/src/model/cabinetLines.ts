@@ -80,6 +80,13 @@ export function moveLine(d: string, zero: Point, mm: number): string {
     to ? to + at(x, y) : `A${n(Number(r))} ${n(Number(r))} 0 0 ${turn} ${at(ax, ay)}`);
 }
 
+/** The same line in a mirror: x counts from the other side of a view that is so wide. */
+export function mirrorLine(d: string, width: number): string {
+  const n = (x: string) => String(Math.round((width - Number(x)) * 100) / 100 + 0);
+  // an A as a whole, not only its end: a drawing can have one with the radius 0
+  return d.replace(/([ML])(\S+?) |A(\S+) \S+ 0 0 ([01]) (\S+) /g, (_all, to, x, r, turn, ax) => (to ? `${to}${n(x)} ` : `A${r} ${r} 0 0 ${1 - Number(turn)} ${n(ax)} `));
+}
+
 /** The lines of a picture. None of one that this app didn't write: it can't be read. */
 export const readLines = (picture: string): Line[] => (/^[MLAZ\d\s.-]*$/.test(picture) ? picture.match(/M[^M]+/g) ?? [] : []).map(readLine);
 

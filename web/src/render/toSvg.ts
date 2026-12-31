@@ -14,7 +14,7 @@
 import type { CabinetGeometry, LayoutModel, Library, Element, LibItem } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { marks } from "../model/marks";
-import { rotatedFootprint } from "../model/geometry";
+import { boxesOverlap, rotatedFootprint, type Box } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows, DIM_ARROW_MM, DIM_TEXT_MM } from "../model/rows";
 import { dimSize, plateDims, PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "../model/plateDims";
 import { stepTag } from "../model/tags";
@@ -61,6 +61,8 @@ export interface PlateOptions {
   n?: number;
   /** The nuts of the cabinet to be drawn. */
   nuts?: CabinetGeometry["nuts"];
+  /** What hangs in front of the panel, a lamp for example. A wire duct behind it has no text then, instead of half a one. */
+  covered?: readonly Box[];
 }
 
 export interface RenderOptions extends PlateOptions {
@@ -219,7 +221,7 @@ function renderDims(model: LayoutModel, pen: Pen, size: number): string {
   return parts.join("");
 }
 
-export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, nuts = [] }: PlateOptions = {}): string {
+export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, nuts = [], covered = [] }: PlateOptions = {}): string {
   const { width_mm: W, height_mm: H } = model.plate;
   const pen: Pen = (mm) => +((mm * n) / 5).toFixed(3), size = dimSize(n);
 
@@ -240,7 +242,9 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     parts.push(`<g data-id="${d.id}" data-layer="DUCT">`);
     parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="${pen(0.4)}"/>`);
     // label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of the duct thickness
-    parts.push(tagText(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, cx, cy, horizontal ? 0 : VERTICAL_TEXT_DEG, d.width_mm * 0.6));
+    const text = `WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, em = d.width_mm * 0.6, long = 0.62 * text.length * em, high = ARIAL_CAP_PER_EM * em;
+    const place = horizontal ? { x: cx - long / 2, y: cy - high / 2, w: long, h: high } : { x: cx - high / 2, y: cy - long / 2, w: high, h: long };
+    if (!covered.some((c) => boxesOverlap(c, place))) parts.push(tagText(text, cx, cy, horizontal ? 0 : VERTICAL_TEXT_DEG, em));
     parts.push(`</g>`);
   }
 

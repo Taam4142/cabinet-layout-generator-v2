@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FileType } from "../export/inBrowser";
 import NoAnswer from "../lib/NoAnswer";
-import { missingLocks } from "../model/cabinetLocks";
+import { missingOptions } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import type { CabinetPictures, Library } from "../model/types";
 import { composeCabinetPages } from "../render/cabinetPages";
@@ -45,7 +45,7 @@ export default function ExportModal({ model, library, file, paper, cabinet, busy
   const both = useMemo(() => {
     if (!pictures) return null;
     const { svgs, scales } = composeCabinetPages(model, library, pictures, paper);
-    return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}`, missing: missingLocks(model.cabinet, pictures) };
+    return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}`, missing: missingOptions(model.cabinet, pictures) };
   }, [model, library, paper, pictures]);
 
   return (

@@ -964,23 +964,33 @@ should show.
   By hand: 10 runs in a browser with a stand-in database.
 - **Not tested:** a real printer, a real phone, GstarCAD.
 
-## R6-38. A handle and a master key lock on the cabinet: what could go wrong — ✅ BUILT (2026-12-31)
-`cabinetLocks.ts` (pure) finds the round locks in the lines of the front, takes them out, and puts symbols in. It changes the pictures of the cabinet before
-anything is drawn, so every page and every file shows the same. Without a choice it gives back the very same pictures.
-- **Somebody builds from a symbol.** Nobody has a drawing of the two (engineer: "just estimate it"). So no size of them is printed, and the app says that the size
-  is estimated. But the page has an exact scale: who measures the place of the handle on paper gets half height and the edge distance of the round locks,
-  which is an assumption, not a number of the maker.
+## R6-38. Options of a cabinet: what could go wrong — ✅ BUILT (2026-12-31)
+`cabinetOptions.ts` (pure) works out what a cabinet can have and where it goes: the side of the lock, a handle in place of the round locks, a master key lock,
+a limit switch and a lamp. It changes the pictures of the cabinet before anything is drawn, so every page and every file shows the same. Without an option it
+gives back the very same pictures. `CabinetOptionsModal` is the window for it.
+- **Somebody builds from a symbol.** Nobody has a drawing of the handle and of the master key lock (engineer: "just estimate it"). So no size of them is
+  printed. But the page has an exact scale: who measures the place of the handle on paper gets half height and the edge distance of the round locks,
+  which is an assumption, not a number of the maker. The switch is as large as the one that the engineer uses, the lamps are as long as makers write.
 - **More than the round locks disappears.** Only lines go that are completely inside the circle of a lock. Compared line by line in all 24 real cabinets that have
   them: 104 to 110 lines of the front, the 20 lines of their heads in the side view where the maker drew them, nothing else.
 - **Something that is no lock is taken for one.** A round lock is two circles in each other, 20 to 40 mm wide, at most 100 mm from one side of the door, and all
-  of them above each other. A hole, a cover with locks on both sides or a square isn't one. Then nothing is replaced, and the app says why.
-- **A symbol lies on something else.** Next to a glass the handle goes to the middle of what is free. The master key lock goes above a handle, the new one or the
-  maker's own, on the side where that is. All 28 real cabinets were looked at.
-- **Two front doors** have no side that opens: no master key lock there.
-- **Another cabinet is chosen later**, one that can't have them. The choice stays, and the export window says in red what is not drawn.
-- **The drawing of the cabinet doesn't load.** It is only needed in the moment of the choice, and for the file. The app says so, and nothing changes. When another
-  project is opened meanwhile, that one doesn't get the handle.
-- **A value out of a newer app**: the layout opens, it is a mistake in the list, and the page has the maker's locks.
+  of them above each other. A hole, a cover with locks on both sides or a square isn't one. Then nothing is replaced, and the window says why.
+- **The other side, and only the lock moves.** Then lock and hinges are on the same side. So Front, Inner and the frame of Plate are drawn as in a mirror, line by line
+  the same as before (checked for all 28). The panel and its nuts belong to the project and stay. Not possible with two front doors, or when something stands
+  out on one side only, like a warning light: it would move too.
+- **A mirror that loses lines.** One real drawing has a bend with the radius 0. Whoever turns only the end of such a command writes a path that no program reads to its
+  end. `mirrorLine` reads the whole command, and there is a test with this bend.
+- **A symbol lies on something else.** Next to a glass the handle goes to the middle of what is free. The master key lock keeps 40 mm from a handle, the new one or the
+  maker's own, and goes to its other side when there is no room. A height that somebody typed counts as it is: outside of the door it is refused, and on the
+  handle the window says so. After a lower cabinet was chosen, a height that is outside is a mistake in the list.
+- **The lamp doesn't fit.** LED T8 with 8 W is 600 mm long and has to lie in the cabinet: from 630 mm width on. Below that LED T5 of 300 mm, below 320 mm none.
+  The width decides, not the user, so another cabinet gets the right one by itself.
+- **The lamp hides something.** It hangs in front of the panel, so it is drawn after it, on a white area. A wire duct behind it has no text on this page, instead of half
+  a one. The page with the panel has everything.
+- **Another cabinet is chosen later**, one that can't have all of it. The choices stay, and the export window says in red what is not drawn.
+- **The drawing of the cabinet doesn't load.** Then nothing can be chosen. The window says so and keeps trying.
+- **A value out of a newer app**: the layout opens, it is a mistake in the list, and nothing of it is drawn.
 - **The page gets a smaller scale**, because the views are wider: not on A3 with any of the 28, on A4 by one step with four of them.
-- **Guard:** `cabinetLocks.test.ts`; 77 mistakes were planted on purpose, every one makes a test fail. By hand: 9 runs in a browser with a stand-in database.
+- **Guard:** `cabinetOptions.test.ts`, `cabinetLines.test.ts`; 157 mistakes were planted on purpose, every one makes a test fail. By hand: 9 runs in a browser with a stand-in database;
+  all 28 real cabinets were looked at with every option, on both sides.
 - **Not tested:** the real database, a real phone, a real printer.
