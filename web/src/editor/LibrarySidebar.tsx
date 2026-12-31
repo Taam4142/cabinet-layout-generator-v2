@@ -2,9 +2,10 @@
  * The left palette: DXF upload (button + drag-drop), the category bands, the
  * Objects block (ducts / custom part) and the Add-a-set form. Extracted verbatim
  * from App.tsx (ROADMAP #8). The add-set form's own field state lives here; the
- * library itself and the upload lifecycle stay in App.
+ * library itself and the upload lifecycle stay in App. In the tab "Cabinet" the
+ * upload stays, and under it come the parts for the doors (DoorLibrary.tsx).
  */
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { BANDS, byName } from "../model/library";
 import { sizeUnconfirmed } from "../model/confirm";
 import type { Library } from "../model/types";
@@ -40,14 +41,14 @@ interface Props {
   onAddDuct: (orientation: "horizontal" | "vertical") => void;
   onAddCustomPart: () => void;
   onAddSet: (spec: SetSpec) => void;
-  /** Another tab is open: its parts go on the panel, so this leads there. null = the panel is open. */
-  onPanel: (() => void) | null;
+  /** Another tab is open: what people can add there. null = the panel is open. */
+  other: { title: string; upload: string | null; parts: ReactNode } | null;
 }
 
 export default function LibrarySidebar({
   library, sharedState, onRetryShared, upload, svc,
   onUpload, onCloseProblems,
-  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet, onPanel,
+  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet, other,
 }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -71,24 +72,14 @@ export default function LibrarySidebar({
   };
   const dragOver = useFileDrop({ take, busy: () => !now && !!document.querySelector("dialog[open]") }); // another window is open
 
-  if (onPanel) return ( // what is typed for a set stays, and a file can still be dropped
-    <aside className="library">
-      <h3>Library</h3>
-      <p className="muted small">The parts of the library go on the panel.</p>
-      <button type="button" className="lib-item" onClick={onPanel}>Open the Panel tab</button>
-    </aside>
-  );
-  return (
-    <aside className="library">
-      <h3>Library</h3>
-
+  const uploading = (label: string) => (
+    <>
       <input ref={fileRef} type="file" accept=".dxf" multiple style={{ display: "none" }}
         onChange={(e) => { take([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <button type="button" className={`upload-btn${dragOver ? " dragover" : ""}`} disabled={!!now}
         onClick={() => fileRef.current?.click()}>
         {now ? `${svc === "online" ? "Uploading" : "Waking the DXF service, up to a minute"}…${of > 1 ? ` ${of - rest.length} of ${of}` : ""}`
-          : dragOver ? "⬇ Drop the files anywhere"
-            : "⬆ Upload equipment DXF (or drop files here)"}
+          : dragOver ? "⬇ Drop the files anywhere" : label}
       </button>
       {upload.problems.length > 0 && (
         <div className="upload-err" role="alert">
@@ -99,6 +90,19 @@ export default function LibrarySidebar({
       {svc === "offline" && !upload.problems.length && (
         <p className="upload-hint">⚠ The DXF service doesn't answer, so you can't upload or export DXF now. PDF, PNG and SVG work.</p>
       )}
+    </>
+  );
+  if (other) return ( // what is typed for a set stays, and a file can still be dropped
+    <aside className="library">
+      <h3>{other.title}</h3>
+      {other.upload && uploading(other.upload)}
+      {other.parts}
+    </aside>
+  );
+  return (
+    <aside className="library">
+      <h3>Library</h3>
+      {uploading("⬆ Upload equipment DXF (or drop files here)")}
 
       {sharedState === "loading" && <p className="muted small">Loading the shared parts…</p>}
       {sharedState === "failed" && <NoAnswer onRetry={onRetryShared}>The shared parts didn't load.</NoAnswer>}

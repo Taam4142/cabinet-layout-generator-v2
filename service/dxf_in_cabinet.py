@@ -20,9 +20,9 @@ from dxf_build import ARIAL_CAP_PER_EM, GREY, MONO, DxfAssembler
 
 BLOCKS = {"front": "CABINET_FRONT", "door2": "CABINET_INNER", "inner": "CABINET_PLATE", "left": "CABINET_SIDE", "right": "CABINET_SIDE"}
 CABINET, NUTS = "CABINET", "NUTS"
+DOOR = "DOOR_PARTS"  # web/src/service/dxfClient.ts looks for this name: a service from before these parts leaves them out
 # How thick lines are on paper (1/100 mm), about as in the PDF: a side has thousands of them. For what has no other word.
-THIN = {CABINET: 13, NUTS: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
-BOLD = "ARIAL_BOLD"
+THIN = {CABINET: 13, NUTS: 13, DOOR: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
 PAPER_W, PAPER_H = 420.0, 297.0
 
 
@@ -35,9 +35,11 @@ class InCabinet(DxfAssembler):
         self.size, self.dash, self.note = float(panel["size"]), float(panel["dash"]), str(panel["note"])
         self.doc.layers.add(CABINET, color=MONO)
         self.doc.layers.add(NUTS, color=GREY)
+        if any(view.get("door") for view in cabinet["views"]):
+            self.doc.layers.add(DOOR, color=MONO)
         for name, lineweight in THIN.items():
-            self.doc.layers.get(name).dxf.lineweight = lineweight
-        self.doc.styles.add(BOLD, font="arialbd.ttf")
+            if name in self.doc.layers:
+                self.doc.layers.get(name).dxf.lineweight = lineweight
 
     def _mono(self, block: Any, done: set[str]) -> None:
         super()._mono(block, done)
@@ -94,7 +96,7 @@ class InCabinet(DxfAssembler):
 
     def _words(self, t: dict[str, Any]) -> None:
         self._text(str(t["text"]), float(t["x"]), float(t["y"]), float(t["em"]) * ARIAL_CAP_PER_EM, float(t.get("turn") or 0),
-                   align=TextEntityAlignment.CENTER if t["anchor"] == "middle" else TextEntityAlignment.LEFT, style=BOLD if t.get("bold") else None)
+                   align=TextEntityAlignment.CENTER if t["anchor"] == "middle" else TextEntityAlignment.LEFT, bold=bool(t.get("bold")))
 
     def _panel_inside(self, panel: dict[str, Any]) -> None:
         """The panel in the cabinet: without tags and sizes, those are beside the large one."""
@@ -118,7 +120,23 @@ class InCabinet(DxfAssembler):
                 self._lines(thing["lines"], CABINET)
                 if thing.get("name"):
                     self._words(thing["name"])
+            for thing in view.get("door", []):
+                if "text" in thing:
+                    self._words(thing)
+                else:
+                    self._door_part(thing)
         self._insert(name, float(view["x"]), float(view["y"]), height, CABINET)
+
+    def _door_part(self, thing: dict[str, Any]) -> None:
+        """A lamp, an operator panel, a name plate: its lines, or for a part of the library its block."""
+        if thing.get("red"):
+            self._place_mark(thing["red"])
+            return
+        x, y, w, h = (float(thing["area"][k]) for k in ("x", "y", "w", "h"))
+        self._wipeout(x, y, w, h, DOOR)
+        self._lines(thing["lines"], DOOR)
+        if thing.get("lib_key"):
+            self._place_element({"lib_key": thing["lib_key"], "x_mm": x, "y_mm": y})
 
     def _sheet(self, sheet: dict[str, Any]) -> None:
         """A tab: frame, title block, and a window through which people see a part of the drawing at 1:n."""

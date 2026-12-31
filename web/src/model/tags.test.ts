@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { collapseTags, repeatedTags, setTags, stepTag, tagsOf } from "./tags";
+import { exampleCabinet } from "./cabinet.example";
+import { collapseTags, panelTags, repeatedTags, setTags, stepTag, tagsOf } from "./tags";
+import { validate } from "./validate";
 import { addElement, addLabelPlate, addSet, explodeGroup, updateElement } from "./edit";
 import { newModel } from "./factory";
 import { SEED_LIBRARY as LIB } from "./library";
@@ -42,6 +44,16 @@ describe("tags in short", () => {
 });
 
 describe("a tag that is on the plate more than once", () => {
+  it("counts the parts on the doors, too", () => {
+    const lamp = (id: string, tag: string) => ({ id, tag, kind: "lamp" as const, on: "front" as const, x_mm: 100, y_mm: 200, width_mm: 29, height_mm: 29, text: "" });
+    const m = strip(part(newModel("T"), "K1"), 3, "B101"), on = { ...m, cabinet: { drawing: exampleCabinet(), parts: [lamp("a", "H1"), lamp("b", "K1"), lamp("c", "B102"), lamp("d", "H1")] } };
+    expect(repeatedTags(on, LIB).map(({ tags, ids }) => [tags, ids.slice(-1)])).toEqual([[["K1"], ["b"]], [["B102"], ["c"]], [["H1"], ["d"]]]);
+    expect(panelTags(on)).toEqual(["K1", "B101", "B102", "B103"]);
+    const warnings = validate(on, LIB).filter((i) => i.code === "TAG_TWICE").map((i) => [i.message, i.ref]);
+    expect(warnings).toContainEqual(['"H1" is used twice: pilot lamp at X 100, Y 200, pilot lamp at X 100, Y 200', "d"]);
+    expect(warnings).toHaveLength(3);
+  });
+
   const twice = (m: LayoutModel) => repeatedTags(m, LIB).map(({ tags, ids }) => [collapseTags(tags).join(), ids.length]);
 
   it("two strips with the same tags are one line, not one for each terminal", () => {

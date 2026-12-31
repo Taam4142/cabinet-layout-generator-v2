@@ -15,13 +15,16 @@ export const drawable = (item: LibItem | undefined): boolean => !!item && item.w
 export const ductDrawable = (d: Duct): boolean => d.length_mm > 0 && d.width_mm > 0;
 export const countDrawable = (g: Group): boolean => Number.isInteger(g.count) && g.count > 0;
 
-/** Every part the layout uses: placed parts, then sets with their caps. */
-export function usedKeys(model: LayoutModel): Set<string> {
-  return new Set([
-    ...model.elements.map((e) => e.lib_key),
-    ...model.groups.flatMap((g) => [g.lib_key, g.cap_start_key, g.cap_end_key]),
-  ].filter((k): k is string => !!k));
-}
+const keys = (list: (string | null | undefined)[]): Set<string> => new Set(list.filter((k): k is string => !!k));
+
+/** Every part on the plate: placed parts, then sets with their caps. */
+export const plateKeys = (model: LayoutModel): Set<string> => keys([
+  ...model.elements.map((e) => e.lib_key),
+  ...model.groups.flatMap((g) => [g.lib_key, g.cap_start_key, g.cap_end_key]),
+]);
+
+/** Every part the layout uses: on the plate, and on the doors of its cabinet. */
+export const usedKeys = (model: LayoutModel): Set<string> => keys([...plateKeys(model), ...(model.cabinet?.parts ?? []).map((p) => p.lib_key)]);
 
 /** The ones that are not in `library`. */
 export const missingKeys = (model: LayoutModel, library: Library): string[] =>

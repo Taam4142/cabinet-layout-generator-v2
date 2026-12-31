@@ -2,18 +2,22 @@
  * The drawing area of the tab "Cabinet": the cabinet from the front, its second door, the inside with the panel, and both sides.
  * The panel is changed in its own tab, here it is one picture. The lines are path data that readPictures has checked, so
  * nothing out of a file can run here. Wheel, mouse and fingers move and zoom it as on a shared page (share/usePanZoom). The
- * mouse can also move the handle and the master key lock; a finger always moves the drawing.
+ * mouse can also move the handle and the master key lock, and the parts on the doors (useDoors.ts).
  */
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { VIEW_NAME } from "../model/cabinet";
 import type { Movable } from "../model/cabinetOptions";
 import { inCabinet, nutsBehind, type InCabinet } from "../model/cabinetPanel";
-import type { Size } from "../model/geometry";
-import type { CabinetPictures, LayoutModel, Library } from "../model/types";
+import type { Box, Point, Size } from "../model/geometry";
+import type { CabinetPictures, LayoutCabinet, LayoutModel, Library } from "../model/types";
 import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Show } from "../render/cabinetScreen";
+import { overPanel } from "../render/doorDrawing";
 import { usePanZoom } from "../share/usePanZoom";
 import { usePictures } from "../store/usePictures";
+import DoorLayer, { DoorGrips } from "./DoorLayer";
+import { useDoors, type DoorEditing } from "./useDoors";
+import { usePanel } from "./usePanel";
 import { READABLE_PX } from "./zoom";
 
 /** For the zoom buttons in the top bar. */
@@ -26,6 +30,8 @@ interface Common {
   onZoom: (pxPerMm: number) => void;
   /** Somebody moved it there. null = only for admins. */
   onMove: ((what: Movable, y_mm: number) => void) | null;
+  /** The parts on the doors. null = only for admins. */
+  door: DoorEditing | null;
   ref: Ref<StageZoom>;
 }
 
@@ -61,11 +67,20 @@ export default function CabinetStage({ model, library, active, onChoose, ...rest
   );
 }
 
-function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common & { model: InCabinet; pictures: CabinetPictures }) {
-  const { cabinet, plate } = model;
+/** The cabinet without its door parts. It is the same one until something about the cabinet itself changes: its lines are many. */
+function useBare({ drawing, parts: _, ...chosen }: LayoutCabinet): LayoutCabinet {
+  const options = JSON.stringify(chosen);
+  return useMemo(() => ({ drawing, ...JSON.parse(options) as object }), [drawing, options]);
+}
+
+/** What is near the mouse while it moves something: where that is now. `x`, `y` in px. */
+const Tip = ({ x, y, children }: Point & { children: ReactNode }) => <div className="tip" style={{ left: x + 10, top: y, transform: "translateY(-50%)" }}>{children}</div>;
+
+function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: Common & { model: InCabinet; pictures: CabinetPictures }) {
+  const { plate } = model, cabinet = useBare(model.cabinet);
   const views = useMemo(() => screenViews({ cabinet, plate }, pictures, show), [cabinet, plate, pictures, show]);
   const nuts = useMemo(() => nutsBehind({ cabinet, plate }), [cabinet, plate]);
-  const zoom = usePanZoom(useCallback((room: Size) => arrange(views, room), [views]));
+  const zoom = usePanZoom(useCallback((room: Size) => arrange(views, room), [views]), { arrows: !door?.selected.length });
   const { box, content, view, at, fitAll, zoomBy } = zoom, now = view?.scale ?? 0;
 
   const shown = useRef(show); // another view: all of it in sight, wherever somebody had moved the one before
@@ -73,16 +88,21 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common
   useEffect(() => { if (now) onZoom(now); }, [now, onZoom]);
   useImperativeHandle(ref, () => ({ zoomBy, fitAll }));
 
-  const inside = views.find((v) => v.panel)?.panel, bold = boldAt(now || 1);
-  const panel = useMemo(() => inside && panelPicture(model, library, inside.covered, bold), [model, library, inside, bold]);
+  const doors = useDoors({
+    model, library, views, places: content.places, edit: view && door, pxPerMm: now || 1,
+    at: (e) => { const px = at(e); return { px, mm: { x: (px.x - (view?.x ?? 0)) / now, y: (px.y - (view?.y ?? 0)) / now } }; },
+  }), { held } = doors;
+
+  const inside = views.find((v) => v.panel)?.panel, bold = boldAt(now || 1), layout = usePanel(model);
+  const covered = JSON.stringify(inside ? [...inside.covered, ...overPanel(doors.pieces, inside)] : []);
+  const panel = useMemo(() => inside && panelPicture(layout, library, JSON.parse(covered) as Box[], bold), [layout, library, inside, covered, bold]);
   const { lines, texts } = useMemo(() => signs(views, content, now), [views, content, now]);
 
   function down(e: PointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
-    zoom.down(e.pointerId, at(e));
+    if (!doors.down(e)) zoom.down(e.pointerId, at(e));
   }
-  const up = (e: PointerEvent) => zoom.up(e.pointerId);
 
   /** A thing on the front on its way. `held` = so far below its middle the mouse has it. */
   const [drag, setDrag] = useState<{ thing: Movable; held: number; y: number } | null>(null);
@@ -99,12 +119,17 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common
     if (drag && drag.y !== drag.thing.y) onMove?.(drag.thing, drag.y);
     setDrag(null);
   }
+  /** Where a place in a view is in the window. */
+  const inWindow = (i: number, x: number, y: number): Point => ({ x: view!.x + (content.places[i].x + x) * now, y: view!.y + (content.places[i].y + y) * now });
+  const heldIn = held ? views.findIndex((v) => v.view === held.part.on) : -1, corner = held?.part.kind === "plate"; // people know a name plate by its corner
 
   return (
     <div ref={box} tabIndex={0} className={`cabinet-drawing${zoom.dragging ? " moving" : ""}`}
       aria-label="The cabinet. Scroll or pinch to zoom, drag to move it; keys + − 0 and arrows."
-      onPointerDown={down} onPointerMove={(e) => zoom.move(e.pointerId, at(e))} onPointerUp={up} onPointerCancel={up}
-      onKeyDown={(e) => { if (e.key === "Escape") setDrag(null); }}>
+      onPointerDown={down} onPointerMove={(e) => { if (!doors.move(e)) zoom.move(e.pointerId, at(e)); }}
+      onPointerUp={(e) => { doors.up(e); zoom.up(e.pointerId); }} onPointerCancel={(e) => { doors.cancel(); zoom.up(e.pointerId); }}
+      onDragOver={doors.onDragOver} onDrop={doors.onDrop}
+      onKeyDown={(e) => { if (e.key === "Escape") { setDrag(null); doors.cancel(); } }}>
       {view && (
         <svg width="100%" height="100%" role="img" aria-label={`${cabinet.drawing.model}: ${views.map((v) => VIEW_NAME[v.view]).join(", ")}`}>
           <g transform={`translate(${view.x} ${view.y}) scale(${now})`}>
@@ -125,6 +150,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common
                     {t && t.em * now >= READABLE_PX && <text x={t.x} y={t.y} fontSize={t.em} textAnchor="middle">{t.text}</text>}
                   </g>
                 ))}
+                {doors.pieces[v.view] && <DoorLayer pieces={doors.pieces[v.view]!} library={library} pxPerMm={now} />}
                 {onMove && v.movable.map((thing) => (
                   <rect key={thing.what} className="grip" x={thing.area.x} y={thing.area.y} width={thing.area.w} height={thing.area.h}
                     onPointerDown={(e) => take(e, thing)} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>
@@ -132,6 +158,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common
                   </rect>
                 ))}
                 {drag && v.view === "front" && <path className="going" d={drag.thing.lines} transform={`translate(0 ${drag.y - drag.thing.y})`} />}
+                {door && <DoorGrips doors={doors} view={v} pxPerMm={now} selected={door.selected} />}
               </g>
             ))}
           </g>
@@ -145,9 +172,14 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, ref }: Common
         </svg>
       )}
       {view && drag && front >= 0 && (
-        <div className="tip" style={{
-          left: view.x + (content.places[front].x + drag.thing.area.x + drag.thing.area.w) * now + 10, top: view.y + (content.places[front].y + drag.y) * now, transform: "translateY(-50%)",
-        }}>{+drag.y.toFixed(1)} mm from the top{drag.y === drag.thing.usual && (drag.thing.what === "handle" ? ": half height" : ": its usual place")}</div>
+        <Tip {...inWindow(front, drag.thing.area.x + drag.thing.area.w, drag.y)}>
+          {+drag.y.toFixed(1)} mm from the top{drag.y === drag.thing.usual && (drag.thing.what === "handle" ? ": half height" : ": its usual place")}
+        </Tip>
+      )}
+      {view && held && heldIn >= 0 && (
+        <Tip {...inWindow(heldIn, held.box.x + held.box.w, held.part.y_mm)}>
+          X {+(corner ? held.box.x : held.part.x_mm).toFixed(1)}, Y {+(corner ? held.box.y : held.part.y_mm).toFixed(1)}
+        </Tip>
       )}
     </div>
   );

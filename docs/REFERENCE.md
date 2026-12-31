@@ -49,6 +49,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Can't be drawn (`model/marks.ts`) | 40 × 40 mm box, fill `#fdecec`, stroke and text `#c00000` @ 1.5 (`MARK_STYLE`) — never silent |
 | Panel in its cabinet, mm on the paper (`render/cabinetPages.ts`, `model/cabinetSheet.ts`) | maker's lines `#111` @ 0.16, side view 0.12 · nuts `#6b7280` @ 0.18, dashes 0.5 / 0.32 (on the canvas 1.2 px, 2.5 / 2) · sizes @ 0.13, 3.2 em · titles 4.2 em bold · plate, ducts, parts as wide as at 1:5 on every scale |
 | The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetStage.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
+| Parts on the doors (`render/doorDrawing.ts`, `model/doorLetters.ts`, `editor/DoorLayer.tsx`) | lines as those of the maker · letters under a part 2.8 em on the paper, the next line 1.2 em below · name plate: capitals 0.34 of its height, or 0.245 + 0.175, or 0.2 + 0.15 + 0.15, the first line bold · on the screen: chosen `#2f6fed` @ 2.5, lies on another one `#c00000`, guide lines `#e08600` |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
 | Marquee | L→R window: solid `#2f6fed`, fill `rgba(47,111,237,.08)` · R→L crossing: dashed `#1a7f37`, fill `rgba(26,127,55,.08)` |
@@ -60,8 +61,8 @@ Layers `PLATE / DUCT / EQUIP / TEXT / GROUND`; text style `ARIAL` (arial.ttf); b
 Frames of the windows in the tabs: layer `VIEWPORTS` (ACI 8, never printed). Texts with Thai letters: style `THAI` (tahoma.ttf). No `Layout1`.
 
 **Panel in its cabinet (`dxf_in_cabinet.py`)**, always 1:1: also the layers `CABINET` and `NUTS` (ACI 8), line widths 0.09 to 0.18 mm,
-the style `ARIAL_BOLD`, the blocks `CABINET_FRONT / _INNER / _PLATE / _SIDE`, `PANEL` (in `CABINET_PLATE`) and
-`NUTS`. 0, 0 is the lower left corner of the panel, the cabinet stands left of it. Tabs `CABINET`, `PANEL`, `BOM`.
+the style `ARIAL_BOLD` (Thai: `THAI_BOLD`, tahomabd.ttf), the blocks `CABINET_FRONT / _INNER / _PLATE / _SIDE`, `PANEL` (in `CABINET_PLATE`) and
+`NUTS`. What is on the doors is in the block of its view: lines on the layer `DOOR_PARTS` (only if there are some), parts of the library as `EQ_<lib_key>`. 0, 0 is the lower left corner of the panel, the cabinet stands left of it. Tabs `CABINET`, `PANEL`, `BOM`.
 
 ### Typography (drawing text, mm — shared constants, keep the three renderers in sync)
 **Height semantics differ by medium:** DXF TEXT height = **CAP height** (AutoCAD/GstarCAD TrueType
@@ -127,18 +128,23 @@ cabinet-layout-generator-v2/
 │     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·
 │     │   cabinetList (series, search, order) · cabinetPanel (the panel in its cabinet: middle, nuts, too big) ·
 │     │   cabinetOptions (side of the lock, handle, master key lock, limit switch, lamp) · cabinetSymbols (their lines) ·
-│     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) · json (+ *.test.ts)
+│     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) ·
+│     │   doorParts (HMI, lamps … on its doors: add, move, snap, what is wrong) · doorHoles (holes and glass that the maker drew) ·
+│     │   doorLetters (on a name plate, under a part) · hmi (operator panels and their sizes) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
-│     │                            what is drawn where) · cabinetScreen.ts (the same views and both sides for the tab, arranged for the window) ·
+│     │                            what is drawn where) · doorDrawing.ts (how parts on the doors look, for all of them) ·
+│     │                            cabinetScreen.ts (the same views and both sides for the tab, arranged for the window) ·
 │     │                            paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   StageTabs (Panel | Cabinet) · FabricStage (canvas view-binding) · CabinetStage (the cabinet, inline SVG) ·
 │     │                            partPicture (each part drawing once) ·
 │     │                            useHistory (model/history in React) · zoom · fingers (two of them zoom) ·
-│     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar · PropertiesPanel, or CabinetPanel in the other tab
-│     │                            (both with CabinetSection and IssueList) · PartSelect ·
+│     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar, in the other tab with DoorLibrary ·
+│     │                            PropertiesPanel, or CabinetPanel in the other tab (both with CabinetSection and IssueList) with DoorPartPanel ·
+│     │                            useDoorParts (what is chosen on the doors) · useDoors + DoorLayer (choose and drag them) · usePanel (draw the panel
+│     │                            only when it changes) · fields + CustomPartFields + BadPart (rows of the right side) · PartSelect ·
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·

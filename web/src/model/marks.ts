@@ -6,7 +6,7 @@
  * One function for the canvas, SVG/PDF/PNG and the DXF: the service gets these boxes as they are.
  * `validate` lists the same mistakes in words.
  */
-import type { LayoutModel, Library } from "./types";
+import type { LayoutModel, LibItem, Library } from "./types";
 import type { Box } from "./geometry";
 import type { EntityKind } from "./edit";
 import { setTags } from "./tags";
@@ -17,36 +17,42 @@ export const MARK_MM = 40;
 const TEXT_MM = 6;
 const LINE_MM = 9;
 
-export interface Mark {
-  kind: EntityKind;
-  id: string;
-  /** true: it stands for the whole thing. false: for one cap of a set that is drawn. */
-  whole: boolean;
+/** A red box, and why something isn't drawn there. */
+export interface RedBox {
   box: Box;
   /** Middle of each line of text; `em` = font size. */
   texts: { text: string; cx: number; cy: number; em: number }[];
 }
 
+export interface Mark extends RedBox {
+  kind: EntityKind;
+  id: string;
+  /** true: it stands for the whole thing. false: for one cap of a set that is drawn. */
+  whole: boolean;
+}
+
+/** Its letters are as large as the box allows. */
+export function redBox(box: Box, lines: string[]): RedBox {
+  const shown = lines.filter(Boolean), k = Math.min(box.w, box.h) / MARK_MM;
+  return {
+    box,
+    texts: shown.map((text, i) => ({
+      text,
+      cx: box.x + box.w / 2,
+      cy: box.y + box.h / 2 + (i - (shown.length - 1) / 2) * LINE_MM * k,
+      em: Math.min(TEXT_MM * k, (0.92 * box.w) / (text.length * 0.62)), // 0.62 em per letter, like every fitted text
+    })),
+  };
+}
+const size = (w: number, h: number) => `SIZE ${w} X ${h}`;
+/** What is wrong with a part, for its red box. */
+export const partProblem = (item: LibItem | undefined): string => (item ? size(item.width_mm, item.height_mm) : "MISSING");
+
 export function marks(model: LayoutModel, library: Library): Mark[] {
   const out: Mark[] = [];
-  const add = (kind: EntityKind, id: string, x: number, y: number, lines: string[], whole = true) => {
-    const shown = lines.filter(Boolean);
-    out.push({
-      kind, id, whole,
-      box: { x, y, w: MARK_MM, h: MARK_MM },
-      texts: shown.map((text, i) => ({
-        text,
-        cx: x + MARK_MM / 2,
-        cy: y + MARK_MM / 2 + (i - (shown.length - 1) / 2) * LINE_MM,
-        em: Math.min(TEXT_MM, (0.92 * MARK_MM) / (text.length * 0.62)), // 0.62 em per letter, like every fitted text
-      })),
-    });
-  };
-  const size = (w: number, h: number) => `SIZE ${w} X ${h}`;
-  const problem = (libKey: string) => {
-    const item = library[libKey];
-    return item ? size(item.width_mm, item.height_mm) : "MISSING";
-  };
+  const add = (kind: EntityKind, id: string, x: number, y: number, lines: string[], whole = true) =>
+    out.push({ kind, id, whole, ...redBox({ x, y, w: MARK_MM, h: MARK_MM }, lines) });
+  const problem = (libKey: string) => partProblem(library[libKey]);
 
   for (const e of model.elements) {
     if (!drawable(library[e.lib_key])) add("element", e.id, e.x_mm, e.y_mm, [e.tag, "PART", problem(e.lib_key)]);

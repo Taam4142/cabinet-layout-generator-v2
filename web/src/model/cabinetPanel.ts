@@ -2,6 +2,7 @@
  * The panel of a layout in its cabinet (pure). The panel can have any size and is never stretched: it is always in the
  * middle of the place where the cabinet has its own one.
  */
+import { onCabinet, withParts } from "./doorParts";
 import type { Cabinet, CabinetGeometry, LayoutModel } from "./types";
 
 export type PanelSize = Pick<LayoutModel["plate"], "width_mm" | "height_mm">;
@@ -37,9 +38,11 @@ export function nutsBehind({ plate, cabinet }: Pick<LayoutModel, "cabinet" | "pl
   return nuts.filter((n) => n.d_mm > 0).map((n) => ({ ...n, x_mm: +(n.x_mm + dx).toFixed(2), y_mm: +(n.y_mm + dy).toFixed(2) }));
 }
 
-/** The layout in this cabinet, in place of the one before, or in none. Nothing on the panel moves. */
+/** The layout in this cabinet, in place of the one before, or in none. Nothing on the panel moves, and what is on the doors stays
+ *  as far from their middle. */
 export function withCabinet(model: LayoutModel, drawing: Cabinet | null): LayoutModel {
-  if (drawing) return { ...model, cabinet: { ...model.cabinet, drawing } };
+  const { cabinet } = model;
+  if (drawing) return { ...model, cabinet: cabinet?.parts ? withParts({ ...cabinet, drawing }, onCabinet(cabinet.parts, cabinet.drawing, drawing)) : { ...cabinet, drawing } };
   const without = { ...model };
   delete without.cabinet;
   return without;

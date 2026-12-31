@@ -197,7 +197,7 @@ export const moved = ({ what, usual }: Movable, y: number): CabinetOptions =>
 
 /** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why). */
 export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictures): WithOptions<M> {
-  const { drawing, ...chosen } = model.cabinet, { body } = drawing.geometry;
+  const { drawing, parts: _, ...chosen } = model.cabinet, { body } = drawing.geometry;
   if (!Object.values(chosen).some(Boolean)) return { model, pictures, inFront: {}, movable: [] };
   const { shown, views, side, rest, placed, key, usualKey } = plan(model.cabinet, pictures), inFront: WithOptions["inFront"] = {}, movable: Movable[] = [];
   const sides = (["left", "right"] as const).filter((v) => views[v]);

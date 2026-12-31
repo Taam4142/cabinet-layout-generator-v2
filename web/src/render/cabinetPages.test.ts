@@ -4,8 +4,9 @@ import { inCabinet, type InCabinet } from "../model/cabinetPanel";
 import { newCustomPart } from "../model/confirm";
 import { addDuct, addElement, addSet, updateDuct, updateElement } from "../model/edit";
 import { newModel } from "../model/factory";
+import { rect, roundRect } from "../model/cabinetSymbols";
 import { resizePlateWithDucts } from "../model/plate";
-import type { Cabinet, LayoutModel, Library } from "../model/types";
+import type { Cabinet, CabinetPictures, DoorPart, LayoutModel, Library } from "../model/types";
 import { cabinetSvgs, composeCabinetPages } from "./cabinetPages";
 import { composePageSvg } from "./page";
 import { renderToSvg } from "./toSvg";
@@ -199,6 +200,64 @@ describe("what the maker drew", () => {
     const m = layout((c) => { c.geometry.body.width_mm = 0; Object.assign(c.geometry.panel, { width_mm: -5, height_mm: 0 }); c.geometry.nuts[0].d_mm = -1; });
     const { svgs } = pages(m);
     for (const svg of svgs) { expect(svg).not.toMatch(/NaN|Infinity|undefined/); expect(svg).not.toMatch(/(?:width|height|r)="-/); }
+  });
+});
+
+describe("what is on the doors", () => {
+  const on = (kind: DoorPart["kind"], door: DoorPart["on"], x_mm: number, y_mm: number, more: Partial<DoorPart> = {}): DoorPart =>
+    ({ id: `${kind}${x_mm}`, kind, on: door, x_mm, y_mm, width_mm: 29, height_mm: 29, tag: "", text: "", ...more });
+  const doors = (...parts: DoorPart[]) => { const m = layout(); return { ...m, cabinet: { ...m.cabinet, parts } }; };
+  /** Front, second door, inside, side. */
+  const views = (svg: string) => svg.split(/(?=<g transform="translate\([-\d. ]+\) scale)/).slice(1);
+
+  it("is in its view, in front of the lines, and on the first sheet only", () => {
+    const m = doors(on("lamp", "front", 300, 200, { text: "R&D <1>" }), on("lamp", "door2", 300, 300, { tag: "H2" }), on("own", "inner", 560, 850, { lib_key: "plc", tag: "X3" }));
+    const { svgs: [first, second], scales } = pages(m), all = views(first), without = pages({ ...m, cabinet: { drawing: m.cabinet.drawing } });
+    expect(all.map((v) => ["R&amp;D &lt;1&gt;", "H2", "X3"].filter((t) => texts(v).includes(t)))).toEqual([["R&amp;D &lt;1&gt;"], ["H2"], ["X3"], []]);
+    expect(second === without.svgs[1]).toBe(true);
+    expect(scales).toEqual(without.scales);
+    const front = all[0], lines = front.indexOf("<path"), white = front.indexOf('<rect x="285.5" y="185.5" width="29" height="29" fill="#fff"/>');
+    expect(lines).toBeGreaterThan(0);
+    expect(white).toBeGreaterThan(lines);
+    expect(front.indexOf("<path", white)).toBeGreaterThan(white);
+  });
+
+  it("the letters under a part are 2.8 mm high on A3 at every scale, and smaller on A4 like all others", () => {
+    const m = doors(on("lamp", "front", 300, 200, { tag: "H1" })), em = (paper: "A3" | "A4") => { const { svgs: [first], scales: [n] } = pages(m, paper); return Number(/font-size="([\d.]+)"[^>]*>H1</.exec(first)![1]) / n; };
+    expect(em("A3")).toBeCloseTo(2.8, 2);
+    expect(em("A4")).toBeCloseTo(2.8 * 297 / 420, 2);
+  });
+
+  it("a part of the library has its own drawing, and doesn't mix it with those of the panel", () => {
+    const m = doors(on("own", "front", 300, 200, { lib_key: "plc" }), on("own", "door2", 300, 200, { lib_key: "plc" }), on("own", "front", 300, 500, { lib_key: "gone", tag: "X9" }));
+    const [first] = pages(m).svgs, ids = [...first.matchAll(/<g id="([^"]+)"/g)].map((g) => g[1]);
+    expect(ids).toEqual(["door0", "pt0"]);
+    expect(first.match(/<use href="#door0"/g)).toHaveLength(2);
+    expect(views(first)[0], "its outline is as wide as those on the panel").toContain('width="70" height="100" fill="#fff" stroke="#222" stroke-width="0.64"');
+    expect(texts(views(first)[0])).toEqual(expect.arrayContaining(["X9", "PART", "MISSING"]));
+    expect(first).toContain('fill="#fdecec"');
+  });
+
+  it("a size that nobody confirmed is dashed there too, and the first sheet says what that means", () => {
+    const { svgs: [first, second] } = pages(doors(on("own", "front", 300, 200, { lib_key: "box" })));
+    expect(views(first)[0]).toContain("stroke-dasharray");
+    expect([first, second].map((s) => texts(s).filter((t) => t.includes("NOT CONFIRMED")))).toEqual([["LONG DASHES = SIZE NOT CONFIRMED"], []]);
+  });
+
+  it("the second door is seen through the glass of the front door", () => {
+    const glass = { ...examplePictures(), front: `${rect(0, 0, 600, 901)}${roundRect(100, 100, 400, 600, 40)}` }, m = doors(on("lamp", "door2", 300, 300, { tag: "H2" }));
+    const front = (pictures: CabinetPictures) => texts(views(composeCabinetPages(m, LIB, pictures, "A3").svgs[0])[0]);
+    expect([front(glass).includes("H2"), front(examplePictures()).includes("H2")]).toEqual([true, false]);
+  });
+
+  it("a wire duct behind a part inside has no text", () => {
+    const m = doors(on("own", "inner", 300, 70, { lib_key: "plc" })), ducts = (l: InCabinet) => texts(pages(l).svgs[0]).filter((t) => t.startsWith("WIRE DUCT")).length;
+    expect(ducts(layout()) - ducts(m)).toBe(1); // the one at the top
+  });
+
+  it("is on the drawings without a frame, too", () => {
+    const [first, second] = cabinetSvgs(doors(on("lamp", "front", 300, 200, { tag: "H1" })), LIB, examplePictures());
+    expect([texts(first).includes("H1"), texts(second).includes("H1")]).toEqual([true, false]);
   });
 });
 

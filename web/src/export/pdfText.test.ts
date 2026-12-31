@@ -69,6 +69,17 @@ describe("text in the PDF", () => {
     expect(Number(/<tspan x="([^"]+)"/.exec(end)![1])).toBeCloseTo(100 - width, 3);
   });
 
+  it("a bold text in Thai is printed twice, a little beside each other: the font has no bold letters", () => {
+    const attrs = `x="100" y="20" font-size="10" text-anchor="middle"`, plain = setInPdfFont(el("ตู้", attrs), font), bold = setInPdfFont(el("ตู้", `${attrs} font-weight="bold"`), font);
+    const at = (svg: string) => [...svg.matchAll(/<tspan x="([^"]+)"/g)].map((m) => Number(m[1])), [x] = at(plain), all = at(bold);
+    expect(bold).not.toContain("font-weight");
+    expect(bold.match(/<text /g)).toHaveLength(2);
+    expect([all[0], all[all.length / 2]]).toEqual([expect.closeTo(x - 0.15, 3), expect.closeTo(x + 0.15, 3)]);
+    expect(plain.match(/<text /g)).toHaveLength(1);
+    const latin = el("PUMP", `${attrs} font-weight="bold"`);
+    expect(setInPdfFont(latin, font)).toBe(latin); // Arial has them
+  });
+
   it("one sign Arial can't print no longer garbles the text around it", () => {
     for (const [text, kept] of [["10 kΩ", "10 kΩ"], ["10 k\u2126", "10 kΩ"], ["A → B ≤ 5", "A → B ≤ 5"], ["漢 &amp; &lt;1&gt;", "? &amp; &lt;1&gt;"]]) {
       expect(needsPdfFont(el(text))).toBe(true);

@@ -4,18 +4,22 @@
  * cabinet, fills the paper: NOT TO SCALE.)
  */
 import { bodyIn } from "../model/cabinet";
-import { cutOut, linesOutside } from "../model/cabinetLines";
+import { cutOut, linesOutside, readLines } from "../model/cabinetLines";
 import { withOptions, type WithOptions } from "../model/cabinetOptions";
 import { nutsBehind, panelPlace, type InCabinet, type PlateIn } from "../model/cabinetPanel";
 import { cabinetSheet, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
 import { rect } from "../model/cabinetSymbols";
-import { unconfirmedKeys } from "../model/confirm";
+import { sizeUnconfirmed } from "../model/confirm";
+import { glassOf } from "../model/doorHoles";
 import type { Box } from "../model/geometry";
+import { usedKeys } from "../model/resolve";
 import { sheetSpec } from "../model/sheet";
 import type { CabinetPictures, CabinetView, LayoutModel, Library, ProjectMeta } from "../model/types";
+import { esc } from "../model/xml";
+import { doorPieces, inOrder, overPanel, type DoorPiece, type DoorPieces, type DoorText } from "./doorDrawing";
 import { frameSvg, PAPER_MM, svgOpen, type Paper } from "./page";
 import { paperTags } from "./paperTags";
-import { contentHeight, contentLeft, contentWidth, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
+import { contentHeight, contentLeft, contentWidth, painter, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
 
 /** mm on the paper. A side has far more lines than the other views. */
 const CABINET_LINE = 0.16, SIDE_LINE = 0.12;
@@ -35,7 +39,7 @@ export const numbered = (p: ProjectMeta, text: string): ProjectMeta => (p.sheet_
 export const remarkOf = ({ cabinet: { drawing: { brand, model } } }: InCabinet): string => `CABINET DRAWING: ${[brand.toUpperCase(), model].filter(Boolean).join(" ")}`;
 
 export const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): CabinetSheet =>
-  cabinetSheet(model.cabinet.drawing, model.plate, area, k, unconfirmedKeys(model, library).size > 0 ? unconfirmedNote(nutsBehind(model)) : "");
+  cabinetSheet(model.cabinet.drawing, model.plate, area, k, [...usedKeys(model)].some((key) => sizeUnconfirmed(library[key])) ? unconfirmedNote(nutsBehind(model)) : "");
 
 /** The nuts that are behind this panel. Outside of it is no place for them when the panel is drawn alone. */
 export const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)
@@ -76,20 +80,28 @@ export function drawnViews(model: PlateIn, pictures: CabinetPictures, inFront: W
   });
 }
 
-/** The views of the cabinet, with their sizes and titles. */
-function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictures, inFront: WithOptions["inFront"], sheet: CabinetSheet): string {
-  const { n } = sheet;
+/** What is on the doors. Without parts nobody looks for a glass. */
+export const doorsOnPaper = ({ cabinet }: PlateIn, library: Library, { front = "" }: CabinetPictures, mm: number): DoorPieces =>
+  (cabinet.parts ? doorPieces(cabinet, library, glassOf(readLines(front), cabinet.drawing.geometry.body), mm) : {});
+
+/** The views of the cabinet, with their sizes and titles. `k` = how large the paper is compared with A3. */
+function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictures, inFront: WithOptions["inFront"], sheet: CabinetSheet, k: number): string {
+  const { n } = sheet, door = doorsOnPaper(model, library, pictures, n * k), paint = painter(library, "door", { n });
   const views = drawnViews(model, pictures, inFront, sheet).map(({ view, x, y, lines, panel, front }) => {
     const line = view === "left" || view === "right" ? SIDE_LINE : CABINET_LINE;
     const draw = (d: string) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${+(line * n).toFixed(3)}" stroke-linejoin="round"/>`;
+    const hide = (a: Box) => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#fff"/>`;
+    const words = (t: DoorText) => `<text x="${t.x}" y="${+t.y.toFixed(2)}" font-size="${+t.em.toFixed(2)}" text-anchor="middle"${t.bold ? ` font-weight="bold"` : ""} data-layer="TEXT">${esc(t.text)}</text>`;
+    const piece = ({ area, lines: d, lib_key, red }: DoorPiece) => (red ? paint.red(red) : hide(area) + (d && draw(d)) + (lib_key ? paint.part(lib_key, area) : ""));
     return `<g transform="translate(${x} ${y}) scale(${1 / n})">`
       + draw(lines)
-      + (panel ? `<g transform="translate(${panel.x} ${panel.y})">${renderPlateBody(model, library, { tags: false, margins: false, n, nuts: nutsBehind(model), covered: panel.covered })}</g>` : "")
-      + front.map(({ area: a, lines: d, name: t }) => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#fff"/>${draw(d)}`
+      + (panel ? `<g transform="translate(${panel.x} ${panel.y})">${renderPlateBody(model, library, { tags: false, margins: false, n, nuts: nutsBehind(model), covered: [...panel.covered, ...overPanel(door, panel)] })}</g>` : "")
+      + front.map(({ area, lines: d, name: t }) => hide(area) + draw(d)
         + (t ? `<text x="${t.x}" y="${t.y}" font-size="${t.em}" text-anchor="middle" data-layer="TEXT">${t.text}</text>` : "")).join("")
+      + inOrder(door[view]).map((p) => ("area" in p ? piece(p) : words(p))).join("")
       + `</g>`;
   });
-  return views.join("") + frameSvg(sheet.lines, sheet.texts);
+  return paint.defs() + views.join("") + frameSvg(sheet.lines, sheet.texts);
 }
 
 /** Both sheets, with frame and title block. */
@@ -103,14 +115,14 @@ export function composeCabinetPages(layout: InCabinet, library: Library, drawn: 
     return [svgOpen(pageW, pageH), frameSvg(frame.lines, frame.texts), body, `</svg>`].join("");
   };
 
-  const first = sheetOf(model, library, drawArea, pageW / PAPER_MM.A3.h);
+  const k = pageW / PAPER_MM.A3.h, first = sheetOf(model, library, drawArea, k);
   const n = panelScale(model, library, drawArea);
   const x = drawArea.x + (drawArea.w - contentWidth(model, n) / n) / 2 + contentLeft(n) / n;
   const y = drawArea.y + (drawArea.h - contentHeight(model, library, n) / n) / 2;
   const panel = renderPlateBody(model, library, { tags: false, n, nuts: nutsOnPanel(model) }) + paperTags(model, library, 1 / n);
   return {
     svgs: [
-      page("1 OF 2", first.n, remarkOf(model), cabinetBody(model, library, pictures, inFront, first)),
+      page("1 OF 2", first.n, remarkOf(model), cabinetBody(model, library, pictures, inFront, first, k)),
       page("2 OF 2", n, "", `<g transform="translate(${x} ${y}) scale(${1 / n})">${panel}</g>`),
     ],
     scales: [first.n, n], pageW, pageH,
@@ -125,7 +137,7 @@ export function cabinetSvgs(layout: InCabinet, library: Library, drawn: CabinetP
   const w = +((box.w + 2 * edge) * n).toFixed(2), h = +((box.h + 2 * edge) * n).toFixed(2);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="Arial, Helvetica, sans-serif">`
-      + `<g transform="scale(${n}) translate(${edge - box.x} ${edge - box.y})">${cabinetBody(model, library, pictures, inFront, sheet)}</g></svg>`,
+      + `<g transform="scale(${n}) translate(${edge - box.x} ${edge - box.y})">${cabinetBody(model, library, pictures, inFront, sheet, 1)}</g></svg>`,
     renderToSvg(model, library, { n: panelScale(model, library, drawArea), nuts: nutsOnPanel(model) }),
   ];
 }

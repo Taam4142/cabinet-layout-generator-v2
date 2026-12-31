@@ -142,13 +142,22 @@ const cells = (p: ProjectMeta): Cell[] => [
 ];
 
 /** Letters smaller than this can't be read on paper: the size of the part tags (engineer, 2026-12-25). */
-const READABLE_MM = 0.8;
+export const READABLE_MM = 0.8;
 
 /** The fields that are too long for their cell: on the A3 sheet their letters are only `mm` high. */
 export function tooLong(p: ProjectMeta): { name: string; mm: number }[] {
   const small = cells(p).map((c) => ({ name: c.name, mm: fitCell(c.s, c.x2 - c.x1, c.h, !!c.two).h })).filter((c) => c.mm < READABLE_MM);
   return small.filter((c, i) => small.findIndex((o) => o.name === c.name) === i);
 }
+
+/** The inner frame of a sheet of this size, and in it the room for a drawing. */
+function areas(pageW: number, pageH: number): Pick<SheetSpec, "inner" | "drawArea"> {
+  const kx = pageW / A3W, ky = pageH / A3H, pad = SHEET.pad_mm;
+  const inner: Rect = { x: INNER.x1 * kx, y: INNER.y1 * ky, w: (INNER.x2 - INNER.x1) * kx, h: (INNER.y2 - INNER.y1) * ky };
+  return { inner, drawArea: { x: inner.x + pad, y: inner.y + pad, w: inner.w - 2 * pad, h: inner.h - 2 * pad } };
+}
+/** …on A3. */
+export const A3_AREA: Rect = areas(A3W, A3H).drawArea;
 
 export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleText: string, remark = ""): SheetSpec {
   // everything is specced on the measured A3 sheet, scaled proportionally
@@ -232,15 +241,5 @@ export function sheetSpec(pageW: number, pageH: number, p: ProjectMeta, scaleTex
     });
   }
 
-  const inner: Rect = {
-    x: INNER.x1 * kx, y: INNER.y1 * ky,
-    w: (INNER.x2 - INNER.x1) * kx, h: (INNER.y2 - INNER.y1) * ky,
-  };
-  const drawArea: Rect = {
-    x: inner.x + SHEET.pad_mm,
-    y: inner.y + SHEET.pad_mm,
-    w: inner.w - 2 * SHEET.pad_mm,
-    h: inner.h - 2 * SHEET.pad_mm,
-  };
-  return { lines: L, texts: T, inner, drawArea };
+  return { lines: L, texts: T, ...areas(pageW, pageH) };
 }

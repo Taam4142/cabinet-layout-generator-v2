@@ -11,10 +11,12 @@ import { withOptions } from "../model/cabinetOptions";
 import { nutsBehind, type InCabinet } from "../model/cabinetPanel";
 import { unconfirmedKeys } from "../model/confirm";
 import type { Box } from "../model/geometry";
+import type { RedBox } from "../model/marks";
 import { dimSize } from "../model/plateDims";
 import { sheetSpec } from "../model/sheet";
 import type { CabinetGeometry, CabinetPictures, CabinetView, Library } from "../model/types";
-import { drawnViews, numbered, nutsOnPanel, panelScale, remarkOf, sheetOf } from "./cabinetPages";
+import { doorsOnPaper, drawnViews, numbered, nutsOnPanel, panelScale, remarkOf, sheetOf } from "./cabinetPages";
+import { inOrder, overPanel } from "./doorDrawing";
 import { PAPER_MM } from "./page";
 import { contentHeight, contentLeft, contentWidth, NUT, unconfirmedNote } from "./toSvg";
 
@@ -44,6 +46,8 @@ export interface CabinetDxf {
     panel?: { x: number; y: number; nuts: string; covered: Box[] };
     /** In front of all that, one after the other. Each hides what is behind its area. */
     front: { area: Box; lines: string; name?: DxfText }[];
+    /** Then what is on the door, or beside the panel, and the texts for it. One of the library is a block, one that can't be drawn a red box. */
+    door?: ({ area: Box; lines: string; lib_key?: string; red?: RedBox } | DxfText)[];
   }[];
   /** The sizes and the titles beside the views. */
   lines: string;
@@ -76,13 +80,15 @@ export function cabinetDxf(layout: InCabinet, library: Library, drawn: CabinetPi
   // from the first sheet into the drawing
   const x0 = -contentLeft(m) - (box.x + box.w + AIR) * n, y0 = plate.height_mm - height_mm - sheet.views[0].y * n;
   const x = (p: number) => mm(x0 + p * n), y = (p: number) => mm(y0 + p * n);
-  const number = (text: string) => numbered(project, text).sheet_no ?? "";
+  const number = (text: string) => numbered(project, text).sheet_no ?? "", anchor = "middle" as const;
+  const door = doorsOnPaper(model, library, pictures, n);
 
   return {
     views: drawnViews(model, pictures, inFront, sheet).map(({ panel, front, ...v }) => ({
       ...v, x: x(v.x), y: y(v.y), height: height_mm,
-      ...(panel && { panel: { ...panel, nuts: nutLines(nutsBehind(model), n) } }),
-      front: front.map(({ name, ...f }) => ({ ...f, ...(name && { name: { ...name, anchor: "middle" as const } }) })),
+      ...(panel && { panel: { ...panel, covered: [...panel.covered, ...overPanel(door, panel)], nuts: nutLines(nutsBehind(model), n) } }),
+      front: front.map(({ name, ...f }) => ({ ...f, ...(name && { name: { ...name, anchor } }) })),
+      ...(door[v.view] && { door: inOrder(door[v.view]).map((p) => ("area" in p ? { area: p.area, lines: p.lines, ...(p.lib_key && { lib_key: p.lib_key }), ...(p.red && { red: p.red }) } : { ...p, y: mm(p.y), em: mm(p.em), anchor })) }),
     })),
     lines: sheet.lines.map((l) => `M${x(l.x1)} ${y(l.y1)}L${x(l.x2)} ${y(l.y2)}`).join(""),
     texts: sheet.texts.map(({ h, ...t }) => ({ ...t, x: x(t.x), y: y(t.y), em: mm(h * n) })),

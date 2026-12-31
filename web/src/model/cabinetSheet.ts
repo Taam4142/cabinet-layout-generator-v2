@@ -5,7 +5,7 @@
 import { VIEWS, bodyIn } from "./cabinet";
 import { panelPlace, type PanelSize } from "./cabinetPanel";
 import type { Box } from "./geometry";
-import { widthEm, type SheetLine, type SheetText } from "./sheet";
+import { A3_AREA, widthEm, type SheetLine, type SheetText } from "./sheet";
 import type { Cabinet, CabinetGeometry, CabinetView } from "./types";
 
 /** 1:n, only these (engineer, 2026-12-28)… */
@@ -106,3 +106,6 @@ export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: n
   }
   return sheet;
 }
+
+/** 1:n on A3. Letters that belong to the drawing are as large as they have to be there. */
+export const scaleOnA3 = (cabinet: Cabinet, panel: PanelSize): number => cabinetSheet(cabinet, panel, A3_AREA, 1).n;

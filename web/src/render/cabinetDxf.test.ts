@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { exampleCabinet } from "../model/cabinet.example";
 import { readLines } from "../model/cabinetLines";
 import type { InCabinet } from "../model/cabinetPanel";
-import { circle, rect } from "../model/cabinetSymbols";
+import { circle, rect, roundRect } from "../model/cabinetSymbols";
 import { newModel } from "../model/factory";
-import type { Cabinet, CabinetPictures, Library } from "../model/types";
+import type { Cabinet, CabinetPictures, DoorPart, Library } from "../model/types";
 import { dxfRequest } from "../service/dxfClient";
 import { cabinetDxf, type CabinetDxf } from "./cabinetDxf";
 import { composeCabinetPages } from "./cabinetPages";
@@ -38,6 +38,18 @@ const PICTURES: CabinetPictures = {
   inner: `${outline}${frame}${rect(25, 50, 550, 800)}M10 40L40 70M560 30A30 30 0 0 1 530 60`, right: rect(0, 0, 250, 901),
 };
 const ALL = { side: "right", lock: "handle", handle_y_mm: 400, master_key: "above", limit_switch: true, lamp: true } as const;
+const on = (kind: DoorPart["kind"], door: DoorPart["on"], tag: string, x_mm: number, y_mm: number, width_mm: number, height_mm: number, more: Partial<DoorPart> = {}): DoorPart =>
+  ({ id: `d${tag}`, kind, on: door, tag, x_mm, y_mm, width_mm, height_mm, text: "", ...more });
+/** One of each kind, on both doors and inside. */
+const PARTS: DoorPart[] = [
+  on("plate", "front", "NP1", 300, 60, 200, 40, { text: "ตู้ควบคุม 7\nCONTROL CABINET" }), on("lamp", "front", "H1", 540, 60, 29, 29),
+  on("hmi", "door2", "HMI01", 300, 300, 273, 211, { brand: "Samkoon", model: "SK-102QS" }), on("meter", "door2", "V1", 100, 500, 96, 96, { unit: "V" }),
+  on("button", "door2", "PB1", 250, 600, 29, 29, { text: "START" }), on("selector", "door2", "S1", 370, 600, 29, 29, { text: "MAN AUTO" }),
+  on("own", "door2", "Q1", 470, 480, 14, 80, { lib_key: "relay" }), on("own", "door2", "X9", 300, 780, 60, 60, { lib_key: "gone" }),
+  on("own", "inner", "", 60, 780, 60, 60, { lib_key: "box" }),
+];
+/** The front door has a glass. */
+const GLASS: CabinetPictures = { ...PICTURES, front: `${PICTURES.front}${roundRect(80, 100, 440, 600, 40)}` };
 const dxf = (m = layout(), pictures = PICTURES) => cabinetDxf(m, LIB, pictures);
 /** Where a place of the drawing is on the paper of a tab. */
 const onPaper = ({ sheets }: CabinetDxf, i: number, x: number, y: number) => { const { n, area: a, ...s } = sheets[i]; return [s.x + (x - a.x - a.w / 2) / n, s.y + (y - a.y - a.h / 2) / n]; };
@@ -139,8 +151,30 @@ describe("the DXF of a panel in its cabinet", () => {
     expect(() => dxf(layout(), { ...PICTURES, right: "M0 0H250V901H0Z" })).toThrow("can't be read");
   });
 
+  it("what is on the doors has the places, the lines and the letters of the PDF", () => {
+    for (const options of [{}, ALL]) {
+      const m = layout({ ...options, parts: PARTS }), { views, sheets: [{ n }] } = dxf(m, GLASS), [first] = composeCabinetPages(m, LIB, GLASS, "A3").svgs;
+      const groups = first.split(/(?=<g transform="translate\([-\d. ]+\) scale)/).slice(1);
+      // front: plate, lamp and their 3 lines, and behind the glass all but the red box, with 6 texts. The V of the meter is beside the glass
+      expect(views.map((v) => v.door?.length ?? 0)).toEqual([5 + 5 + 6, 6 + 7, 1, 0]);
+      views.forEach((v, i) => {
+        for (const p of v.door ?? []) {
+          if ("text" in p) expect(groups[i]).toMatch(new RegExp(`<text x="${p.x}" y="${p.y}" font-size="${p.em}" text-anchor="middle"${p.bold ? ' font-weight="bold"' : ""} data-layer="TEXT">${p.text}</text>`));
+          else if (p.red) expect(groups[i]).toContain(`<rect x="${p.red.box.x}" y="${p.red.box.y}" width="${p.red.box.w}" height="${p.red.box.h}" fill="#fdecec"`);
+          else expect(groups[i]).toContain(`<rect x="${p.area.x}" y="${p.area.y}" width="${p.area.w}" height="${p.area.h}" fill="#fff"/>${p.lines && `<path d="${p.lines}"`}`);
+        }
+      });
+      expect(n).toBe(8);
+    }
+  });
+
+  it("without parts on the doors the request is as before: an older service understands it", () => {
+    expect(JSON.stringify(dxf(layout(ALL)))).not.toContain('"door"');
+    expect(dxf(layout({ ...ALL, parts: [PARTS[0]] })).views.map((v) => "door" in v)).toEqual([true, false, false, false]);
+  });
+
   it("the service tests its DXF with this request, so both sides fit together", async () => {
-    const m = layout(ALL), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, PICTURES));
+    const m = layout({ ...ALL, parts: PARTS }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
     await expect(`${JSON.stringify(request, null, 1)}\n`).toMatchFileSnapshot("./cabinetDxf.example.json");
   });
 });

@@ -13,8 +13,8 @@
  */
 import type { CabinetGeometry, LayoutModel, Library, Element, LibItem } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
-import { marks } from "../model/marks";
-import { boxesOverlap, rotatedFootprint, type Box } from "../model/geometry";
+import { marks, type RedBox } from "../model/marks";
+import { boxesOverlap, rotatedFootprint, type Box, type Point } from "../model/geometry";
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows, DIM_ARROW_MM, DIM_TEXT_MM } from "../model/rows";
 import { dimSize, plateDims, PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "../model/plateDims";
 import { stepTag } from "../model/tags";
@@ -31,13 +31,13 @@ type StampArt = (item: LibItem | undefined, x: number, y: number, rot: number, f
 /** Per-render collector: each distinct part's artwork is built ONCE for <defs>;
  *  every placement is a one-line <use> (RISK_REVIEW R2-4 — a set can stamp the
  *  same terminal drawing hundreds of times without duplicating it). */
-function partDefs(thick: number): { stamp: StampArt; defsMarkup: () => string } {
+function partDefs(thick: number, ids = "pt"): { stamp: StampArt; defsMarkup: () => string } {
   const defs = new Map<string, PartDef | null>(); // lib_key → def (null = unparseable, cached)
   const stamp: StampArt = (item, x, y, rot, fw, fh) => {
     if (!item || item.source !== "dxf" || !item.svg_ref) return "";
     let d = defs.get(item.lib_key);
     if (d === undefined) {
-      d = buildPartDef(item.svg_ref, `pt${defs.size}`, thick);
+      d = buildPartDef(item.svg_ref, `${ids}${defs.size}`, thick);
       defs.set(item.lib_key, d);
     }
     if (!d) return "";
@@ -165,7 +165,9 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
   return `<text x="${cx}" y="${py - TAG_GAP_MM}" font-size="${h}" text-anchor="middle">${esc(text)}</text>`;
 }
 
-function renderElement(el: Element, library: Library, stampArt: StampArt, tags: boolean, pen: Pen, long: Pen): string {
+type Placed = Pick<Element, "id" | "lib_key" | "tag" | "x_mm" | "y_mm" | "rot_deg">;
+
+function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: boolean, pen: Pen, long: Pen): string {
   const item = library[el.lib_key];
   if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
@@ -188,6 +190,28 @@ function renderElement(el: Element, library: Library, stampArt: StampArt, tags: 
     ? tagText(item.name, el.x_mm + f.w / 2, el.y_mm + f.h / 2, 0, fitFontSize(item.name, f.w, f.h))
     : "";
   return `<g data-id="${el.id}" data-layer="EQUIP">${body}${art}${label}${center}</g>`;
+}
+
+/** How wide lines and how long dashes are, in mm of the plate. See `n` and `bold` in PlateOptions. */
+const pens = (n: number, bold: number): { pen: Pen; long: Pen } => {
+  const long: Pen = (mm) => +((mm * n) / 5).toFixed(3);
+  return { long, pen: (mm) => long(mm * bold) };
+};
+
+/** Something that can't be drawn: a red box that says why. */
+const renderRed = ({ box, texts }: RedBox, pen: Pen): string =>
+  `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="${MARK_STYLE.fill}" stroke="${MARK_STYLE.stroke}" stroke-width="${pen(MARK_STYLE.strokeWidth)}"/>`
+  + texts.map((t) => tagText(t.text, t.cx, t.cy, 0, t.em, MARK_STYLE.stroke)).join("");
+
+/** Draws what isn't on the plate, on a door for example, with the same look. The names of the part pictures start with `ids`:
+ *  two drawings on one page must not mix theirs. `defs`, when everything is drawn, goes in front of it. */
+export function painter(library: Library, ids: string, { n = 5, bold = 1 }: Pick<PlateOptions, "n" | "bold"> = {}) {
+  const { pen, long } = pens(n, bold), { stamp, defsMarkup } = partDefs((n / 5) * bold, ids);
+  return {
+    part: (lib_key: string, { x: x_mm, y: y_mm }: Point) => renderElement({ id: "", tag: "", lib_key, x_mm, y_mm, rot_deg: 0 }, library, stamp, false, pen, long),
+    red: (r: RedBox) => renderRed(r, pen),
+    defs: defsMarkup,
+  };
 }
 
 /**
@@ -225,7 +249,7 @@ function renderDims(model: LayoutModel, pen: Pen, size: number): string {
 
 export function renderPlateBody(model: LayoutModel, library: Library, { tags = true, margins = true, n = 5, bold = 1, nuts = [], covered = [] }: PlateOptions = {}): string {
   const { width_mm: W, height_mm: H } = model.plate;
-  const long: Pen = (mm) => +((mm * n) / 5).toFixed(3), pen: Pen = (mm) => long(mm * bold), size = dimSize(n);
+  const { pen, long } = pens(n, bold), size = dimSize(n);
 
   const pd = partDefs((n / 5) * bold); // define-once/use-many part artwork (R2-4)
   const parts: string[] = [];
@@ -299,13 +323,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
   }
 
   // mistakes, on top of everything
-  for (const m of marks(model, library)) {
-    const { fill, stroke, strokeWidth } = MARK_STYLE;
-    parts.push(`<g data-id="${esc(m.id)}" data-layer="MISTAKE">`);
-    parts.push(`<rect x="${m.box.x}" y="${m.box.y}" width="${m.box.w}" height="${m.box.h}" fill="${fill}" stroke="${stroke}" stroke-width="${pen(strokeWidth)}"/>`);
-    for (const t of m.texts) parts.push(tagText(t.text, t.cx, t.cy, 0, t.em, stroke));
-    parts.push(`</g>`);
-  }
+  for (const m of marks(model, library)) parts.push(`<g data-id="${esc(m.id)}" data-layer="MISTAKE">${renderRed(m, pen)}</g>`);
 
   // part definitions FIRST so every <use> resolves forward-safe in any renderer
   parts.unshift(pd.defsMarkup());

@@ -19,7 +19,11 @@ interface Props extends CabinetButtons {
 }
 
 export default function CabinetSection({ model, set, onCabinet, onOptions, brief }: Props) {
-  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
+  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "", n = model.cabinet?.parts?.length ?? 0;
+  function remove() {
+    if (n && !window.confirm(`Remove the cabinet? What is on its doors goes with it: ${n === 1 ? "1 part" : `${n} parts`}. Undo brings all of it back.`)) return;
+    set((m) => withCabinet(m, null));
+  }
   return (
     <>
       <h3>Cabinet</h3>
@@ -28,7 +32,7 @@ export default function CabinetSection({ model, set, onCabinet, onOptions, brief
         {onCabinet && (
           <span className="pval">
             <button type="button" onClick={onCabinet}>{cabinet ? "Change…" : "Choose…"}</button>
-            {cabinet && <button type="button" title="The panel stays as it is" onClick={() => set((m) => withCabinet(m, null))}>Remove</button>}
+            {cabinet && <button type="button" title="The panel stays as it is" onClick={remove}>Remove</button>}
           </span>
         )}
       </div>

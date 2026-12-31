@@ -10,6 +10,23 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — parts on the doors of the cabinet (only admins see it for now)
+In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
+- **HMI.** Choose brand and model, and the app knows the size: 41 panels of Samkoon, Siemens, Mitsubishi and IDEC, out of the makers' documents. For another one you
+  type the size. The app also says how large the hole and how deep the panel is. Check the data sheet before you cut.
+- **Name plate** with up to three lines (it begins with the name of the project), **pilot lamp, push button, selector switch** of 22 mm, and **meter** of 96 × 96 mm.
+- **Your own parts:** any part of the library, a part from a DXF that you upload there, or a custom part. They can also go into the cabinet beside the panel.
+- **Click to add, or drag it to its place.** Lamps and buttons go beside each other. A part that you drag goes to the line of others, to the same distance, or to the
+  middle of the door ("Align" in the top bar switches that off).
+- **A second door behind a glass:** parts on it are seen in the front view, too. Holes that the maker drew are found: an HMI, a meter or a lamp goes right into its hole.
+- **Letters for the sheet:** under a part stands its text, or its tag as long as it has none, about 2 mm high on A3 at every scale. In a row all are as large.
+- **Select row, Centre on the door, Copy beside** (with the next tag), arrow keys (Shift = 10 mm), Ctrl+A, Delete. Everything is one Undo step.
+- **Nothing gets lost.** On another cabinet the parts stay as far from the middle of the door. If that one has no second door, the list says so and they stay in the
+  project. "Remove" for the cabinet asks first when something is on its doors.
+- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read.
+- A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
+- The parts list (BOM) doesn't count what is on the doors yet.
+
 ### Changed — the options of a cabinet stand beside its drawing (only admins see it for now)
 - **The window "Options of …" is gone.** Side of the lock, handle, master key lock, limit switch and lamp are at the right side of the tab Cabinet now. You see each
   choice in the large drawing at once, and each is one Undo step. **Options…** at the right side of the panel leads there.

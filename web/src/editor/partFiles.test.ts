@@ -24,6 +24,9 @@ describe("part files", () => {
   });
 
   it("comes one after the other", () => {
+    const like = { band: 8, manufacturer: "", shared: false };
+    expect(queue(NO_UPLOAD, [a], [], like).like).toEqual(like);
+    expect(queue({ ...NO_UPLOAD, now: { file: a }, of: 1 }, [b], [], like).like, "the one that is open has its own").toBeUndefined();
     let u = queue(NO_UPLOAD, [a, b], ["x"]);
     expect(u).toMatchObject({ now: { file: a }, rest: [b], of: 2, problems: ["x"] });
     u = next({ ...u, like: { band: 3, manufacturer: "IDEC", shared: true } });

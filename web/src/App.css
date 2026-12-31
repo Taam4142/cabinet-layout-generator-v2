@@ -341,6 +341,15 @@
 .cabinet-drawing .grip:hover, .cabinet-drawing .going { stroke: #2f6fed; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .cabinet-drawing .going { fill: none; }
 .cabinet-drawing text { fill: #1a1a1a; }
+/* parts on the doors: what is chosen, what lies on another one, and what the mouse can take */
+.cabinet-drawing .part .frame { fill: none; stroke: none; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .part.over .frame { stroke: #c00000; }
+.cabinet-drawing .part:hover .frame, .cabinet-drawing .part.selected .frame { stroke: #2f6fed; }
+.cabinet-drawing .part.selected .frame { stroke-width: 2.5px; }
+.cabinet-drawing .part .take { fill: transparent; pointer-events: all; cursor: move; }
+.cabinet-drawing .guide { fill: none; stroke: #e08600; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .ground.red { fill: #fdecec; stroke: #c00000; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.cabinet-drawing text.red { fill: #c00000; }
 .cabinet-drawing .off { fill: #5b6470; }
 .stage-says { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; font-size: 14px; line-height: 1.5; color: #444; }
 .stage-says h2 { margin: 0 0 6px; font-size: 18px; color: #1a1a1a; }
@@ -402,6 +411,8 @@
 .pval { display: flex; align-items: center; gap: 6px; }
 .prow input[type="text"], .prow input[type="number"] { width: 110px; font-size: 12px; padding: 3px 5px; }
 .pval select { max-width: 150px; font-size: 12px; }
+.door-form .pval select, .door-form .pval input[type="text"] { width: 168px; max-width: none; box-sizing: border-box; }
+.door-form .pval select { padding: 3px 2px; }
 .refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
 .pval .ro { color: #111; }
 .cabinet-row { align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }

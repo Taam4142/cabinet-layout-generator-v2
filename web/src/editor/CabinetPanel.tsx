@@ -1,19 +1,30 @@
-/** The right side of the tab "Cabinet". The panel is only shown there, so what it needs is one press away. */
+/**
+ * The right side of the tab "Cabinet": the cabinet and its options, or what is chosen on its doors. The panel is only shown
+ * there, so what it needs is one press away.
+ */
 import { choose, optionFacts } from "../model/cabinetOptions";
 import { ownPanel } from "../model/cabinetPanel";
 import type { Place } from "../model/places";
-import type { LayoutModel } from "../model/types";
+import type { LayoutModel, Library } from "../model/types";
 import type { Issue } from "../model/validate";
 import { usePictures } from "../store/usePictures";
 import CabinetOptionsForm from "./CabinetOptionsForm";
 import CabinetSection from "./CabinetSection";
+import type { EditPart } from "./CustomPartFields";
+import DoorPartPanel from "./DoorPartPanel";
 import IssueList from "./IssueList";
 import type { SetModel } from "./PropertiesPanel";
 
 interface Props {
   model: LayoutModel;
+  library: Library;
   issues: Issue[];
   set: SetModel;
+  editPart: EditPart;
+  /** What is chosen on the doors. */
+  selected: readonly string[];
+  onSelect: (ids: string[]) => void;
+  onProblem: (message: string) => void;
   /** Choose the cabinet, or another one. null = only for admins: then nothing about it can be changed. */
   onCabinet: (() => void) | null;
   /** Go to the other tab. */
@@ -22,11 +33,17 @@ interface Props {
   onShow: (place: Place | null) => void;
 }
 
-export default function CabinetPanel({ model, issues, set, onCabinet, onPanel, onShow }: Props) {
+export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onProblem, onCabinet, onPanel, onShow }: Props) {
   const { cabinet, plate } = model, own = cabinet && ownPanel(cabinet.drawing);
   const [pictures] = usePictures(cabinet?.drawing.id);
   const facts = cabinet && pictures && optionFacts(cabinet, pictures), there = (what: "lock" | "master_key") => !!cabinet?.[what] && !!facts && !facts.problems[what];
   const movable = [there("lock") && "the handle", there("master_key") && "the master key lock"].filter(Boolean).join(" and ");
+  if (onCabinet && selected.length) return (
+    <aside className="panel">
+      <DoorPartPanel model={model} library={library} selected={selected} onSelect={onSelect} set={set} editPart={editPart} onProblem={onProblem} />
+      <IssueList model={model} issues={issues} onShow={onShow} />
+    </aside>
+  );
   return (
     <aside className="panel">
       <CabinetSection model={model} set={set} onCabinet={onCabinet} onOptions={null} brief={!!onCabinet} />

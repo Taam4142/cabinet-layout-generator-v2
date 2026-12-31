@@ -22,9 +22,11 @@ interface Options {
   corner?: Size;
   /** so many times bigger than the whole drawing is as close as it gets (else 10 px per mm) */
   closest?: number;
+  /** false: the arrow keys do something else now */
+  arrows?: boolean;
 }
 
-export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), { everywhere = false, pad = FIT_PADDING, foot = 0, corner, closest }: Options = {}) {
+export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), { everywhere = false, pad = FIT_PADDING, foot = 0, corner, closest, arrows = true }: Options = {}) {
   const box = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
@@ -37,8 +39,8 @@ export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), 
   const fit = useMemo(() => (corner ? fitAbove(content, vp, corner, pad) : fitView(content, { w: vp.w, h: vp.h - foot }, pad)), [content, vp, foot, corner, pad]);
   const limits = useMemo(() => zoomLimits(fit.scale, closest), [fit.scale, closest]);
   // listeners registered once read the latest ones through a ref
-  const latest = useRef({ fit, limits });
-  useEffect(() => { latest.current = { fit, limits }; }, [fit, limits]);
+  const latest = useRef({ fit, limits, arrows });
+  useEffect(() => { latest.current = { fit, limits, arrows }; }, [fit, limits, arrows]);
 
   // track the viewport size
   useLayoutEffect(() => {
@@ -92,6 +94,7 @@ export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), 
       if (!(e instanceof KeyboardEvent) || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA")) return;
+      if (e.key.startsWith("Arrow") && !latest.current.arrows) return;
       const c = { x: el.clientWidth / 2, y: el.clientHeight / 2 };
       const L = latest.current.limits;
       let fn: ((v: View) => View) | null = null;

@@ -45,9 +45,9 @@ LAYERS = {
 # red boxes in place of what can't be drawn; the layer exists only in a drawing that has some
 MISTAKE_LAYER, RED = "MISTAKE", 1
 GREY = 8
-TEXT_STYLE = "ARIAL"
 # Arial has no Thai letters, and a program that doesn't look for another font shows boxes. Tahoma is on every Windows.
-THAI = "THAI"
+TEXT_STYLE, BOLD, THAI, THAI_BOLD = "ARIAL", "ARIAL_BOLD", "THAI", "THAI_BOLD"
+FONTS = {TEXT_STYLE: "arial.ttf", BOLD: "arialbd.ttf", THAI: "tahoma.ttf", THAI_BOLD: "tahomabd.ttf"}
 
 # ── drawing-sheet template (paper mm) — MUST match web/src/model/sheet.ts ──
 # Measured 1:1 from the engineer's real Template.dxf (2026-07-20), normalized to
@@ -326,7 +326,7 @@ class DxfAssembler:
             if name not in self.doc.layers:
                 self.doc.layers.add(name, color=color)
         if TEXT_STYLE not in self.doc.styles:
-            self.doc.styles.add(TEXT_STYLE, font="arial.ttf")
+            self.doc.styles.add(TEXT_STYLE, font=FONTS[TEXT_STYLE])
         self.doc.layers.add("VIEWPORTS", color=GREY, plot=False)  # the frames of the windows in the tabs: seen, never printed
         self.msp = self.doc.modelspace()
         self._imported_blocks: dict[str, str] = {}  # lib_key -> block name
@@ -354,22 +354,22 @@ class DxfAssembler:
             dxfattribs={"layer": layer},
         )
 
-    def _style(self, text: str) -> str:
-        if not re.search("[\u0e00-\u0e7f]", text):
-            return TEXT_STYLE
-        if THAI not in self.doc.styles:
-            self.doc.styles.add(THAI, font="tahoma.ttf")
-        return THAI
+    def _style(self, text: str, bold: bool = False) -> str:
+        thai = re.search("[\u0e00-\u0e7f]", text)
+        name = (THAI_BOLD if bold else THAI) if thai else BOLD if bold else TEXT_STYLE
+        if name not in self.doc.styles:
+            self.doc.styles.add(name, font=FONTS[name])
+        return name
 
     def _text(self, s: str, cx_mm: float, cy_top_mm: float, height_mm: float,
               rot_deg: float = 0, layer: str = "TEXT",
               align: ezdxf.enums.TextEntityAlignment = ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER,
-              style: str | None = None) -> None:
+              bold: bool = False) -> None:
         """Text at an EDITOR position and angle (clockwise, like everything the model holds)."""
         x, y = self._to_dxf(cx_mm, cy_top_mm)
         t = self.msp.add_text(
             s, dxfattribs={"layer": layer, "height": self._s(height_mm),
-                           "style": style or self._style(s), "rotation": self._dxf_angle(rot_deg)},
+                           "style": self._style(s, bold), "rotation": self._dxf_angle(rot_deg)},
         )
         t.set_placement((x, y), align=align)
 

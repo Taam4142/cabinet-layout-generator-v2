@@ -1052,3 +1052,29 @@ selected on it.
 - **Guard:** `cabinetScreen.test.ts`, `cabinetLines.test.ts`, `cabinetOptions.test.ts`; 85 mistakes were planted on purpose, every one makes a test fail. By hand: 21 runs in a
   browser with a stand-in database, also with fingers and on a phone size.
 - **Not tested:** Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-41. Parts on the doors: what could go wrong — ✅ BUILT (2027-01-01)
+`LayoutCabinet.parts` keeps them: kind, door, the middle of the part, size, tag and text. `render/doorDrawing.ts` says how they look, for the sheet, the DXF and the screen.
+- **Somebody cuts a wrong hole.** The sizes of the operator panels (`model/hmi.ts`) come from the documents of the makers, with name and date in the file. The app shows front, hole and
+  depth and says "Check the data sheet before you cut". On the sheet no size of a part is printed. A project keeps the size that it has: a change in the list changes no drawing.
+  Where a maker doesn't say how large the screen is, the drawing has a sign for it: its diagonal is right, its shape is the usual one.
+- **A part gets lost.** Another cabinet without a second door: the parts stay in the project, each is a mistake in the list, and they can be put on another door. "Remove" asks
+  first. A part of a newer version is a red box, and it is saved as it was. A layout with damaged parts says so and isn't opened.
+- **Screen, PDF and DXF show different things.** They draw the same pieces in the same order. The tests compare the plan for the DXF with the PDF page, and the DXF file with the plan.
+- **The glass or a hole isn't found.** Both are looked for in the lines of the maker (`model/doorHoles.ts`): two uprights and two flat lines that belong together. In the 28 real cabinets
+  the glass was found in all 9 with a second door, and in no other. Without it a part on the second door is only in its own view; without a hole a part goes to its usual place.
+- **A shared part is deleted although a door needs it.** `usedKeys`, `placesOf`, `replacePart` and `layoutsUsing` know the doors.
+- **An older DXF service leaves the parts out** without a word. The web looks for their layer in the file. If it isn't there, there is no file, and the message says why.
+- **A file changes for projects without such parts.** 354 drawings and 12 DXF files were compared with the version before: the same, letter by letter. "Panel only" of a project with
+  them is the same as without, byte by byte.
+- **Something out of a file runs in the page.** Places and sizes have to be numbers, else the layout isn't opened. Texts are escaped. Parts out of the library are pictures, as the panel is.
+- **Letters that nobody can read.** Under a part they are as large as the paper needs, in one line or two, and get smaller when the next part is near. Below 0.8 mm on A3 there is
+  a warning, also for a name plate.
+- **Thai letters.** The font in the PDF has no bold ones, and the PDF writer took another font without Thai. Such a text is printed twice now, a hair beside each other. In the DXF
+  they are in Tahoma Bold.
+- **Somebody moves a part by mistake.** The mouse has to go 3 px first, a finger has to choose the part before. It is one Undo step, and Escape stops it.
+- **Slow with many lines.** The heaviest real cabinet, 500 parts on the panel and 20 on the doors: dragging and a held arrow key take 17 ms a picture. The canvas of the panel and its
+  picture are only made again when the panel changes (`usePanel`).
+- **Guard:** `doorParts`, `doorHoles`, `doorLetters`, `doorDrawing`, `cabinetPages`, `cabinetDxf`, `test_in_cabinet.py`; about 200 mistakes were planted on purpose, every one makes a
+  test fail. By hand: 22 runs in a browser with a stand-in database, also with fingers and on a phone size.
+- **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.
