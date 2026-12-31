@@ -19,7 +19,7 @@ export function sheetScale(fits: (n: number) => boolean): number {
 }
 
 const TITLE: Record<CabinetView, string> = {
-  front: "FRONT VIEW", door2: "SECOND DOOR", inner: "FRONT INNER VIEW", left: "SIDE VIEW", right: "SIDE VIEW",
+  front: "FRONT VIEW", door2: "INNER VIEW", inner: "PLATE VIEW", left: "SIDE VIEW", right: "SIDE VIEW",
 };
 
 /** mm on A3, as in the engineer's design. A4 has all of it smaller, like the frame. */

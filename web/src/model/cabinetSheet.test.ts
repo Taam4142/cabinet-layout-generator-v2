@@ -57,7 +57,7 @@ describe("the places on the paper", () => {
     expect(s.box.x + s.box.w / 2).toBeCloseTo(210, 6);
     const foot = 48.66 + 150;
     expect(s.texts.filter((t) => t.bold).map((t) => [t.text, +t.x.toFixed(2), +t.y.toFixed(2), t.h])).toEqual([
-      ["FRONT VIEW", 114.25, foot + 17, 4.2], ["FRONT INNER VIEW", 248.25, foot + 17, 4.2], ["SIDE VIEW", 351, foot + 17, 4.2],
+      ["FRONT VIEW", 114.25, foot + 17, 4.2], ["PLATE VIEW", 248.25, foot + 17, 4.2], ["SIDE VIEW", 351, foot + 17, 4.2],
     ]);
   });
 
@@ -148,18 +148,18 @@ describe("which views", () => {
   const shown = (views: CabinetGeometry["views"]) => { const s = plan(cabinet(800, 1200, 300, views)); return [s.views.map((v) => v.view), s.texts.filter((t) => t.bold).map((t) => t.text)]; };
 
   it("a second door stands between the front and the inside", () => {
-    expect(shown({ ...all, door2: all.front })).toEqual([["front", "door2", "inner", "right"], ["FRONT VIEW", "SECOND DOOR", "FRONT INNER VIEW", "SIDE VIEW"]]);
+    expect(shown({ ...all, door2: all.front })).toEqual([["front", "door2", "inner", "right"], ["FRONT VIEW", "INNER VIEW", "PLATE VIEW", "SIDE VIEW"]]);
   });
 
   it("one side: the right one, or the left one if the maker drew only that", () => {
     expect(shown({ ...all, left: all.right })[0]).toEqual(["front", "inner", "right"]);
     const left = { front: all.front, inner: all.inner, left: all.right };
-    expect(shown(left)).toEqual([["front", "inner", "left"], ["FRONT VIEW", "FRONT INNER VIEW", "SIDE VIEW"]]);
+    expect(shown(left)).toEqual([["front", "inner", "left"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW"]]);
     expect(texts(plan(cabinet(800, 1200, 300, left)))).toContain("300");
   });
 
   it("a view that the maker didn't draw is there, too", () => {
-    expect(shown({})).toEqual([["front", "inner", "right"], ["FRONT VIEW", "FRONT INNER VIEW", "SIDE VIEW"]]);
+    expect(shown({})).toEqual([["front", "inner", "right"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW"]]);
     expect(texts(plan(cabinet(800, 1200, 300, {})))).toEqual(expect.arrayContaining(["800", "1200", "300"]));
   });
 });

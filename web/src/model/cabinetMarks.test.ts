@@ -166,7 +166,7 @@ describe("one tool after the other", () => {
 
   it.each<[string, CabinetDrawing, Tool, Box | ReturnType<typeof p>, RegExp]>([
     ["a click instead of a box", wall(), "inner", p(1300, 450), /drag to the other corner/], ["a box round nothing", wall(), "inner", box(3000, 0, 50, 50), /nothing in this box/],
-    ["the panel before the inside", noInside, "panel", p(1300, 450), /^Mark the inside view first/], ["the panel in the wrong view", wall(), "panel", p(300, 450), /not in the inside view/],
+    ["the panel before the inside", noInside, "panel", p(1300, 450), /^Mark the plate view first/], ["the panel in the wrong view", wall(), "panel", p(300, 450), /not in the plate view/],
     ["a click beside the panel", wall(), "panel", p(1010, 450), /Draw a box along the edges/],
     ["a nut before the panel", noInside, "nuts", p(1300, 450), /^Mark the panel first/], ["no nut", wall(), "nuts", p(1300, 450), /nothing round/], ["the lock on the front", wall(), "nuts", p(40, 100), /nothing round/],
     ["a screw beside the panel", wall(at(1000, 0, nuts([12], [450]))), "nuts", p(1012, 450), /nothing round/],

@@ -41,8 +41,8 @@ interface Props {
 
 const TOOLS: Record<Tool, { name: string; how: string }> = {
   front: { name: "Front", how: "Draw a box round the front view." },
-  inner: { name: "Inside", how: "Draw a box round the inside view: the door is open, the panel is in sight." },
-  door2: { name: "Second door", how: "Draw a box round the view of the second door." },
+  inner: { name: "Plate", how: "Draw a box round the plate view: the doors are open, the panel is in sight." },
+  door2: { name: "Inner", how: "Draw a box round the inner view: the second door, behind the front door. Most cabinets have none." },
   side: { name: "Side", how: "Draw a box round the side view." },
   left: { name: "Left side", how: "Draw a box round the left side." },
   right: { name: "Right side", how: "Draw a box round the right side." },
@@ -188,9 +188,9 @@ export default function CheckCabinetModal({ title, note, drawing, start, marking
           ) : (
             <div className="check-found">
               <ul>
-                {tick(has("front"), "Front view")}{tick(has("inner"), "Inside view")}
+                {tick(has("front"), "Front view")}{tick(has("inner"), "Plate view")}
                 {sides.length ? sides.map((s) => tick(true, TOOLS[s].name)) : tick(false, "Side view")}
-                {has("door2") && tick(true, "Second door")}
+                {has("door2") && tick(true, "Inner view")}
                 {tick(!!found.panel, "Panel")}{found.panel && <li className={found.panel.nuts.length ? "ok" : ""}>{found.panel.nuts.length ? `✓ ${found.panel.nuts.length}` : "– No"} nuts</li>}
               </ul>
               <button type="button" onClick={() => setMarking(true)}>Mark by hand…</button>

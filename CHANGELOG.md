@@ -14,7 +14,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 The fifth step. DXF comes next.
 - **PDF, PNG and SVG of a project with a cabinet ask first: "Panel only" or "Panel in cabinet"**, with a small picture of every page, the file type, the
   paper and the scales. Your last choice stays. Projects without a cabinet give their file at once, as before, and so do all projects for members.
-- **"Panel in cabinet" is two sheets.** The first one shows the cabinet: front, second door if it has one, inside with your panel, and one side, with
+- **"Panel in cabinet" is two sheets.** The first one shows the cabinet: Front, Inner if it has a second door, Plate with your panel, and Side, with
   width, height and depth. The second one shows the panel alone, large, with tags and row heights. That is one PDF with two pages, two pictures, or two
   drawings without a frame.
 - **Both have an exact scale** (1:2, 1:5, 1:8, 1:10, 1:15 or 1:20), and the SCALE cell says which. The app takes the largest one that fits. So you can
@@ -22,6 +22,7 @@ The fifth step. DXF comes next.
 - **The nuts behind the panel are on both sheets**, thin and grey with short dashes. REMARK names the cabinet. An empty SHEET becomes 1 OF 2 and 2 OF 2,
   and what you typed there stays.
 - **"Panel only" gives the same files as before.** So do DXF, the parts list and share links.
+- **The views have the same names everywhere: Front, Inner, Plate, Side.** In the windows of the cabinets, "Second door" is Inner now, and "Inside" is Plate.
 
 ### Added — a cabinet for each project (only admins choose it for now)
 The fourth step. PDF, PNG, SVG, DXF and the parts list are as before: the panel drawn in its cabinet comes next.

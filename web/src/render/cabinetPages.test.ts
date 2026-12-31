@@ -63,7 +63,7 @@ describe("the two sheets", () => {
   it("the cabinet has no part tags and no row heights, the panel has both", () => {
     const [cabinet, panel] = pages().svgs.map(texts);
     for (const t of ["PLC01", "B101", "200"]) { expect(cabinet).not.toContain(t); expect(panel).toContain(t); }
-    expect(cabinet).toEqual(expect.arrayContaining(["FRONT VIEW", "SECOND DOOR", "FRONT INNER VIEW", "SIDE VIEW", "600", "901", "250", "WIRE DUCT 40X60 MM"]));
+    expect(cabinet).toEqual(expect.arrayContaining(["FRONT VIEW", "INNER VIEW", "PLATE VIEW", "SIDE VIEW", "600", "901", "250", "WIRE DUCT 40X60 MM"]));
   });
 
   it("the second is the sheet that everybody knows, with its scale, its number and the nuts", () => {
@@ -89,7 +89,7 @@ describe("the two sheets", () => {
 
   it("titles are bold, the height reads from bottom to top", () => {
     const [first] = pages().svgs;
-    expect(first.match(/font-weight="bold">(FRONT VIEW|SECOND DOOR|FRONT INNER VIEW|SIDE VIEW)</g)).toHaveLength(4);
+    expect(first.match(/font-weight="bold">(FRONT VIEW|INNER VIEW|PLATE VIEW|SIDE VIEW)</g)).toHaveLength(4);
     expect(first).toMatch(/transform="rotate\(-90 [\d.]+ [\d.]+\)">901</);
   });
 

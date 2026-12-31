@@ -167,7 +167,7 @@ export interface Rect {
   height_mm: number;
 }
 
-/** `door2` = a second door behind the first one, `inner` = open, with the panel. `left` and `right` as somebody
+/** `door2` = a second door behind the first one ("Inner" for people), `inner` = open, with the panel ("Plate"). `left` and `right` as somebody
  *  sees them who stands in front of it; a maker often draws only one of them. */
 export type CabinetView = "front" | "door2" | "inner" | "left" | "right";
 

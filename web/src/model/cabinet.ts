@@ -7,7 +7,8 @@ import type { Cabinet, CabinetGeometry, CabinetPictures, CabinetView, Rect } fro
 
 /** In the order in which they stand beside each other. */
 export const VIEWS: readonly CabinetView[] = ["front", "door2", "inner", "left", "right"];
-export const VIEW_NAME: Record<CabinetView, string> = { front: "Front", door2: "Second door", inner: "Inside", left: "Left side", right: "Right side" };
+/** The engineer's words (2026-12-31), on the screen and on paper. Careful: "Inner" is `door2`, and `inner` is the plate. */
+export const VIEW_NAME: Record<CabinetView, string> = { front: "Front", door2: "Inner", inner: "Plate", left: "Left side", right: "Right side" };
 const TYPES: readonly string[] = ["floor", "wall", "pole"] satisfies Cabinet["type"][];
 const RECT = ["x_mm", "y_mm", "width_mm", "height_mm"];
 const SIZE = ["width_mm", "height_mm", "depth_mm"];
