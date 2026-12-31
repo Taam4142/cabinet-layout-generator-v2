@@ -77,14 +77,29 @@ describe("the two sheets", () => {
   });
 
   it("the panel is in the middle, as large as the longer side allows", () => {
-    for (const size of [{ width_mm: 550, height_mm: 800 }, { width_mm: 3000, height_mm: 400 }]) {
+    for (const size of [{ width_mm: 550, height_mm: 800 }, { width_mm: 3000, height_mm: 400 }, { width_mm: 400, height_mm: 460 }]) {
       const m = layout(undefined, {}, size), { svgs, scales, pageW } = pages(m), [, x, y] = /<g transform="translate\(([\d.]+) ([\d.]+)\)/.exec(svgs[1])!.map(Number);
-      const wide = (size.width_mm + 90) / scales[1]; // with the room for the row heights
-      expect(x + wide / 2).toBeCloseTo(pageW / 2, 1);
-      expect(x).toBeGreaterThan(14.9);
-      expect(y + size.height_mm / scales[1] / 2).toBeCloseTo((14.83 + 258.49) / 2, 1);
+      const n = scales[1], dims = Math.min(1, n / 5), left = x - (46 * dims) / n, wide = (46 * dims + size.width_mm + 90 * dims) / n; // its height at the left, the row heights at the right
+      expect(left + wide / 2).toBeCloseTo(pageW / 2, 1);
+      expect(left).toBeGreaterThan(14.98 - 3); // 3 of the 10 mm of air inside the frame
+      expect(y + (size.height_mm + 30 * dims) / n / 2).toBeCloseTo((14.83 + 258.49) / 2, 1); // its width below
     }
     expect(pages(layout(undefined, {}, { width_mm: 3000, height_mm: 400 })).scales[1]).toBe(8);
+  });
+
+  it("the size of the plate is beside it, and no plate gets a smaller scale for that", () => {
+    const sheet = (width_mm: number, height_mm: number) => pages(layout(undefined, {}, { width_mm, height_mm }));
+    const plates = [[400, 460], [450, 487], [750, 1105], [750, 1164], [1200, 1200], [550, 1218], [700, 1500], [495, 1906], [1095, 1906], [1600, 2400]];
+    expect(plates.map(([w, h]) => sheet(w, h).scales[1])).toEqual([2, 2, 5, 5, 5, 5, 8, 8, 8, 10]);
+    for (const [w, h] of plates) {
+      const { svgs, scales, pageH } = sheet(w, h), n = scales[1], [, , y] = /<g transform="translate\(([\d.]+) ([\d.]+)\)/.exec(svgs[1])!.map(Number);
+      expect(texts(svgs[1])).toEqual(expect.arrayContaining([String(w), String(h)]));
+      expect(y).toBeGreaterThan(14.83 - 3.01);
+      expect(y + (h + 30 * Math.min(1, n / 5)) / n).toBeLessThan(258.49 + 3.01);
+      expect(pageH).toBe(297);
+    }
+    // the sizes get 3 mm of the air on each side, not more
+    expect([[550, 1219], [1844, 400], [1845, 400], [700, 1967], [700, 1968]].map(([w, h]) => sheet(w, h).scales[1])).toEqual([8, 5, 8, 8, 10]);
   });
 
   it("titles are bold, the height reads from bottom to top", () => {
@@ -195,7 +210,7 @@ describe("the drawings without a frame", () => {
     for (const v of views) expect(Number(outer) * Number(v[3])).toBeCloseTo(1, 9);
     expect(w).toBeGreaterThan(600 * 3 + 250);
     expect(h).toBeGreaterThan(901);
-    expect(panel).toContain(`viewBox="0 0 640 800"`); // with the room for the row heights
+    expect(panel).toContain(`viewBox="0 0 686 830"`); // with the room for the sizes beside the plate
   });
 
   it("have the sizes and titles of the sheet, but no title block", () => {

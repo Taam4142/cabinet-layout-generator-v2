@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
   <img alt="TypeScript"  src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
   <img alt="Python"      src="https://img.shields.io/badge/Python-FastAPI%20%2B%20ezdxf-3776ab?logo=python&logoColor=white">
   <img alt="Supabase"    src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white">
-  <img alt="Tests"       src="https://img.shields.io/badge/tests-723%20%2B%206%20harnesses-2ea44f">
+  <img alt="Tests"       src="https://img.shields.io/badge/tests-739%20%2B%206%20harnesses-2ea44f">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
@@ -86,7 +86,7 @@ only structure messy input into the validated schema — it never emits a coordi
 - **Label plates** lock to a stopper (move/rotate/delete as one, still count as two in the BOM). **Custom parts** — a blank device you size and name yourself, for anything without a CAD file yet.
 
 **Rows & validation**
-- Rows auto-detect between ducts, each **dimensioned in the right margin**; click a dimension to edit, **Pack** from the left duct, **center** devices vertically.
+- Rows auto-detect between ducts, each **dimensioned in the right margin** (the plate's own size stands at the left and below); click a dimension to edit, **Pack** from the left duct, **center** devices vertically.
 - Overlap, too-tight clearance and plate-overflow are **flagged with a human-readable message** — never auto-cropped or silently moved.
 
 **Export — all from the one model**
@@ -120,7 +120,7 @@ flowchart LR
 
 - **One renderer** (`model → SVG`) feeds the live preview *and* the PDF/PNG/SVG exports — they can't drift. (On paper only the part tags get a size of their own, so that you can read them.)
 - **One coordinate transform** flips the editor's top-left origin to DXF's bottom-left, in a single place.
-- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (723 web tests + 6 service harnesses in CI).
+- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (739 web tests + 6 service harnesses in CI).
 
 ---
 

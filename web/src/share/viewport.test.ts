@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  clampScale, fitView, MAX_PX_PER_MM, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits,
+  clampScale, fitAbove, fitView, MAX_PX_PER_MM, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits,
   type View,
 } from "./viewport";
 
@@ -31,6 +31,33 @@ describe("fitView", () => {
   it("degrades to identity on empty sizes instead of NaN/Infinity", () => {
     expect(fitView({ w: 0, h: 100 }, { w: 500, h: 500 })).toEqual({ scale: 1, x: 0, y: 0 });
     expect(fitView({ w: 100, h: 100 }, { w: 0, h: 0 })).toEqual({ scale: 1, x: 0, y: 0 });
+  });
+});
+
+describe("fitAbove", () => {
+  const corner = { w: 220, h: 70 };
+  const edges = (c: { w: number; h: number }, vp: { w: number; h: number }) => { const v = fitAbove(c, vp, corner); return { v, right: v.x + c.w * v.scale, bottom: v.y + c.h * v.scale }; };
+
+  it("a phone: the buttons would lie on the drawing, so it stays above them, as large as before", () => {
+    const plate = { w: 676, h: 1070 }, phone = { w: 375, h: 650 }, { v, bottom } = edges(plate, phone);
+    expect(bottom).toBeLessThanOrEqual(650 - 70 - 16);
+    expect(v.scale).toBe(fitView(plate, phone).scale); // its width decides
+    expect(v.y).toBeGreaterThanOrEqual(16);
+  });
+
+  it("a plate as wide as the window gets a bit smaller", () => {
+    const wide = { w: 2536, h: 1230 }, vp = { w: 1366, h: 700 }, { v, bottom } = edges(wide, vp);
+    expect(v.scale).toBeLessThan(fitView(wide, vp).scale);
+    expect(bottom).toBeCloseTo(700 - 70 - 16, 6);
+  });
+
+  it("nothing changes when they don't lie on it: beside it, or below it", () => {
+    for (const [plate, vp] of [[{ w: 936, h: 1530 }, { w: 1366, h: 700 }], [{ w: 2000, h: 500 }, { w: 1000, h: 800 }]]) expect(fitAbove(plate, vp, corner)).toEqual(fitView(plate, vp));
+  });
+
+  it("a window that is hardly higher than the buttons shows the drawing anyway", () => {
+    expect(fitAbove({ w: 2000, h: 500 }, { w: 300, h: 90 }, corner)).toEqual(fitView({ w: 2000, h: 500 }, { w: 300, h: 90 }));
+    expect(fitAbove({ w: 2000, h: 500 }, { w: 0, h: 0 }, corner)).toEqual({ scale: 1, x: 0, y: 0 });
   });
 });
 

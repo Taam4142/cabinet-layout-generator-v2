@@ -14,6 +14,8 @@ import { groupLayout } from "./sets";
 export const ROW_DIM_MARGIN_MM = 90;
 /** Where the dimension line sits, measured from the plate's right edge. */
 const DIM_LINE_OFFSET_MM = 40;
+/** The number and the arrows of every size beside the plate (these, and plateDims.ts). */
+export const DIM_TEXT_MM = 16, DIM_ARROW_MM = { long: 7, wide: 4 };
 
 /** Geometry for one row's dimension annotation (right margin), in plate mm coords. */
 export interface RowDim {
@@ -28,17 +30,17 @@ export interface RowDim {
   midY: number;
 }
 
-/** Dimension specs for every row, for the editor + exports to draw consistently. */
-export function rowDims(model: LayoutModel): RowDim[] {
+/** Dimension specs for every row, for the editor + exports to draw consistently. `size`: see plateDims.ts. */
+export function rowDims(model: LayoutModel, size = 1): RowDim[] {
   const W = model.plate.width_mm;
-  const dimX = W + DIM_LINE_OFFSET_MM;
+  const dimX = W + DIM_LINE_OFFSET_MM * size;
   return detectRows(model).map((r) => ({
     index: r.index,
     value: r.height,
     plateRightX: W,
     dimX,
-    extEndX: dimX + 8,
-    textX: dimX + 12,
+    extEndX: dimX + 8 * size,
+    textX: dimX + 12 * size,
     topY: r.topY,
     bottomY: r.bottomY,
     midY: +((r.topY + r.bottomY) / 2).toFixed(2),

@@ -180,6 +180,10 @@ LABEL_BASELINE_MM = 8.79
 UNCONFIRMED_NOTE = "DASHED = SIZE NOT CONFIRMED"
 UNCONFIRMED_DASH_MM, UNCONFIRMED_GAP_MM = 8.0, 5.0
 NOTE_MARGIN_MM = 30.0
+# The room for the size of the plate: its height at the left, its width below. SAME as web/src/model/plateDims.ts.
+PLATE_DIMS_LEFT_MM, PLATE_DIMS_BELOW_MM = 46.0, 30.0
+# How much of the empty SHEET_PAD_MM around the drawing area they may use, so that no plate gets a smaller scale for them.
+PLATE_DIMS_PAD_MM = 8.0
 
 
 def _num(v: object) -> str:
@@ -379,6 +383,25 @@ class DxfAssembler:
             self._line(dim_x - 3, top_y + 3, dim_x + 3, top_y - 3)      # ticks
             self._line(dim_x - 3, bottom_y + 3, dim_x + 3, bottom_y - 3)
             self._text(_num(value), dim_x + 12, (top_y + bottom_y) / 2, 16, align=ml)
+
+    # ----- the size of the plate (left and below): web/src/model/plateDims.ts -----
+
+    def _plate_dims(self) -> None:
+        w, h = float(self.model["plate"]["width_mm"]), self.plate_h
+        if w <= 0 or h <= 0:
+            return
+        on_line = ezdxf.enums.TextEntityAlignment.CENTER  # the number stands on this point, like in the SVG
+        left, below = -24.0, h + 24
+        for y in (0.0, h):
+            self._line(0, y, left - 4, y)                    # extension lines
+            self._line(left - 3, y + 3, left + 3, y - 3)     # ticks
+        self._line(left, 0, left, h)                         # dimension line
+        self._text(_num(round(h, 2)), left - 4, h / 2, 16, -90, align=on_line)
+        for x in (0.0, w):
+            self._line(x, h, x, below + 4)
+            self._line(x - 3, below + 3, x + 3, below - 3)
+        self._line(0, below, w, below)
+        self._text(_num(round(w, 2)), w / 2, below - 4, 16, align=on_line)
 
     # ----- parts -----
 
@@ -761,22 +784,23 @@ class DxfAssembler:
         # viewport scale: smallest standard 1:N that fits the draw area (real mm)
         plate_w = float(self.model["plate"]["width_mm"])
         n_horiz = sum(1 for d in self.model.get("ducts", []) if float(d.get("rot_deg", 0)) % 180 == 0)
-        content_w = plate_w + (90.0 if n_horiz >= 2 else 0.0)  # rows.ts ROW_DIM_MARGIN_MM
-        note_h = NOTE_MARGIN_MM if self.has_unconfirmed else 0.0  # the line under the plate
-        content_h = self.plate_h + note_h
-        content_w, content_h = max(1.0, content_w), max(1.0, content_h)  # a plate of 0 mm still opens
-        need = max(content_w / draw_w, content_h / draw_h)
+        plate_only_w = plate_w + (90.0 if n_horiz >= 2 else 0.0)  # rows.ts ROW_DIM_MARGIN_MM
+        plate_only_h = self.plate_h + (NOTE_MARGIN_MM if self.has_unconfirmed else 0.0)  # the line under it
+        content_w = max(1.0, PLATE_DIMS_LEFT_MM + plate_only_w)  # a plate of 0 mm still opens
+        content_h = max(1.0, PLATE_DIMS_BELOW_MM + plate_only_h)
+        need = max(plate_only_w / draw_w, plate_only_h / draw_h,
+                   content_w / (draw_w + 2 * PLATE_DIMS_PAD_MM), content_h / (draw_h + 2 * PLATE_DIMS_PAD_MM))
         n_std = next((n for n in STD_SCALES if n >= need), STD_SCALES[-1])
 
         fy, _line, _text, _center = self._sheet_chrome(layout, paper_w, paper_h, f"1:{n_std:g}")
 
-        # the viewport: paper size = real/N, showing the plate (+ row dims) centred
+        # the viewport: paper size = real/N, showing the plate with the sizes beside it, centred
         vp_w, vp_h = content_w / n_std, content_h / n_std
         vp_cx = draw_x + draw_w / 2
         vp_cy_top = draw_y + draw_h / 2
         # model-space coords (already flipped/scaled by _to_dxf conventions)
-        view_cx = content_w * self.scale / 2
-        view_cy = (self.plate_h - note_h) * self.scale / 2
+        view_cx = (content_w / 2 - PLATE_DIMS_LEFT_MM) * self.scale
+        view_cy = (self.plate_h - content_h / 2) * self.scale
         layout.add_viewport(
             center=(vp_cx, fy(vp_cy_top)),
             size=(vp_w, vp_h),
@@ -875,13 +899,14 @@ class DxfAssembler:
         for l in self.model.get("labels", []):
             self._place_label(l)
         self._row_dims()
+        self._plate_dims()
         if self.marks:
             self.doc.layers.add(MISTAKE_LAYER, color=RED)
             for m in self.marks:
                 self._place_mark(m)
         if self.has_unconfirmed:
             plate_w = float(p["width_mm"])
-            self._text(UNCONFIRMED_NOTE, 0, self.plate_h + NOTE_MARGIN_MM / 2,
+            self._text(UNCONFIRMED_NOTE, 0, self.plate_h + PLATE_DIMS_BELOW_MM + NOTE_MARGIN_MM / 2,
                        min(16.0, _width_fit(UNCONFIRMED_NOTE, plate_w, 0.95)),
                        align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT)
         self._paper_sheet()  # A3 layout tab: frame + title block + viewport

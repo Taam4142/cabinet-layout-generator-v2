@@ -116,6 +116,7 @@ cabinet-layout-generator-v2/
 │     │   bundle (which uploaded DXFs a portable bundle needs) · filename (one rule for every download) ·
 │     │   library (BANDS/byName) · resolve · factory · overlap · ductsnap ·
 │     │   gap ("Gap before") · spot (a free place for a new part) · plate (size, ducts follow) ·
+│     │   plateDims (that size beside the plate; mirrored in dxf_build.py) ·
 │     │   history (undo) · numberRule · cabinet (what counts as one, its mistakes, which pictures are let in) ·
 │     │   cabinetFinder (views, body, panel and nuts in a cabinet drawing) · cabinetLines (its lines, the ones outside of a box) ·
 │     │   cabinetMarks (what a click or a box means) · cabinetEntry (names and sizes → a cabinet of the list) ·

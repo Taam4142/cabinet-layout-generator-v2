@@ -78,7 +78,8 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
   drawing, a warning for a panel that is too big (RISK_REVIEW R6-35). For everybody: a new project starts with a panel of 700 × 1500.
 - ✅ **Step 5, the panel in its cabinet as PDF, PNG and SVG** — DONE (2026-12-30): two sheets with an exact scale, and a window that asks what the file
   should show (admins, projects with a cabinet). "Panel only" is as before (RISK_REVIEW R6-36).
-- Next: the same in DXF, with the scale and the places of `model/cabinetSheet.ts`. Each step can go live alone.
+- ✅ **Step 5b, the size of the plate beside it** — DONE (2026-12-31): on the screen, on shared pages and in all files, for everybody (RISK_REVIEW R6-37).
+- Next: other locks for the cabinet of a project, then the same in DXF, with the scale and the places of `model/cabinetSheet.ts`. Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 
