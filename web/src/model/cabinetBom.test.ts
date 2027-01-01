@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bomToCsv, buildBom, itemNo } from "./bom";
 import { exampleCabinet } from "./cabinet.example";
-import { dropTyped, keepBoth, takeWords, typedTwice, typeInBom } from "./cabinetBom";
+import { dropTyped, keepBoth, offersFor, takeOffers, takeWords, typedTwice, typeInBom } from "./cabinetBom";
 import { withCabinet } from "./cabinetPanel";
 import { newModel } from "./factory";
 import type { BomExtra, DoorPart, Element, LayoutCabinet, LayoutModel, Library } from "./types";
@@ -126,6 +126,36 @@ describe("what somebody types in the list", () => {
   it("the tag of a part on a door and the brand of an operator panel come from the drawing", () => {
     const m = layout({ parts: [part("lamp", "H1"), part("hmi", "HMI01", { brand: "IDEC", model: "HG1G" })], bom: { lamp: { item_no: "X", model: " L ", manufacturer: "  " }, "hmi IDEC HG1G 29 × 29 MM": { manufacturer: "Y", description: "PANEL" } } });
     expect(list(m).slice(1)).toEqual(["HMI01 | PANEL | IDEC | HG1G | 1", "H1 | PILOT LAMP, 22 MM |  | L | 1"]);
+  });
+});
+
+describe("typed before, in other layouts", () => {
+  const m = layout({ parts: [part("lamp", "H1", { colour: "Red" }), part("lamp", "H2", { colour: "Green" }), part("hmi", "HMI01", { brand: "IDEC", model: "HG1G" })], limit_switch: true });
+  const offers = (before: Parameters<typeof offersFor>[2], at = m) => offersFor(at.cabinet!, buildBom(at, LIB).rows, before), brief = (o: ReturnType<typeof offers>) => o.map((x) => [x.row.description, x.words]);
+
+  it("the newest words for the same line, and nothing for the others", () => {
+    expect(brief(offers([{ "lamp Blue": { model: "B" } }, { "lamp Red": { manufacturer: "NEW", model: " R2 " } }, { "lamp Red": { manufacturer: "OLD", description: "X" }, "limit switch": { model: "SW" } }]))).toEqual([
+      ["PILOT LAMP, 22 MM, RED", { manufacturer: "NEW", model: "R2" }], ["LIMIT SWITCH", { model: "SW" }],
+    ]);
+    expect(offers([])).toEqual([]);
+  });
+
+  it("no number of another list, nothing that the app writes anyway, and no brand for an operator panel", () => {
+    expect(offers([{ "limit switch": { item_no: "SWITCH", description: "LIMIT SWITCH", model: " " }, "hmi IDEC HG1G 29 × 29 MM": { manufacturer: "Y" } }])).toEqual([]);
+    expect(brief(offers([{ "limit switch": { item_no: "SWITCH", model: "SW" } }]))).toEqual([["LIMIT SWITCH", { model: "SW" }]]);
+  });
+
+  it("only where nobody has typed anything here, and only for the cabinet", () => {
+    const typedHere = { ...m, cabinet: { ...m.cabinet!, bom: { "lamp Red": { model: "MINE" } } } }, before = [{ "lamp Red": { manufacturer: "T" }, "lamp Green": { model: "G" }, socket: { model: "S" } }];
+    expect(brief(offers(before, { ...typedHere, elements: [device("X1")] }))).toEqual([["PILOT LAMP, 22 MM, GREEN", { model: "G" }]]);
+  });
+
+  it("taken, they stand in the list as if somebody had typed them", () => {
+    const taken = takeOffers(m, offers([{ "lamp Red": { manufacturer: "T", model: "R" }, "limit switch": { model: "SW" } }]));
+    expect(taken.cabinet!.bom).toEqual({ "lamp Red": { manufacturer: "T", model: "R" }, "limit switch": { model: "SW" } });
+    expect(list(taken)).toContain("H1 | PILOT LAMP, 22 MM, RED | T | R | 1");
+    expect(offers([{ "lamp Red": { manufacturer: "T" } }], taken)).toEqual([]);
+    expect(takeOffers(withCabinet(m, null), [])).toEqual(withCabinet(m, null));
   });
 });
 
