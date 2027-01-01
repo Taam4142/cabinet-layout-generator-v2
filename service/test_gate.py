@@ -21,6 +21,7 @@ import dxf_build
 import dxf_upload
 import store
 from app import MAX_EXPORT_BYTES, MAX_UPLOAD_BYTES, app
+from gate import MB
 
 store._CACHE_DIR = Path(tempfile.mkdtemp())
 SECRET = "only-for-this-test-only-for-this-test"
@@ -30,14 +31,14 @@ os.environ["SUPABASE_JWT_SECRET"] = SECRET
 ME = {"Authorization": "Bearer " + jwt.encode({"sub": "u", "aud": "authenticated", "exp": int(time.time()) + 600}, SECRET, algorithm="HS256")}
 
 
-def ask(method: str, path: str, headers: dict[str, str]) -> tuple[int, str, int]:
+def ask(method: str, path: str, headers: dict[str, str], pieces: int = 1, piece: bytes = b"") -> tuple[int, str, int]:
     """Straight to the app, as a server does it. -> status, what it says, how often it asked for a piece of the body."""
     asked, out = 0, []
 
     async def receive():
         nonlocal asked
         asked += 1
-        return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": piece, "more_body": asked < pieces}
 
     async def send(message):
         out.append(message)
@@ -45,7 +46,8 @@ def ask(method: str, path: str, headers: dict[str, str]) -> tuple[int, str, int]
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "path": path, "raw_path": path.encode(),
              "query_string": b"", "scheme": "http", "server": ("x", 80), "client": ("y", 1), "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()]}
     asyncio.run(app(scope, receive, send))
-    return out[0]["status"], json.loads(b"".join(m.get("body", b"") for m in out[1:]) or b"{}").get("detail", ""), asked
+    body = b"".join(m.get("body", b"") for m in out[1:])
+    return out[0]["status"], json.loads(body).get("detail", "") if body[:1] == b"{" else "", asked
 
 
 # 1) without a sign-in: no, and nothing is read. New endpoints are behind the door, too
@@ -57,11 +59,16 @@ print("OK: nothing is read before the sign-in")
 
 # 2) with one: not more than there may be, and a size has to be said
 for path, most in [("/upload", MAX_UPLOAD_BYTES), ("/cabinet", MAX_UPLOAD_BYTES), ("/export", MAX_EXPORT_BYTES), ("/block/abc", 0), ("/new", 0)]:
-    status, words, asked = ask("POST", path, {**ME, "Content-Length": str(most + 2 * 1024 * 1024)})
+    status, words, asked = ask("POST", path, {**ME, "Content-Length": str(most + 2 * MB)})
     assert (status, asked) == (413, 0) and words, (path, status, words)
-    assert ask("POST", path, {**ME, "Transfer-Encoding": "chunked"})[::2] == (411, 0), path
+# without a size it is counted: a megabyte more than there may be, and no more is read
+for path, most, kind in [("/upload", MAX_UPLOAD_BYTES + MB, "multipart/form-data; boundary=x"), ("/export", MAX_EXPORT_BYTES, "application/json")]:
+    status, words, asked = ask("POST", path, {**ME, "Transfer-Encoding": "chunked", "Content-Type": kind}, 500, b"--x\r\n" + b" " * (MB - 5))
+    assert status in (400, 413) and asked <= most // MB + 1, (path, status, words, asked)
+whole = json.dumps({"model": {"project": {"name": "x"}, "plate": {"width_mm": 9, "height_mm": 9}}, "library": {}}).encode()
+assert ask("POST", "/export", {**ME, "Transfer-Encoding": "chunked", "Content-Type": "application/json"}, 1, whole)[0] == 200
 assert ask("GET", "/docs", ME)[0] == ask("GET", "/openapi.json", ME)[0] == 404
-print("OK: too much, or no size at all -> no, before it is read")
+print("OK: too much -> no, before it is read; without a size it is counted")
 
 # 3) the browser has to be allowed to show a "no"; and the questions that it asks before are open
 client = TestClient(app)

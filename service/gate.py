@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from auth import require_user
 
@@ -23,21 +23,29 @@ class Gate:
     def __init__(self, app: ASGIApp, limits: dict[str, tuple[int, str]]) -> None:
         self.app, self.limits = app, limits
 
-    async def _check(self, scope: Scope) -> None:
-        headers = Headers(scope=scope)
-        await run_in_threadpool(require_user, headers.get("authorization"))  # it may ask the database
-        most, words = self.limits.get(scope["path"], (0, "This request has too much in it."))
-        length = headers.get("content-length")
-        if length is None and "transfer-encoding" in headers:
-            raise HTTPException(411, "This request doesn't say how long it is.")  # browsers always say it
-        if int(length or 0) > most:  # the server refuses a length that isn't a number, and reads no more than it says
-            raise HTTPException(413, words)
-
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["path"] not in OPEN:
-            try:
-                await self._check(scope)
-            except HTTPException as no:
-                await JSONResponse({"detail": no.detail}, no.status_code)(scope, receive, send)
-                return
-        await self.app(scope, receive, send)
+        if scope["type"] != "http" or scope["path"] in OPEN:
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        most, words = self.limits.get(scope["path"], (0, "This request has too much in it."))
+        try:
+            await run_in_threadpool(require_user, headers.get("authorization"))  # it may ask the database
+            if int(headers.get("content-length", 0)) > most:  # the server refuses a length that isn't a number
+                raise HTTPException(413, words)
+        except HTTPException as no:
+            await JSONResponse({"detail": no.detail}, no.status_code)(scope, receive, send)
+            return
+
+        come = 0
+
+        async def counted() -> Message:
+            """Browsers say how long a request is. What is between them and us may leave it out."""
+            nonlocal come
+            message = await receive()
+            come += len(message.get("body", b""))
+            if come > most:
+                raise HTTPException(413, words)  # FastAPI answers with it
+            return message
+
+        await self.app(scope, counted, send)
