@@ -14,7 +14,7 @@ interface Props {
   cabinets: Cabinet[];
   chosen: Cabinet | null;
   onChoose: (c: Cabinet) => void;
-  /** buttons at the end of a line */
+  /** buttons at the end of a line, for admins */
   tools?: (c: Cabinet) => ReactNode;
 }
 
@@ -45,7 +45,7 @@ export default function CabinetList({ cabinets, chosen, onChoose, tools }: Props
         <input type="search" value={typed} placeholder="Search, for example 800" aria-label="Search the cabinets" onChange={(e) => setTyped(e.target.value)} />
       </div>
       {!rows.length ? (
-        <p className="muted cab-none">{ofType.length ? `No cabinet matches “${typed.trim()}”.` : "No cabinets of this type in the list yet. You choose the type when you add a cabinet."}</p>
+        <p className="muted cab-none">{ofType.length ? `No cabinet matches “${typed.trim()}”.` : `No cabinets of this type in the list yet.${tools ? " You choose the type when you add a cabinet." : ""}`}</p>
       ) : (
         <>
           <div className="cab-series">

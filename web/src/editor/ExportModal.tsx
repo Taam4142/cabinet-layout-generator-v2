@@ -49,7 +49,7 @@ export default function ExportModal({ model, library, file, paper: chosen, dxfSc
         <button type="button" className="ghost" onClick={onClose}>Cancel</button>
         <button type="button" data-focus disabled={!!doing} onClick={onExport}>{doing ? `${doing}…` : `Download ${file}`}</button>
       </>}>
-      <SheetChoice sheets={sheets} cabinet={cabinet} onChange={(c) => onChange({ cabinet: c })} panelSays="Same as today." />
+      <SheetChoice sheets={sheets} cabinet={cabinet} onChange={(c) => onChange({ cabinet: c })} panelSays="Only the panel, large." />
       <div className="export-file">
         <span id={`${id}file`}>File type</span>
         <span className="seg" role="group" aria-labelledby={`${id}file`}>

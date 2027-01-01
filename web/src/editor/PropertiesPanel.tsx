@@ -245,7 +245,7 @@ export default function PropertiesPanel({
           <h3 className="mt">Title block</h3>
           <p className="muted small">
             Prints on every sheet: PDF, PNG and the tabs of the DXF. Blank fields stay blank
-            {onCabinet && model.cabinet ? ", but with the cabinet a blank Sheet says 1 OF 2 and 2 OF 2." : "."}
+            {model.cabinet ? ", but with the cabinet a blank Sheet says 1 OF 2 and 2 OF 2." : "."}
           </p>
           <Field label="Title line 2" value={model.project.title2 ?? ""} onChange={(v) => patchProject({ title2: v })} />
           <Field label="Project no." value={model.project.project_no ?? ""} onChange={(v) => patchProject({ project_no: v })} />

@@ -44,7 +44,7 @@ interface Props {
   /** Open this part of the library. */
   onEditPart: (libKey: string) => void;
   onProblem: (message: string) => void;
-  /** Choose the cabinet, or another one. null = only for admins: then nothing about it can be changed. */
+  /** Choose the cabinet, or another one. null = there is no server, and the list is there. */
   onCabinet: (() => void) | null;
   /** Go to the other tab. */
   onPanel: () => void;
@@ -59,13 +59,13 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
   const lines = columnsOf(cabinet ?? {}).flat().length;
   const movable = [there("lock") && "the handle", there("master_key") && "the master key lock"].filter(Boolean).join(" and ");
   const change = (f: (c: LayoutCabinet) => LayoutCabinet, again?: boolean) => set((m) => (m.cabinet ? { ...m, cabinet: f(m.cabinet) } : m), again);
-  if (cabinet && onCabinet && selected[0] === SPEC_LINES) return (
+  if (cabinet && selected[0] === SPEC_LINES) return (
     <aside className="panel">
       <SpecLinesForm key={cabinet.drawing.id} cabinet={cabinet} userId={userId} onChange={change} onDone={() => onSelect([])} />
       <IssueList model={model} issues={issues} onShow={onShow} />
     </aside>
   );
-  if (onCabinet && selected.length && !isCover(selected[0])) return (
+  if (selected.length && !isCover(selected[0])) return (
     <aside className="panel">
       <DoorPartPanel model={model} library={library} selected={selected} onSelect={onSelect} set={set} editPart={editPart} onCopy={onCopy} onProblem={onProblem} />
       <IssueList model={model} issues={issues} onShow={onShow} />
@@ -73,8 +73,8 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
   );
   return (
     <aside className="panel">
-      <CabinetSection model={model} set={set} onCabinet={onCabinet} onOptions={null} brief={!!onCabinet} />
-      {cabinet && onCabinet && (
+      <CabinetSection model={model} set={set} onCabinet={onCabinet} />
+      {cabinet && (
         <>
           <h3 className="mt">Options</h3>
           <CabinetOptionsForm key={cabinet.drawing.id} cabinet={cabinet} pictures={pictures} onChoose={(what, again) => change((c) => choose(c, what), again)} />

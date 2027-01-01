@@ -156,7 +156,7 @@ cabinet-layout-generator-v2/
 │     │                            NumberInput + TextInput (count on Enter or leaving: useTyped) ·
 │     │                            partFiles (upload queue, units) · Modal (every window is one) → Upload / EditPart / Insert / Plate / Bom /
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
-│     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
+│     │                            CabinetsModal with CabinetList (everybody chooses one) → for admins AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
 │     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsForm (its options, in CabinetPanel) · CoverForm (its fans and filters, below) ·
 │     │                            SpecLinesForm (ten boxes for the spec lines; SpecLayer shows them in the drawing) ·
 │     │                            DepthForm (the depth check, below that) · DepthField (how deep a part is, where it is uploaded or edited) ·

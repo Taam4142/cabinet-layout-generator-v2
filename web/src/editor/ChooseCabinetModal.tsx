@@ -8,6 +8,7 @@ import CabinetsModal from "./CabinetsModal";
 interface Props {
   model: LayoutModel;
   userId: string;
+  isAdmin: boolean;
   svc: "checking" | "online" | "offline";
   /** `size`: the new one of the panel, {} = it stays as it is */
   onUse: (cabinet: Cabinet, size: Partial<PanelSize>) => void;
@@ -16,12 +17,12 @@ interface Props {
 
 const mm = (...sizes: number[]) => `${sizes.join(" × ")} mm`;
 
-export default function ChooseCabinetModal({ model: { plate, cabinet }, userId, svc, onUse, onClose }: Props) {
+export default function ChooseCabinetModal({ model: { plate, cabinet }, userId, isAdmin, svc, onUse, onClose }: Props) {
   const now = cabinet?.drawing, radios = useId();
   const [resize, setResize] = useState(false);
 
   return (
-    <CabinetsModal title={now ? "Change cabinet" : "Choose a cabinet"} start={now} userId={userId} svc={svc} onClose={onClose} choose={(chosen, list) => {
+    <CabinetsModal title={now ? "Change cabinet" : "Choose a cabinet"} start={now} userId={userId} isAdmin={isAdmin} svc={svc} onClose={onClose} choose={(chosen, list) => {
       const own = chosen && ownPanel(chosen), fits = own?.width_mm === plate.width_mm && own.height_mm === plate.height_mm;
       const gone = now && list && !list.some((c) => c.id === now.id);
       return {

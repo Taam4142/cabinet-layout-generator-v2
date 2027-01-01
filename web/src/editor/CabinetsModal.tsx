@@ -1,5 +1,5 @@
-/** The cabinets of the team, for admins: look, add, edit, delete. A layout that uses one keeps it, whatever happens here.
- *  With `choose` it is a window to choose one (NewProjectModal, ChooseCabinetModal). */
+/** The cabinets of the team. Everybody chooses one here for a layout (`choose`: NewProjectModal, ChooseCabinetModal), and admins also add,
+ *  edit and delete them. A layout that uses one keeps it, whatever happens here. */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { reopen } from "../model/cabinetEntry";
@@ -12,6 +12,8 @@ import Modal from "./Modal";
 
 interface Props {
   userId: string;
+  /** What is in the list counts for everybody, like the shared parts: so only admins change it. */
+  isAdmin: boolean;
   svc: "checking" | "online" | "offline";
   onClose: () => void;
   title?: string;
@@ -21,7 +23,7 @@ interface Props {
   start?: Cabinet;
 }
 
-export default function CabinetsModal({ userId, svc, onClose, title = "Cabinets", choose, start }: Props) {
+export default function CabinetsModal({ userId, isAdmin, svc, onClose, title = "Cabinets", choose, start }: Props) {
   const [list, setList] = useState<Cabinet[] | null>(null); // null = not here yet
   const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<Cabinet | null>(start ?? null);
@@ -64,19 +66,20 @@ export default function CabinetsModal({ userId, svc, onClose, title = "Cabinets"
     <>
       <Modal title={title} className="cabinets-modal" onClose={onClose} problem={problem}
         actions={<>
-          <button type="button" className="ghost add" disabled={!list} onClick={() => setAdding(true)}>+ Add cabinets…</button>
+          {isAdmin ? <button type="button" className="ghost add" disabled={!list} onClick={() => setAdding(true)}>+ Add cabinets…</button>
+            : <span className="add muted small">{!!list?.length && "Is yours missing? An admin can add it."}</span>}
           {buttons ? <><button type="button" className="ghost" onClick={onClose}>Cancel</button>{buttons}</> : <button type="button" onClick={onClose}>Close</button>}
         </>}>
         {above}
         {failed && <NoAnswer onRetry={load}>{list ? "This list may be old: the server didn't answer." : "The cabinets didn't load."}</NoAnswer>}
         {!list ? !failed && <p className="muted small">Loading the cabinets…</p>
-          : !list.length ? <p className="muted">There are no cabinets in the list yet. Add the DXF drawings of your cabinets.</p>
-            : <CabinetList cabinets={list} chosen={chosen} onChoose={setChosen} tools={(c) => (
+          : !list.length ? <p className="muted">There are no cabinets in the list yet. {isAdmin ? "Add the DXF drawings of your cabinets." : "An admin can add them from their DXF drawings."}</p>
+            : <CabinetList cabinets={list} chosen={chosen} onChoose={setChosen} tools={isAdmin ? (c) => (
               <>
                 <button type="button" className="lib-mini" disabled={!!busy} title="Edit" aria-label={`Edit ${c.model}`} onClick={() => void edit(c)}>{busy === c.id ? "…" : "✎"}</button>
                 <button type="button" className="lib-mini" disabled={!!busy} title="Delete" aria-label={`Delete ${c.model}`} onClick={() => void remove(c)}>✕</button>
               </>
-            )} />}
+            ) : undefined} />}
         {below}
       </Modal>
       {adding && list && <AddCabinetsModal list={list} userId={userId} svc={svc} onSaved={saved} onListOld={() => void load()} onClose={() => setAdding(false)} />}

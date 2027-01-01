@@ -148,7 +148,7 @@ export default function FabricStage(props: Props) {
   // eslint-disable-next-line react-hooks/refs
   ref.current = props;
   const picturesRef = useRef<PartPictures | null>(null);
-  const nuts = useMemo(() => nutsBehind(model), [model]), hasNuts = nuts.length > 0;
+  const nuts = useMemo(() => nutsBehind(model), [model]);
   /** the note at the mouse; it is old when the drawing or the zoom has changed since */
   const [tip, setTip] = useState<{ hint: Hint; x: number; y: number; right: number; model: LayoutModel; zoom: number } | null>(null);
   /** The whole plate is in sight, and nobody has moved the view since. Then it stays so when the window changes. */
@@ -163,9 +163,9 @@ export default function FabricStage(props: Props) {
     const W = contentWidth(ref.current.model); // with the sizes beside the plate
     const H = contentHeight(ref.current.model, ref.current.library);
     if (cw <= 1 || ch <= 1) return;
-    const pad = 24, top = nutsBehind(ref.current.model).length ? 38 : pad; // the key to the nuts is there
-    const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - top - pad) / H));
-    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2 + contentLeft() * z, (ch + top - pad - H * z) / 2]);
+    const pad = 24;
+    const z = clampZoom(Math.min((cw - 2 * pad) / W, (ch - 2 * pad) / H));
+    canvas.setViewportTransform([z, 0, 0, z, (cw - W * z) / 2 + contentLeft() * z, (ch - H * z) / 2]);
     canvas.requestRenderAll();
     ref.current.onZoomChange(z);
   }
@@ -480,7 +480,7 @@ export default function FabricStage(props: Props) {
   // fit-to-view on demand
   useEffect(() => { if (fitNonce > 0) fitToView(); }, [fitNonce]);
   // another plate size: still the whole plate, if it was so before
-  useEffect(() => { if (fitted.current) fitToView(); }, [model.plate.width_mm, model.plate.height_mm, hasNuts]);
+  useEffect(() => { if (fitted.current) fitToView(); }, [model.plate.width_mm, model.plate.height_mm]);
 
   // rebuild objects whenever the model changes (does NOT touch zoom/pan)
   useEffect(() => {
@@ -706,11 +706,6 @@ export default function FabricStage(props: Props) {
     <div ref={wrapRef} className="canvas-wrap"
       onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
       <canvas ref={elRef} />
-      {hasNuts && (
-        <p className="nut-key">
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" /></svg> Nuts of the cabinet
-        </p>
-      )}
       {tip && tip.model === model && tip.zoom === zoom && (
         <div className="tip" style={{ // above the middle of the part, but never cut on the left or right
           left: tip.x, top: tip.y, transform: `translate(min(max(-50%, ${4 - tip.x}px), ${tip.right - tip.x}px - 100%), calc(-100% - 6px))`,

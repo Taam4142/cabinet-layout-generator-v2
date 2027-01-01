@@ -248,9 +248,9 @@ export default function App() {
   const [svc, setSvc] = useState<"checking" | "online" | "offline">("checking");
   const [showBom, setShowBom] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  // the cabinets, for admins only. `admin` = who opened the window: it stays open if the server is away for a moment
-  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose"; admin: string } | null>(null);
-  const openCabinets = ready && isAdmin && userId ? (what: "list" | "new" | "choose") => setCabinetWindow({ what, admin: userId }) : null;
+  // the cabinets of the team. `who` opened the window: it stays open if the server is away for a moment
+  const [cabinetWindow, setCabinetWindow] = useState<{ what: "list" | "new" | "choose"; who: string } | null>(null);
+  const openCabinets = ready && userId ? (what: "list" | "new" | "choose") => setCabinetWindow({ what, who: userId }) : null; // null: the list is on the server
   const chooseCabinet = openCabinets && (() => openCabinets("choose"));
   const [editKey, setEditKey] = useState<string | null>(null);
   const [insertFor, setInsertFor] = useState<InsertTarget | null>(null);
@@ -386,7 +386,7 @@ export default function App() {
       const undoKey = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase());
       if (onCabinet && !undoKey) { // what is selected on the panel is out of sight: no key may move or delete it
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") e.preventDefault(); // nor mark all texts of the page
-        if (openCabinets) doors.onKey(e, arrows[e.key]);
+        doors.onKey(e, arrows[e.key]);
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selections.length) { e.preventDefault(); deleteSelected(); }
@@ -419,10 +419,10 @@ export default function App() {
     catch (e) { setStatus({ kind: "error", message: `The ${what} was not made. ${why(e)}` }); return false; }
   }
 
-  // with a cabinet, a window asks first what the file should show (for admins only, until everything about cabinets is there)
+  // with a cabinet, a window asks first what the file should show
   const [exporting, setExporting] = useState<{ open: boolean; file: ExportFile; cabinet: boolean }>({ open: false, file: "PDF", cabinet: true });
   function startExport(file: ExportFile) {
-    if (openCabinets && inCabinet(model)) chooseExport({ open: true, file });
+    if (inCabinet(model)) chooseExport({ open: true, file });
     else void makeDrawing(file, false);
   }
   /** Another choice there. What went wrong with the one before is old then. */
@@ -604,8 +604,8 @@ export default function App() {
         model={model} auth={auth} ready={ready} dirty={dirty} status={status} onCloseMessage={() => setStatus({ kind: "idle" })} busy={busy}
         mistakes={mistakes(issues)} onMistakes={showMistakes}
         lastSaved={cloud.row?.base ?? null} cloudBusy={cloud.cloudBusy} svc={svc} backup={backup}
-        onCabinets={openCabinets && (() => openCabinets("list"))}
-        dxfScale={dxfScale} paper={paper} zoom={onCabinet ? (model.cabinet && cabinetZoom) || null : zoom} alignEnabled={alignEnabled} align={!onCabinet ? "panel" : openCabinets && model.cabinet ? "doors" : null}
+        onCabinets={isAdmin && openCabinets ? () => openCabinets("list") : null}
+        dxfScale={dxfScale} paper={paper} zoom={onCabinet ? (model.cabinet && cabinetZoom) || null : zoom} alignEnabled={alignEnabled} align={!onCabinet ? "panel" : model.cabinet ? "doors" : null}
         canUndo={canUndo} canRedo={canRedo}
         onRename={renameProject} onNew={() => (openCabinets ? openCabinets("new") : startProject("", null))} onOpenProjects={cloud.openProjectsModal}
         onSave={cloud.doSaveCloud} onSignOut={doSignOut} onDuplicate={cloud.doDuplicateCurrent}
@@ -628,9 +628,9 @@ export default function App() {
         onCloseProblems={() => setUpload((u) => ({ ...u, problems: [] }))}
         onAddPart={addPart} onEditPart={setEditKey} onDeletePart={deleteLibraryPart}
         onAddDuct={doAddDuct} onAddCustomPart={addCustomPart} onAddSet={doAddSet}
-        other={!onCabinet ? null : !openCabinets || !model.cabinet ? {
+        other={!onCabinet ? null : !model.cabinet ? {
           title: "Cabinet parts", upload: null,
-          parts: <p className="muted small">{openCabinets ? "Choose a cabinet first. Then its doors can get an HMI, lamps, buttons and a name plate." : "Only an admin can change the doors of a cabinet."}</p>,
+          parts: <p className="muted small">Choose a cabinet first. Then its doors can get an HMI, lamps, buttons and a name plate.</p>,
         } : {
           title: "Cabinet parts", upload: "⬆ Upload a part for a door (or drop its DXF here)",
           parts: <DoorLibrary library={library} cabinet={model.cabinet} own={doors.own} onOwn={doors.setOwn} onAdd={(what) => { doors.add(what); setPane("drawing"); }} room={doors.room} onAddCover={(kind) => { doors.addToSide(kind); setPane("drawing"); }} />,
@@ -638,8 +638,8 @@ export default function App() {
       />
 
       <main className="stage">
-        {/* for admins only until everything about cabinets is there; without a server it stays as long as it is open */}
-        {(openCabinets || onCabinet) && (
+        {/* without a cloud there is no list of cabinets, but a layout out of a file can have one */}
+        {(cloudEnabled || model.cabinet || onCabinet) && (
           <StageTabs tab={stage.tab} onTab={openTab} cabinet={model.cabinet?.drawing} show={show} onShow={onShow} />
         )}
         <div className="sheet">
@@ -662,8 +662,8 @@ export default function App() {
           {stage.seen && (
             <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} inside={depthShown ? found : null} show={show}
               onZoom={setCabinetZoom} onChoose={chooseCabinet}
-              onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m)))}
-              door={openCabinets && { selected: doors.selected, onSelect: selectOnCabinet, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
+              onMove={(what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m))}
+              door={{ selected: doors.selected, onSelect: selectOnCabinet, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
           )}
         </div>
       </main>
@@ -679,7 +679,7 @@ export default function App() {
           selections={selections} setSelections={setSelections}
           rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
           deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-          onInsertFor={setInsertFor} onCabinetPart={(id) => { openTab("cabinet"); doors.find(id); }} onCabinet={chooseCabinet} onOptions={openCabinets && (() => openTab("cabinet"))}
+          onInsertFor={setInsertFor} onCabinetPart={(id) => { openTab("cabinet"); doors.find(id); }} onCabinet={chooseCabinet} onOptions={() => openTab("cabinet")}
         />
       )}
 
@@ -698,8 +698,7 @@ export default function App() {
       )}
 
       {showBom && (
-        // the cabinet counts for admins only, like in the files, until everything about cabinets is there
-        <BomModal model={openCabinets ? model : withCabinet(model, null)} library={library} paper={paper} set={set} onClose={() => setShowBom(false)} />
+        <BomModal model={model} library={library} paper={paper} set={set} onClose={() => setShowBom(false)} />
       )}
 
       {editKey && library[editKey] && (
@@ -717,7 +716,7 @@ export default function App() {
       )}
 
       {showShare && cloud.row && (
-        <ShareModal projectId={cloud.row.id} model={model} library={library} canChoose={!!openCabinets} unsaved={dirty}
+        <ShareModal projectId={cloud.row.id} model={model} library={library} unsaved={dirty}
           onClose={() => setShowShare(false)} />
       )}
 
@@ -748,10 +747,10 @@ export default function App() {
           onRestore={cloud.doRestoreRevision} onClose={() => cloud.setHistoryFor(null)} />
       )}
 
-      {cabinetWindow?.what === "list" && <CabinetsModal userId={cabinetWindow.admin} svc={svc} onClose={() => setCabinetWindow(null)} />}
-      {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.admin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
+      {cabinetWindow?.what === "list" && <CabinetsModal userId={cabinetWindow.who} isAdmin={isAdmin} svc={svc} onClose={() => setCabinetWindow(null)} />}
+      {cabinetWindow?.what === "new" && <NewProjectModal userId={cabinetWindow.who} isAdmin={isAdmin} svc={svc} onStart={startProject} onClose={() => setCabinetWindow(null)} />}
       {cabinetWindow?.what === "choose" && (
-        <ChooseCabinetModal model={model} userId={cabinetWindow.admin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
+        <ChooseCabinetModal model={model} userId={cabinetWindow.who} isAdmin={isAdmin} svc={svc} onUse={(c, size) => resizeThePlate(size, c)} onClose={() => setCabinetWindow(null)} />
       )}
 
       {exporting.open && inCabinet(model) && (

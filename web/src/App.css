@@ -217,7 +217,7 @@
 
 /* cabinets: the list (CabinetsModal), the files (AddCabinetsModal), the check (CheckCabinetModal) */
 .cabinets-modal { width: 980px; }
-.cabinets-modal .modal-actions .add { margin-right: auto; }
+.cabinets-modal .modal-actions .add { align-self: center; margin-right: auto; }
 .cabinets-modal .modal-actions button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .new-name { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; }
 .new-name span { flex: none; }
@@ -349,7 +349,8 @@
 }
 .stage-tabs nav button:first-child { flex: none; }
 .stage-tabs nav button[aria-pressed="true"] { font-weight: 700; color: #1a1a1a; box-shadow: inset 0 -3px 0 #2f6fed; }
-.stage-tabs .nut-key { position: static; margin-left: auto; background: none; }
+.stage-tabs .nut-key { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 2px 12px 2px 6px; font-size: 12px; line-height: 1.4; color: #374151; white-space: nowrap; }
+.nut-key circle { fill: none; stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
 .stage-tabs .show { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; color: #444; } /* without room it is a second line */
 .stage-tabs .seg button { font-size: 12px; padding: 4px 10px; }
 /* the cabinet lies over the panel, which keeps its size and its view */
@@ -407,13 +408,6 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .canvas-wrap canvas { display: block; }
-
-/* what the small dashed circles are, above the drawing */
-.nut-key {
-  position: absolute; top: 8px; right: 10px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 6px;
-  font-size: 12px; line-height: 1.4; color: #374151; background: rgba(238, 240, 242, 0.85); border-radius: 4px; pointer-events: none;
-}
-.nut-key circle { fill: none; stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
 
 /* what goes into a file (ExportModal) */
 .export-modal { width: 760px; font-size: 13px; }
@@ -595,6 +589,9 @@
 }
 @media (max-width: 599px) {
   .stage-tabs nav { flex: 1 0 100%; }
+  .stage-tabs.on-panel { flex-wrap: nowrap; column-gap: 4px; } /* there is nothing to choose, so one line is enough */
+  .stage-tabs.on-panel nav { flex: 1 1 0; }
+  .stage-tabs.on-panel .nut-key { margin: 0; }
   .stage-tabs .show { order: 1; padding: 0 8px 5px; }
   .stage-tabs .show > :first-child, .stage-tabs .more { display: none; } /* two short lines: the tabs, and what to show */
   .stage-tabs .nut-key { order: 2; margin: 0 6px 5px 0; }

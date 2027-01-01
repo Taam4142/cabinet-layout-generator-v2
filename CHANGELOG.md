@@ -10,11 +10,22 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
-### Added — the parts list remembers what your team typed (only admins see it for now)
+### Changed — the cabinet is there for everybody
+Everything about cabinets was for admins only while it was built. Now the whole team has it.
+- **Everybody can choose a cabinet** for a new or an old project, put parts on its doors and fans on its sides, use the options, the depth check and the spec lines, and get all of it in every file, in the BOM and
+  behind a share link.
+- **New asks for the name of the project and its cabinet.** "Start without a cabinet" is one click.
+- **Only admins add, edit and delete cabinets**, because the list counts for everybody, like the shared parts.
+- **A project without a cabinet is as before:** PDF, PNG, SVG and DXF start at once, and the BOM and share links are the same.
+- **Without the server** nobody can choose another cabinet, because the list is there. A project that has one can still be changed.
+- What the small dashed circles on the plate are stands beside the tabs now, no longer on the drawing.
+- **The user guide has a part about the cabinet**, with a picture.
+
+### Added — the parts list remembers what your team typed
 - When a line of the cabinet has no words of its own, and somebody typed some for the same thing in one of the last saved projects, the BOM offers them: who makes the red lamps and which model, for example.
   **Fill them in** takes all of them, the lines are blue then so that you can check them, and one Undo takes them back. Nothing comes into the list by itself.
 
-### Added — a share link can show the cabinet (only admins see the choice for now)
+### Added — a share link can show the cabinet
 - **"What do they see?"** When you make a link for a layout with a cabinet, choose **Panel only** or **Panel in cabinet**, with small pictures of both. **Change…** changes it later, and the link stays the same.
   Every link that is there already shows the panel, until somebody chooses otherwise. A new link after **Revoke** starts again.
 - **The shared page has two tabs then, Cabinet and Panel.** The cabinet has the views that are printed, the parts on its doors, fans, filters and the spec lines. Zoom and move it like the panel. On a phone the views
@@ -29,7 +40,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 ### Changed — the tab Cabinet on a phone that is held sideways
 - The spec lines stand beside the views there, so the cabinet is a lot larger.
 
-### Added — the cabinet in the parts list (only admins see it for now)
+### Added — the cabinet in the parts list
 - **The BOM counts the cabinet and all that is on it,** in a group of its own above the panel: the cabinet, HMI, name plates, lamps, meters, selectors and buttons, fans, filters, parts of the library on
   the doors, and a handle, a master key lock, an LED lamp and a limit switch if you chose them. Lamps and buttons have one line for each colour.
 - **What the maker has drawn counts, too,** if somebody wrote it down in the list of cabinets ("In the drawing already").
@@ -42,7 +53,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 ### Changed — the steel of a cabinet
 - The check window says now that the title block can be wrong, and to compare the number with the maker's catalog.
 
-### Added — spec lines on the sheet with the cabinet (only admins see it for now)
+### Added — spec lines on the sheet with the cabinet
 - **Up to ten lines of text at the bottom right of the sheet with the cabinet,** for example its colour, its size and its steel. In PDF, PNG and SVG, and as real text in the DXF. The sheet of the panel and
   "Panel only" are as before.
 - In the tab Cabinet press **+ Add spec lines**, in the drawing or at the right side. There are ten boxes, five for each column, and one box is one line. The app writes the "- " in front. Enter goes to
@@ -54,7 +65,7 @@ re-tagged here at the same commits so the whole story lives in one place._
   the list at the right side says so.
 - **The lines are never covered.** If there is no room for them, the views move, and only if that isn't enough they get the next smaller scale. A line that is too long is printed smaller.
 
-### Changed — the meter on a door looks like a digital one (only admins see it for now)
+### Changed — the meter on a door looks like a digital one
 - A display with two rows of digits and four buttons below it, in place of a scale with a needle. On the screen, in PDF, PNG, SVG and DXF, also in projects that have a meter already.
 - Its unit stands in the display. A new one starts without a unit, because a power meter shows many.
 - A new one gets the tag DPM01 (digital power meter), the next one DPM02. Meters that are there keep theirs.
@@ -62,7 +73,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ### Added — is there room between the doors and the plate? (needs one re-run of `supabase/schema.sql`)
 - **A part of the library has a depth:** how far it stands out from the plate, with its rail. Type it when you upload a part, or later with ✎. Empty means: nobody knows it yet.
-- **In the tab Cabinet** (only admins see it for now) **the side views show every part as a simple box:** parts and wire ducts on the plate, parts on the doors, fans and filters. Green
+- **In the tab Cabinet the side views show every part as a simple box:** parts and wire ducts on the plate, parts on the doors, fans and filters. Green
   = 30 mm or more between two things that face each other. Yellow = less, with a notice in the list. Red = they overlap, and that is a mistake. The number in the drawing says how many mm are free.
 - **Side by side counts as free.** Two parts only meet when one is in front of the other. A fan or a filter only has to keep off what is beside it.
 - **The app finds the plate and the second door** in the side view that the maker drew. Where the drawing doesn't show the plate, type it once for the cabinet (Cabinets…, ✎) or for the project.
@@ -70,7 +81,7 @@ re-tagged here at the same commits so the whole story lives in one place._
   usual depth. It is dashed and called an estimate until somebody types the right one.
 - The colours change while you drag a part on a door. The boxes can be switched off, and they are never printed: PDF, PNG, SVG and DXF are as before.
 
-### Added — fans and filters on the sides of the cabinet (only admins see it for now)
+### Added — fans and filters on the sides of the cabinet
 In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **None, one or two of each.** Choose how many at the right side, or click or drag **Fan** and **Filter** from the left side. Each one has its side, its size and its height.
 - **4 inch (150 × 150 mm) or 6 inch (255 × 255 mm).** A size for which the cabinet isn't deep enough is grey. If the app finds too little room in the drawing, it only warns.
@@ -85,7 +96,7 @@ In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and S
 - On another cabinet they stay at their share of the height, so a filter at the bottom stays at the bottom.
 - When the maker has drawn a fan or a filter already (it is in the list of the cabinet), the right side says so.
 
-### Added — parts on the doors of the cabinet (only admins see it for now)
+### Added — parts on the doors of the cabinet
 In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **HMI.** Choose brand and model, and the app knows the size: 41 panels of Samkoon, Siemens, Mitsubishi and IDEC, out of the makers' documents. For another one you
   type the size. The app also says how large the hole and how deep the panel is. Check the data sheet before you cut.
@@ -103,7 +114,7 @@ In the tab Cabinet, at the left side. They are on the screen, on the first sheet
   has a red frame, also while it is chosen.
 - A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
 
-### Changed — the options of a cabinet stand beside its drawing (only admins see it for now)
+### Changed — the options of a cabinet stand beside its drawing
 - **The window "Options of …" is gone.** Side of the lock, handle, master key lock, limit switch and lamp are at the right side of the tab Cabinet now. You see each
   choice in the large drawing at once, and each is one Undo step. **Options…** at the right side of the panel leads there.
 - What this cabinet can't have is still grey, with the reason. What the project wants and can't get is red.
@@ -116,7 +127,7 @@ Export DXF, for everybody. The drawing itself is as before.
 - **Thai letters are in Tahoma.** Arial has none, so some programs showed boxes. All other texts stay in Arial.
 - **When the file opens, you see all of the drawing.**
 
-### Added — the cabinet on the screen (only admins see it for now)
+### Added — the cabinet on the screen
 The seventh step.
 - **Two tabs above the drawing: Panel and Cabinet.** A layout opens with its panel, as before. The tab Cabinet shows the cabinet with your panel in it: Front,
   Inner if it has a second door, Plate, and both sides, with height, width and depth. Without a cabinet it has a button to choose one.
@@ -130,10 +141,10 @@ The seventh step.
 - **The right side** says how large the panel is, and which size the cabinet is made for if that is another one. It also says what the project wants and this
   cabinet can't have.
 
-### Added — the panel in its cabinet, as DXF (only admins see it for now)
+### Added — the panel in its cabinet, as DXF
 The sixth step.
 - **Export DXF of a project with a cabinet asks first: "Panel only" or "Panel in cabinet"**, in the same window as PDF, PNG and SVG. "Panel only" gives the
-  same file as before, at 1:1 or 1:100. Projects without a cabinet give their file at once, and so do all projects for members.
+  same file as before, at 1:1 or 1:100. Projects without a cabinet give their file at once.
 - **"Panel in cabinet" is one file in real size.** The views of the cabinet stand left of the panel, on the same ground, with their titles and sizes, and with
   the options of the project.
 - **Three tabs: CABINET, PANEL and BOM.** The first two are the sheets of the PDF on A3: the same scales, and everything in the same place.
@@ -144,7 +155,7 @@ The sixth step.
 - **Thai names are in Tahoma** in this file, because Arial has no Thai letters.
 - **When the file opens, you see all of it.** The frames of the windows in the tabs are not printed.
 
-### Added — options for the cabinet of a project (only admins choose them for now)
+### Added — options for the cabinet of a project
 Where people choose them: see "Changed" above.
 - **Side of the lock:** left or right. The hinges are on the other side then: Front, Inner and Plate as in a mirror. Your panel stays as it is.
 - **One handle in place of the round locks**, at half height of the door or at the height that you type. A second door keeps its own locks.
@@ -165,10 +176,10 @@ Where people choose them: see "Changed" above.
 - The line DASHED = SIZE NOT CONFIRMED is below the width of the plate.
 - **On a shared page the zoom buttons don't lie on the drawing any more**, which hid the width on a phone.
 
-### Added — the panel in its cabinet, as PDF, PNG and SVG (only admins see it for now)
+### Added — the panel in its cabinet, as PDF, PNG and SVG
 The fifth step. DXF is the sixth one, see above.
 - **PDF, PNG and SVG of a project with a cabinet ask first: "Panel only" or "Panel in cabinet"**, with a small picture of every page, the file type, the
-  paper and the scales. Your last choice stays. Projects without a cabinet give their file at once, as before, and so do all projects for members.
+  paper and the scales. Your last choice stays. Projects without a cabinet give their file at once, as before.
 - **"Panel in cabinet" is two sheets.** The first one shows the cabinet: Front, Inner if it has a second door, Plate with your panel, and Side, with
   width, height and depth. The second one shows the panel alone, large, with tags and row heights. That is one PDF with two pages, two pictures, or two
   drawings without a frame.
@@ -179,10 +190,10 @@ The fifth step. DXF is the sixth one, see above.
 - **"Panel only" gives the same files as before.** So do the parts list and share links.
 - **The views have the same names everywhere: Front, Inner, Plate, Side.** In the windows of the cabinets, "Second door" is Inner now, and "Inside" is Plate.
 
-### Added — a cabinet for each project (only admins choose it for now)
+### Added — a cabinet for each project
 The fourth step. PDF, PNG, SVG, DXF and the parts list are as before: the panel drawn in its cabinet comes next.
 - **New asks for a name and a cabinet.** The panel starts in the size that this cabinet is made for, with a wire duct on each side. "Start without
-  a cabinet" is there too. For members, New is as before.
+  a cabinet" is there too.
 - **Choose, change or remove the cabinet of a project** at the top of the right side, when nothing is selected. The panel keeps its size, or gets the
   one of the cabinet. Nothing on it moves, and one Undo takes all of it back.
 - **The nuts that hold the panel are on the drawing**, as small dashed circles, so that nothing gets in their way. Everybody who opens the project sees
@@ -196,7 +207,7 @@ The fourth step. PDF, PNG, SVG, DXF and the parts list are as before: the panel 
 ### Changed — a new project starts with a panel of 700 × 1500 mm
 It was 800 × 1500. For everybody. Saved projects stay as they are.
 
-### Added — the list of cabinets (only admins see it for now)
+### Added — the list of cabinets, for admins
 The third step: **Cabinets…** in the top bar.
 - **Add cabinets from the DXF drawings of the maker**, many files at once. The app shows what it found in each drawing: the views, the
   panel, the nuts and all sizes. A person looks at every cabinet before it is saved.
