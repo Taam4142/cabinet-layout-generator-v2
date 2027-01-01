@@ -20,7 +20,7 @@ const each = (v: unknown, good: (item: unknown) => boolean): boolean => Array.is
 
 /** A part on a door. One of a kind that this app doesn't know is no damage, it is shown as a mistake. */
 const doorPart = (p: unknown): boolean => isObject(p) && ["id", "kind", "on", "tag", "text"].every((k) => typeof p[k] === "string")
-  && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string");
+  && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "colour", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string");
 
 /** The same for a fan or a filter. */
 const cover = (o: unknown): boolean => isObject(o) && typeof o.side === "string" && hasNumbers(o, ["inch", "y_mm"]);

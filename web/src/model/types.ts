@@ -240,6 +240,8 @@ export interface DoorPart {
   model?: string;
   /** What a meter shows: V, A, Hz … */
   unit?: string;
+  /** Of a lamp or a button, for the parts list. The drawing has no colours. */
+  colour?: string;
   /** Which part of the library ("own"). */
   lib_key?: string;
 }

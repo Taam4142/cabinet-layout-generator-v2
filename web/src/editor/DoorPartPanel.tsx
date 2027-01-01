@@ -1,6 +1,6 @@
 /** What is chosen on the doors, at the right side of the tab "Cabinet": its fields, and what people can do with it. */
 import {
-  centreDoorParts, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
+  centreDoorParts, COLOURS, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
 } from "../model/doorParts";
 import { hmiBrands, hmiOf, HMIS, type Hmi } from "../model/hmi";
 import type { DoorPart, LayoutCabinet, LayoutModel, Library } from "../model/types";
@@ -42,7 +42,7 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
 
   const p = parts[0], item = library[p.lib_key ?? ""], box = doorBox(p, library), plate = p.kind === "plate", doors = doorsOf(p.kind, cabinet.drawing);
   const x = plate ? box.x : p.x_mm, y = plate ? box.y : p.y_mm, number = (v: number) => +v.toFixed(2);
-  const lines = p.text.split("\n");
+  const lines = p.text.split("\n"), colours = COLOURS[p.kind];
 
   return (
     <div key={p.id} className="door-form">
@@ -56,6 +56,14 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
       <Field label="Tag" value={p.tag} onChange={(v) => patch(p.id, { tag: v })} />
       {!plate && <Field label="Text under it" value={p.text} placeholder={p.tag} onChange={(v) => patch(p.id, { text: v })} />}
       {p.kind === "meter" && <Field label="Unit" value={p.unit ?? ""} onChange={(v) => patch(p.id, { unit: v })} />}
+      {colours && (
+        <Row label="Colour">
+          <select aria-label="Colour" title="For the parts list. The drawing has no colours" value={p.colour ?? ""} onChange={(e) => patch(p.id, { colour: e.target.value || undefined })}>
+            <option value="">— not chosen —</option>
+            {[...colours, ...(p.colour && !colours.includes(p.colour) ? [p.colour] : [])].map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Row>
+      )}
       {(plate || p.kind === "meter") && <SizeFields part={p} patch={(c, again) => patch(p.id, c, again)} />}
       {(doors.length > 1 || !doors.includes(p.on)) && (
         <Row label="Place">
@@ -69,7 +77,7 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
       <Num label="Y (mm)" value={number(y)} onChange={(v, again) => change((c) => moveDoorParts(c, [p.id], 0, v - y), again)} />
       <p className="muted small">
         From the top left corner of the cabinet to {plate ? "that of the plate" : p.kind === "own" ? "the middle of the part" : "the middle of the hole"}.
-        {!plate && " Without a text its tag is printed under it."}
+        {!plate && " Without a text its tag is printed under it."}{colours && " The colour is only for the parts list."}
       </p>
       <div className="panel-actions">
         {centre}

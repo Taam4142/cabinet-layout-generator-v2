@@ -1102,5 +1102,5 @@ drawing of the cabinet (`model/cabinetSides.ts`).
 - **Slow with many lines.** The heaviest real cabinet with 500 parts on the panel and 20 on the doors: dragging a fan and a held arrow key take 17 ms a picture. The field is looked for once for
   each cabinet (0.1 s for the heaviest one), and the lines of the sides are only worked out again when another side comes onto the sheet.
 - **Guard:** `covers`, `cabinetSides`, `cabinetSheet`, `cabinetPages`, `cabinetDxf`, `cabinetScreen`, `doorDrawing`, `test_in_cabinet.py`; 160 mistakes were planted on purpose, every one that
-  changes something makes a test fail. By hand: 20 runs in a browser with a stand-in database, also with a finger and on a phone size.
+  changes something makes a test fail. By hand: 21 runs in a browser with a stand-in database, also with a finger and on a phone size.
 - **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.

@@ -85,10 +85,10 @@ describe("a damaged cabinet: the layout says what is missing", () => {
 
   it("a part on a door needs a place, a size and its texts; what the app doesn't know is no damage", () => {
     const good = { id: "h1", kind: "lamp", on: "front", x_mm: 1, y_mm: 2, width_mm: 3, height_mm: 4, tag: "", text: "" };
-    expect(without("parts", [good, { ...good, id: "h2", kind: "horn", on: "roof", brand: "A", model: "B", unit: "V", lib_key: "c" }])).toBeNull();
+    expect(without("parts", [good, { ...good, id: "h2", kind: "horn", on: "roof", brand: "A", model: "B", unit: "V", colour: "Pink", lib_key: "c" }])).toBeNull();
     for (const field of Object.keys(good)) expect(without("parts", [good, { ...good, [field]: undefined }]), field).toBe("This layout is damaged (parts on the doors).");
     for (const field of ["x_mm", "height_mm"]) expect(without("parts", [{ ...good, [field]: '1" onload="x' }]), field).not.toBeNull();
-    for (const field of ["brand", "model", "unit", "lib_key"]) expect(without("parts", [{ ...good, [field]: 7 }]), field).not.toBeNull();
+    for (const field of ["brand", "model", "unit", "colour", "lib_key"]) expect(without("parts", [{ ...good, [field]: 7 }]), field).not.toBeNull();
   });
 
   it("a fan or a filter needs a side, a size and a height; one that the app doesn't know is no damage", () => {

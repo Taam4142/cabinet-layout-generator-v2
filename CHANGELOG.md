@@ -32,6 +32,7 @@ In the tab Cabinet, at the left side. They are on the screen, on the first sheet
   type the size. The app also says how large the hole and how deep the panel is. Check the data sheet before you cut.
 - **Name plate** with up to three lines (it begins with the name of the project), **pilot lamp, push button, selector switch** of 22 mm, and **meter** of 96 × 96 mm.
 - **Your own parts:** any part of the library, a part from a DXF that you upload there, or a custom part. They can also go into the cabinet beside the panel.
+- **Lamps and push buttons can have a colour**, so that the parts list can keep them apart later. The drawing has no colours.
 - **Click to add, or drag it to its place.** Lamps and buttons go beside each other, and nothing new goes onto the handle or a lock. A part that you drag goes to the line of others, to the same distance, or to the
   middle of the door ("Align" in the top bar switches that off).
 - **A second door behind a glass:** parts on it are seen in the front view, too. Holes that the maker drew are found: an HMI, a meter or a lamp goes right into its hole.

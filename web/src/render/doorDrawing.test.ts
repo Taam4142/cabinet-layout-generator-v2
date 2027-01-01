@@ -32,7 +32,8 @@ describe("a part on a door", () => {
     if (kind === "plate" || kind === "hmi") expect(read[0].points[1].x, "round corners are never larger than the part").toBeGreaterThanOrEqual(read[0].points[0].x);
   });
 
-  it("each kind looks different", () => {
+  it("each kind looks different, and a colour is only for the parts list", () => {
+    expect(one(part("lamp", 100, 200, { tag: "H1", colour: "Red" }))).toEqual(one(part("lamp", 100, 200, { tag: "H1" })));
     expect(new Set(["lamp", "button", "selector"].map((k) => one(part(k as DoorKind, 100, 200)).lines)).size).toBe(3);
   });
 
