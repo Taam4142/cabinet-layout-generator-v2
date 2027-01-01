@@ -54,8 +54,8 @@ redesigning title-block geometry (assumes a standard attributed block exists).
 
 `title_block_field_map` (PROJECT/CLIENT/DRAWN_BY/CHECKED_BY/DATE/REV/PROJECT_NO + `apply_to`); revision
 entry `{rev, date, description, by, apply_to[]}`; generated `register[]` (sheet_no, title, rev, date).
-**[as-built]** The attribute map must support the **two real templates** (Ref 05 §8): BMA SCADA and Dept.
-of Drainage grid (+ T.PRO CONNECT variant).
+**[as-built]** The attribute map must support the **two real templates** (Ref 05 §8): the SCADA sheet and the
+grid sheet (+ a sub-contractor variant).
 
 ## 5. Features (unchanged)
 
