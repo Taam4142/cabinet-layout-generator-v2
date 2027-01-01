@@ -131,9 +131,9 @@ export interface DisplayPrefs {
 }
 
 /**
- * A manual Bill-of-Materials line for something NOT drawn on the back-plate — the
- * cabinet, name plates, lamp, fans, outlets, etc. All fields human-entered; merged
- * into the BOM after the counted device rows. (Never invented — CLAUDE.md §0.)
+ * A manual Bill-of-Materials line for something that the app doesn't count: outlets,
+ * cables, and without a cabinet in the layout also that and what is on its doors. All
+ * fields human-entered; merged into the BOM after the counted rows. (Never invented — CLAUDE.md §0.)
  */
 export interface BomExtra {
   id: string;
@@ -142,7 +142,12 @@ export interface BomExtra {
   manufacturer: string;
   model: string;
   qty: number;
+  /** It looks like a line that the app counts, and somebody said: both are right (cabinetBom.ts). */
+  keep?: true;
 }
+
+/** What somebody typed for a line that the app counts. */
+export interface BomText { item_no?: string; description?: string; manufacturer?: string; model?: string }
 
 export interface LayoutModel {
   project: ProjectMeta;
@@ -275,6 +280,8 @@ export interface LayoutCabinet extends CabinetOptions {
   door2_at_mm?: number;
   /** Text at the bottom right of its sheet (specLines.ts), as somebody typed it: 1 to 5 are the left column, 6 to 10 the right one. "" = nothing there. */
   lines?: string[];
+  /** Typed in the parts list, for example who makes the red lamps. The key says for which line (cabinetBom.ts). */
+  bom?: Record<string, BomText>;
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */

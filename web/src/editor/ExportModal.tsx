@@ -2,6 +2,8 @@
 import { useId, useMemo } from "react";
 import type { FileType } from "../export/inBrowser";
 import NoAnswer from "../lib/NoAnswer";
+import { buildBom } from "../model/bom";
+import { typedTwice } from "../model/cabinetBom";
 import { missingOptions } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import type { Library } from "../model/types";
@@ -52,6 +54,8 @@ export default function ExportModal({ model, library, file, paper: chosen, dxfSc
     const { svgs, scales } = composeCabinetPages(model, library, pictures, paper);
     return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}`, missing: missingOptions(model.cabinet, pictures) };
   }, [model, library, paper, pictures]);
+  // the list of materials is in no other file
+  const twice = useMemo(() => (file === "DXF" && cabinet ? typedTwice(model, buildBom(model, library).rows).length : 0), [model, library, file, cabinet]);
 
   return (
     <Modal title="Export" className="export-modal" onClose={onClose} problem={problem}
@@ -99,6 +103,7 @@ export default function ExportModal({ model, library, file, paper: chosen, dxfSc
         {file !== "SVG" && <span className="export-scale">{cabinet ? both?.scale : file !== "DXF" && "Not to scale"}</span>}
       </div>
       <p className="modal-note">{FILES[file][cabinet ? 1 : 0]}</p>
+      {twice > 0 && <p className="modal-note bad">{twice === 1 ? "1 line of the BOM may be counted twice. Open the BOM and look at it first." : `${twice} lines of the BOM may be counted twice. Open the BOM and look at them first.`}</p>}
       {cabinet && both?.missing.map((text) => <p key={text} className="modal-note bad">{text}</p>)}
     </Modal>
   );

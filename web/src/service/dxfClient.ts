@@ -11,6 +11,7 @@ import { isSide } from "../model/cabinetSides";
 import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
+import { withCabinet } from "../model/cabinetPanel";
 import { sizeUnconfirmed } from "../model/confirm";
 import { marks } from "../model/marks";
 import { fileStem } from "../model/filename";
@@ -114,7 +115,7 @@ export function dxfRequest(model: LayoutModel, library: Library, scale: DxfScale
   // The BOM aggregation is the tested TS core (single source of truth); the service
   // only lays these rows out on its BOM layout tab (never re-counts). itemNo() gives
   // the same collapsed ITEM NO. string the on-screen table + CSV use.
-  const bom = buildBom(model, library).rows.map((r) => ({
+  const bom = buildBom(cabinet ? model : withCabinet(model, null), library).rows.map((r) => ({
     item_no: itemNo(r),
     description: r.description,
     manufacturer: r.manufacturer,
