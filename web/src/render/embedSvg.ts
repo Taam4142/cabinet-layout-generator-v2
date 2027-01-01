@@ -16,14 +16,16 @@
  *   2. maps every stroke/fill colour to print black, like a monochrome plot —
  *      EXCEPT areas in the colour of the background, which are masks (wipeouts)
  *      and print white,
- *   3. strips anything executable (scripts / on* handlers / foreignObject /
- *      javascript: URLs) — svg_ref can arrive via a hand-edited layout import
- *      and shared layouts render in ANONYMOUS viewers' browsers (share links),
+ *   3. keeps only what belongs into a drawing (onlyDrawing.ts) — svg_ref can arrive
+ *      via a hand-edited layout import, and shared layouts render in ANONYMOUS
+ *      viewers' browsers (share links),
  *   4. namespaces classes and ids per definition so two parts can't collide.
  *
  * Pure string→string, unit-tested; parse failure returns null and the caller
  * keeps the plain rectangle (never a broken drawing).
  */
+
+import { onlyDrawing } from "./onlyDrawing";
 
 export interface EmbedBox { x: number; y: number; w: number; h: number }
 
@@ -54,16 +56,6 @@ function monochrome(s: string, ground: string, line: number): string {
     .replace(new RegExp(`stroke:\\s*(${HEX.source})`, "g"), () => `stroke: ${BLACK}`)
     .replace(new RegExp(`fill="(${HEX.source})"`, "g"), (_m, c: string) => `fill="${plotFill(c)}"`)
     .replace(new RegExp(`fill:\\s*(${HEX.source})`, "g"), (_m, c: string) => `fill: ${plotFill(c)}`);
-}
-
-/** Strip anything executable — svg_ref is treated as untrusted markup. */
-function sanitized(s: string): string {
-  return s
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
-    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject\s*>/gi, "")
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
-    .replace(/((?:xlink:)?href\s*=\s*")\s*javascript:[^"]*(")/gi, "$1#$2");
 }
 
 /** Prefix ezdxf's `C<n>` class names and any `id="…"` refs with the def's ns. */
@@ -100,7 +92,7 @@ export function buildPartDef(svgRef: string, defId: string, thick = 1): PartDef 
   );
   const lines = [...drawing.matchAll(/stroke-width: (\d+)/g)].map((m) => +m[1]).filter((w) => w > 0);
   const line = lines.length ? Math.min(...lines) : Math.max(vbw, vbh) / 400;
-  const plot = monochrome(sanitized(drawing), ground, line);
+  const plot = monochrome(onlyDrawing(drawing), ground, line);
   const inner = namespaced(plot.replace(/(stroke-width: )(\d+)/g, (_m, w: string, mm: string) => w + Math.round(+mm * thick)), `${defId}-`);
   return { id: defId, def: `<g id="${defId}">${inner}</g>`, minx, miny, vbw, vbh };
 }

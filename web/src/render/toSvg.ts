@@ -179,7 +179,7 @@ function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: b
     const txt = tags && el.tag
       ? tagText(el.tag, el.x_mm + f.w / 2, el.y_mm + f.h / 2, el.rot_deg + VERTICAL_TEXT_DEG, fitFontSize(el.tag, size.h, size.w))
       : "";
-    return `<g data-id="${el.id}" data-layer="EQUIP">${body}${txt}</g>`;
+    return `<g data-id="${esc(el.id)}" data-layer="EQUIP">${body}${txt}</g>`;
   }
   // the real uploaded linework over the footprint rect (monochrome-plot style)
   const art = stampArt(item, el.x_mm, el.y_mm, el.rot_deg, f.w, f.h);
@@ -189,7 +189,7 @@ function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: b
   const center = item.source === "rect" && item.custom && item.name
     ? tagText(item.name, el.x_mm + f.w / 2, el.y_mm + f.h / 2, 0, fitFontSize(item.name, f.w, f.h))
     : "";
-  return `<g data-id="${el.id}" data-layer="EQUIP">${body}${art}${label}${center}</g>`;
+  return `<g data-id="${esc(el.id)}" data-layer="EQUIP">${body}${art}${label}${center}</g>`;
 }
 
 /** How wide lines and how long dashes are, in mm of the plate. See `n` and `bold` in PlateOptions. */
@@ -265,7 +265,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     const h = horizontal ? d.width_mm : d.length_mm;
     const cx = d.x_mm + w / 2;
     const cy = d.y_mm + h / 2;
-    parts.push(`<g data-id="${d.id}" data-layer="DUCT">`);
+    parts.push(`<g data-id="${esc(d.id)}" data-layer="DUCT">`);
     parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="${pen(0.4)}"/>`);
     // label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of the duct thickness
     const text = `WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, em = d.width_mm * 0.6, long = 0.62 * text.length * em, high = ARIAL_CAP_PER_EM * em;
@@ -279,7 +279,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     const item = library[g.lib_key];
     const layout = groupLayout(g, library);
     if (!layout) continue; // a red mark takes its place
-    parts.push(`<g data-id="${g.id}" data-layer="EQUIP">`);
+    parts.push(`<g data-id="${esc(g.id)}" data-layer="EQUIP">`);
     for (const p of layout.pieces) {
       parts.push(`<rect x="${p.x_mm}" y="${p.y_mm}" width="${p.w}" height="${p.h}" fill="#fff" stroke="#222" stroke-width="${pen(0.3)}"${dash(sizeUnconfirmed(library[p.lib_key]), long)}/>`);
       // real linework for members/caps too (an uploaded terminal drawing repeats)
@@ -307,7 +307,7 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     const x = host.x_mm + l.dx_mm;
     const y = host.y_mm + l.dy_mm;
     const turn = l.rot_deg % 360 !== 0 ? ` transform="rotate(${l.rot_deg} ${x} ${y})"` : "";
-    parts.push(`<text x="${x}" y="${+(y + LABEL_BASELINE_MM).toFixed(3)}" font-size="${LABEL_FONT_MM}" data-id="${l.id}" data-layer="TEXT"${turn}>${esc(l.text)}</text>`);
+    parts.push(`<text x="${x}" y="${+(y + LABEL_BASELINE_MM).toFixed(3)}" font-size="${LABEL_FONT_MM}" data-id="${esc(l.id)}" data-layer="TEXT"${turn}>${esc(l.text)}</text>`);
   }
 
   // in front of ducts and parts, so that people see what is on a nut

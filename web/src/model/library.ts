@@ -1,5 +1,5 @@
 /**
- * Seed equipment library + house-style constants, from 05_Reference (AMR/BMA).
+ * Seed equipment library + house-style constants, from docs/planning/05_Reference.
  *
  * RULE (CLAUDE.md §0): dimensions flagged `confirm: true` are ESTIMATES and must
  * be replaced with datasheet/measured values before production. The upload flow
