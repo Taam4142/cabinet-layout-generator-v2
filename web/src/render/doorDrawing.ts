@@ -5,7 +5,7 @@
  */
 import { moveLine, seenIn } from "../model/cabinetLines";
 import type { SideAreas } from "../model/cabinetSides";
-import { BUTTON, METER, METER_SIZE, PILOT, rect, roundRect, SELECTOR } from "../model/cabinetSymbols";
+import { BUTTON, METER, METER_SIZE, METER_UNIT, PILOT, rect, roundRect, SELECTOR } from "../model/cabinetSymbols";
 import { coverBox, coverLetters, drawnCovers, type CoverKind } from "../model/covers";
 import type { Letters } from "../model/doorLetters";
 import { DOORS, doorBox, KIND_NAME, lettersOf } from "../model/doorParts";
@@ -13,7 +13,7 @@ import type { Box, Point, Size } from "../model/geometry";
 import { hmiOf } from "../model/hmi";
 import { MARK_MM, partProblem, redBox, type RedBox } from "../model/marks";
 import { drawable } from "../model/resolve";
-import { widthEm } from "../model/sheet";
+import { ARIAL_CAP_PER_EM, widthEm } from "../model/sheet";
 import type { CabinetView, DoorPart, LayoutCabinet, Library } from "../model/types";
 
 export interface DoorText extends Letters {
@@ -73,8 +73,8 @@ function pieceOf(p: DoorPart, library: Library, letters: Letters[]): DoorPiece {
   }
   const texts: DoorText[] = letters.map((l) => ({ ...l, x }));
   if (kind === "meter" && p.unit?.trim()) {
-    const k = Math.min(box.w, box.h) / METER_SIZE;
-    texts.push({ text: p.unit.trim(), x: x - 17 * k, y: y + 27 * k, em: Math.min(22, 40 / widthEm(p.unit.trim())) * k });
+    const k = Math.min(box.w, box.h) / METER_SIZE, em = Math.min(16, METER_UNIT.w / widthEm(p.unit.trim()));
+    texts.push({ text: p.unit.trim(), x: x + METER_UNIT.x * k, y: y + (METER_UNIT.y + (em * ARIAL_CAP_PER_EM) / 2) * k, em: em * k });
   }
   return { id, area: box, lines: moveLine(symbolOf(p, box), { x: -x, y: -y }, 1), texts, ...(item && { lib_key: p.lib_key }) };
 }

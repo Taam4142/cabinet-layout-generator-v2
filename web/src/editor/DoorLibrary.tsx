@@ -14,7 +14,7 @@ const ON_A_DOOR: { name: string; title: string; what: NewDoorPart }[] = [
   { name: "Pilot lamp 22 mm", title: "Pilot lamp", what: { kind: "lamp" } },
   { name: "Push button 22 mm", title: "Push button", what: { kind: "button" } },
   { name: "Selector switch 22 mm", title: "Selector switch", what: { kind: "selector" } },
-  { name: `Meter ${METER_SIZE} × ${METER_SIZE} mm`, title: "Volt, ampere and others", what: { kind: "meter" } },
+  { name: `Meter ${METER_SIZE} × ${METER_SIZE} mm`, title: "A digital meter, for example for power", what: { kind: "meter" } },
 ];
 
 interface Props {

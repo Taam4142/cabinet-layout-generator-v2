@@ -242,7 +242,7 @@ export interface DoorPart {
   /** Who makes it, and which one: an operator panel. */
   brand?: string;
   model?: string;
-  /** What a meter shows: V, A, Hz … */
+  /** What a meter shows: V, A, Hz … A power meter shows many, then there is none. */
   unit?: string;
   /** Of a lamp or a button, for the parts list. The drawing has no colours. */
   colour?: string;

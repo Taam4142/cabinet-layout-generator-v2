@@ -136,7 +136,7 @@ export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: 
   const like = alike.find((p) => p.id === near) ?? alike[alike.length - 1];
   const part: DoorPart = {
     id, on, x_mm: rounded(wide / 2), y_mm: Math.round((at * high) / 5) * 5, width_mm: usual.w, height_mm: usual.h, text: "",
-    ...(what.kind === "hmi" && { brand: HMIS[0].brand, model: HMIS[0].model }), ...(what.kind === "meter" && { unit: "V" }), ...what,
+    ...(what.kind === "hmi" && { brand: HMIS[0].brand, model: HMIS[0].model }), ...what,
     tag: freeTag(what.tag ?? tag, [...taken, ...partsOf(c).map((p) => p.tag)]),
   };
   if (part.kind === "own") { const { w, h } = doorSize(part, library); Object.assign(part, { width_mm: w, height_mm: h }); }

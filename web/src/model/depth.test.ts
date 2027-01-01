@@ -138,9 +138,9 @@ describe("how deep a part is", () => {
 
   it("else an estimate, and it is called so", () => {
     const of = (kind: DoorPart["kind"]) => doorDepth(door({ kind, depth_mm: undefined, brand: "Other" }), LIB);
-    expect((["hmi", "lamp", "button", "selector", "meter"] as const).map(of)).toEqual([60, 60, 60, 60, 100].map((mm) => ({ mm, guess: true })));
+    expect((["hmi", "lamp", "button", "selector", "meter"] as const).map(of)).toEqual([60, 60, 60, 60, 62].map((mm) => ({ mm, guess: true })));
     expect(of("plate")).toBeNull();
-    expect(says(empty({ parts: [door({ kind: "meter", tag: "V1", depth_mm: undefined })] }), { ...ONE, plate: 120 }))
+    expect(says(empty({ parts: [door({ kind: "meter", tag: "V1", depth_mm: undefined })] }), { ...ONE, plate: 82 }))
       .toEqual(['warning only 20 mm between "V1" on the front door and the plate. Less than 30 mm is little room for wires. A depth here is only an estimate']);
   });
 

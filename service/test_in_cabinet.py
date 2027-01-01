@@ -273,7 +273,7 @@ for view, v in VIEWS.items():
             del entities[:count]
             seen["lines"] += 1
     assert not entities, f"{view}: {entities}"
-assert seen == {"lines": 4 + 2 + 4 + 3, "block": 1 + 1 + 1, "red": 1, "text": 9 + 7 + 3}, seen
+assert seen == {"lines": 4 + 2 + 4 + 3, "block": 1 + 1 + 1, "red": 1, "text": 10 + 7 + 3}, seen
 assert [[e.dxf.text for e in full.blocks.get(name).query("TEXT")] for name in ("CABINET_LEFT", "CABINET_RIGHT")] == [["FILTER 4 in."], ["FAN 4 in.", "FILTER 4 in."]], "each side has its own"
 assert full.styles.get("THAI_BOLD").dxf.font == "tahomabd.ttf"
 assert Counter(e.dxf.name for e in full.modelspace().query("INSERT") if e.dxf.name.startswith("EQ_")) == counted[msp], "on the drawing of the panel nothing is new"

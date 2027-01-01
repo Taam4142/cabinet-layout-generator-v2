@@ -32,7 +32,8 @@ describe("a new part on a door", () => {
     expect(one("lamp")).toMatchObject({ kind: "lamp", on: "front", x_mm: 300, y_mm: 325, width_mm: 29, height_mm: 29, tag: "H1", text: "" });
     expect(one("plate")).toMatchObject({ width_mm: 200, height_mm: 40, tag: "NP1", y_mm: 120 });
     expect(one("hmi", "door2")).toMatchObject({ on: "door2", brand: "Samkoon", model: "SK-102QS", width_mm: 273, height_mm: 211, tag: "HMI01" });
-    expect(one("meter")).toMatchObject({ width_mm: 96, height_mm: 96, unit: "V", tag: "V1" });
+    expect(one("meter")).toMatchObject({ width_mm: 96, height_mm: 96, tag: "V1" });
+    expect(one("meter").unit).toBeUndefined(); // a power meter shows many
     expect([one("button").tag, one("selector").tag]).toEqual(["PB1", "S1"]);
     expect(one("lamp").unit).toBeUndefined();
     expect(one("lamp").brand).toBeUndefined();

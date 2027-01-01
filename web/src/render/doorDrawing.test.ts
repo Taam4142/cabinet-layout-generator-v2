@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exampleCabinet } from "../model/cabinet.example";
 import { around, readLines } from "../model/cabinetLines";
 import { doorBox } from "../model/doorParts";
+import { widthEm } from "../model/sheet";
 import type { Box } from "../model/geometry";
 import type { DoorKind, DoorPart, LayoutCabinet, Library } from "../model/types";
 import { coverPieces, doorPieces, inOrder, overPanel, type DoorPiece } from "./doorDrawing";
@@ -48,11 +49,19 @@ describe("a part on a door", () => {
 
   it("a meter has its unit in it, and all of it fits into a smaller one", () => {
     const large = one(part("meter", 300, 400, { width_mm: 96, height_mm: 96, unit: "V" })), small = one(part("meter", 300, 400, { width_mm: 48, height_mm: 96, unit: "V" }));
-    expect(large.texts).toEqual([{ text: "V", x: 283, y: 427, em: 22 }]);
-    expect(small.texts).toEqual([{ text: "V", x: 291.5, y: 413.5, em: 11 }]);
+    expect(large.texts).toEqual([{ text: "V", x: 325, y: expect.closeTo(395.7, 1), em: 16 }]);
+    expect(small.texts).toEqual([{ text: "V", x: 312.5, y: expect.closeTo(397.9, 1), em: 8 }]);
     expect(boxes(small.lines).slice(1).every((b) => b.x >= 276 && b.x + b.w <= 324)).toBe(true);
     expect(one(part("meter", 300, 400, { width_mm: 96, height_mm: 96, unit: " " })).texts).toEqual([]);
     expect(one(part("meter", 300, 400, { width_mm: 96, height_mm: 96, unit: "COS PHI" })).texts[0].em).toBeLessThan(12);
+  });
+
+  it("a meter is a digital one: a display with digits, and buttons below it. Nothing lies on its unit", () => {
+    const { lines, texts: [unit] } = one(part("meter", 300, 400, { width_mm: 96, height_mm: 96, unit: "kWh" })), [face, display, ...rest] = boxes(lines), half = (widthEm("kWh") * unit.em) / 2;
+    expect([face, display]).toEqual([near({ x: 252, y: 352, w: 96, h: 96 }), near({ x: 262, y: 362, w: 76, h: 56 })]);
+    expect([rest.filter((b) => b.y < 418).length, rest.filter((b) => b.y > 418).length]).toEqual([6, 4]);
+    expect(lines).not.toMatch(/A(?!3 3 )/); // no scale: only the round corners
+    expect([unit.x - half > Math.max(...rest.slice(0, 6).map((b) => b.x + b.w)), unit.x + half < 338]).toEqual([true, true]);
   });
 
   it("its text stands under it, a name plate has its lines on it", () => {
@@ -126,7 +135,7 @@ describe("what is seen through the glass", () => {
     expect(front(part("lamp", 300, 640, { ...D2, text: "RUN" }))[0].texts).toHaveLength(1);
     expect(front(part("lamp", 120, 400, { ...D2, text: "COMMUNICATION" }))[0].texts, "its text begins outside").toEqual([]);
     expect(front(part("lamp", 480, 400, { ...D2, text: "COMMUNICATION" }))[0].texts).toEqual([]);
-    expect(front(part("meter", 300, 105, { ...D2, width_mm: 96, height_mm: 96, unit: "V" }))[0].texts).toHaveLength(1);
+    expect([105, 125].map((y) => front(part("meter", 300, y, { ...D2, width_mm: 96, height_mm: 96, unit: "V" }))[0].texts.length)).toEqual([0, 1]);
     expect(front(part("plate", 300, 105, { ...D2, width_mm: 200, height_mm: 40, text: "A\nB" }))[0].texts.map((t) => t.text), "the first line is above it").toEqual(["B"]);
   });
 
