@@ -4,7 +4,8 @@
  */
 import { useEffect } from "react";
 import { SIDES } from "../model/cabinetSides";
-import { changeCover, COVER_KINDS, COVER_MM, coverRange, coversOf, MOST_COVERS, moveCovers, neverFits, noMore, removeCovers, type CoverKind, type PlacedCover, type SideRoom } from "../model/covers";
+import { changeCover, COVER_KINDS, COVER_MM, coverRange, coversOf, deepCover, MOST_COVERS, moveCovers, neverFits, noMore, removeCovers, type CoverKind, type PlacedCover, type SideRoom } from "../model/covers";
+import { coverDepth } from "../model/depth";
 import type { Cabinet, Cover, LayoutCabinet } from "../model/types";
 import { Num, Row } from "./fields";
 
@@ -54,7 +55,7 @@ export default function CoverForm({ cabinet, room, selected, onSelect, onCount, 
 
 function CoverBox({ cover: o, cabinet, room, chosen, onSelect, onChange }: Pick<Props, "room" | "onSelect" | "onChange"> & { cover: PlacedCover; cabinet: Cabinet; chosen: boolean }) {
   const choose = (change: Partial<Cover>) => { if (room) onChange((c) => changeCover(c, o.id, change, room)); };
-  const area = room?.areas[o.side];
+  const area = room?.areas[o.side], depth = o.mm ? coverDepth(o) : null;
   return (
     <div id={`cover-${o.id}`} className={`cover-box${chosen ? " chosen" : ""}`} role="group" aria-label={o.name} onFocus={() => { if (!chosen) onSelect([o.id]); }}>
       <div className="cover-name">
@@ -76,6 +77,8 @@ function CoverBox({ cover: o, cabinet, room, chosen, onSelect, onChange }: Pick<
       </Row>
       {!!o.mm && area && !coverRange(o.mm, area) && <p className="why missing">It is too large for this side: only {Math.floor(area.w)} × {Math.floor(area.h)} mm are free.</p>}
       <Num label="Middle, from the top (mm)" step={5} min={0} max={Math.floor(cabinet.geometry.body.height_mm)} value={o.y_mm} onChange={(y, again) => onChange((c) => moveCovers(c, [o.id], y - o.y_mm), again)} />
+      {depth && <Num label="Inside the cabinet (mm)" title="How far it reaches in from the side" above={0} value={depth.mm} onChange={(v, again) => onChange((c) => deepCover(c, o.id, v), again)} />}
+      {depth?.guess && <p className="why">{depth.mm} mm is the usual one, only an estimate.</p>}
     </div>
   );
 }

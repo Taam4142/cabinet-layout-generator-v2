@@ -98,4 +98,10 @@ describe("choose, change and remove", () => {
     expect(after.cabinet).toEqual({ drawing: large, lamp: true, parts: [{ ...lamp, x_mm: 200 }], fans: [{ side: "right", inch: 6, y_mm: 450 }] });
     expect("cabinet" in withCabinet(after, null)).toBe(false);
   });
+
+  it("where the plate is, typed by somebody, belongs to the cabinet before", () => {
+    const m = withCabinet(newModel("T"), cabinet), typed = { ...m, cabinet: { ...m.cabinet!, lamp: true as const, plate_at_mm: 230, door2_at_mm: 50 } };
+    expect(withCabinet(typed, { ...cabinet, id: "0a0a0a0a-0000-4000-8000-000000000002" }).cabinet).toEqual({ drawing: expect.anything(), lamp: true });
+    expect(withCabinet(typed, cabinet).cabinet).toEqual(typed.cabinet); // the same one again
+  });
 });

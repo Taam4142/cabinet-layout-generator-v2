@@ -336,7 +336,7 @@
 .cabinet-drawing .left .line, .cabinet-drawing .right .line { stroke-width: 0.75px; } /* far more lines than in the other views */
 .cabinet-drawing .piece .line { stroke-width: 1px; }
 .cabinet-drawing .nut { stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
-.cabinet-drawing .pale { opacity: 0.35; }
+.cabinet-drawing .pale > .drawing { opacity: 0.35; }
 .cabinet-drawing .size { fill: none; stroke: #333; stroke-width: 0.8px; }
 .cabinet-drawing .grip { fill: transparent; pointer-events: all; cursor: ns-resize; }
 .cabinet-drawing .grip:hover, .cabinet-drawing .going { stroke: #2f6fed; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
@@ -350,6 +350,19 @@
 .cabinet-drawing .part.selected.over .frame { stroke: #c00000; }
 .cabinet-drawing .part .take { fill: transparent; pointer-events: all; cursor: move; }
 .cabinet-drawing .part.cover .take { cursor: ns-resize; }
+.cabinet-drawing .part.tight .frame { stroke: #d99a00; stroke-width: 2px; }
+.cabinet-drawing .part.selected.tight .frame { stroke: #2f6fed; }
+/* how deep things are: simple boxes in the side views */
+.cabinet-drawing .depth { stroke-width: 1.2px; vector-effect: non-scaling-stroke; pointer-events: all; }
+.cabinet-drawing .depth.guess { stroke-dasharray: 5 3; }
+.cabinet-drawing .depth.free { fill: rgba(26, 127, 55, 0.16); stroke: #1a7f37; }
+.cabinet-drawing .depth.tight { fill: rgba(240, 180, 0, 0.34); stroke: #a86a00; stroke-width: 1.6px; }
+.cabinet-drawing .depth.hit { fill: rgba(208, 0, 0, 0.26); stroke: #c00000; stroke-width: 1.8px; }
+.cabinet-drawing .depth-plate { fill: #2f6fed; }
+.cabinet-drawing .depth-line path { fill: none; stroke: #1a7f37; stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .depth-line text { font-weight: 700; fill: #14612a; stroke: #fff; stroke-width: 3px; paint-order: stroke; vector-effect: non-scaling-stroke; }
+.cabinet-drawing .depth-line.tight path { stroke: #a86a00; }
+.cabinet-drawing .depth-line.tight text { fill: #7a4d00; }
 .cabinet-drawing .guide { fill: none; stroke: #e08600; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
 .cabinet-drawing .ground.red { fill: #fdecec; stroke: #c00000; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .cabinet-drawing text.red { fill: #c00000; }
@@ -427,6 +440,14 @@
 .cover-box.chosen { border-color: #2f6fed; box-shadow: 0 0 0 1px #2f6fed; }
 .cover-name { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
 .cover-name button { border: 0; background: none; padding: 2px 6px; font-size: 12px; color: #5b6470; cursor: pointer; }
+/* the depth check (DepthForm) */
+.depth-form p { margin: 6px 0; font-size: 12px; line-height: 1.45; }
+.depth-key { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #374151; }
+.depth-key span, .depth-says { display: flex; align-items: baseline; gap: 6px; }
+.depth-key i, .depth-says i { flex: none; width: 10px; height: 10px; border: 1.5px solid; border-radius: 2px; }
+.depth-form i.free { border-color: #1a7f37; background: rgba(26, 127, 55, 0.25); }
+.depth-form i.tight { border-color: #a86a00; background: #f7cf5a; }
+.depth-form i.hit { border-color: #c00000; background: #f3a3a3; }
 .refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
 .pval .ro { color: #111; }
 .cabinet-row { align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }

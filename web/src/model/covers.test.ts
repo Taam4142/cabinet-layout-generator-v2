@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exampleCabinet } from "./cabinet.example";
 import type { SideAreas } from "./cabinetSides";
 import {
-  addCover, changeCover, countCovers, coverBox, coverIssues, coverLetters, coverModel, coverRange, coversAfter, coversOf, drawnCovers, isCover, moveCovers, neverFits, noMore, removeCovers, settleCovers, type SideRoom,
+  addCover, changeCover, countCovers, coverBox, coverIssues, coverLetters, coverModel, coverRange, coversAfter, coversOf, deepCover, drawnCovers, isCover, moveCovers, neverFits, noMore, removeCovers, settleCovers, type SideRoom,
 } from "./covers";
 import { lettersHigh } from "./doorLetters";
 import type { Cover, LayoutCabinet } from "./types";
@@ -228,4 +228,17 @@ describe("how they look", () => {
   it("those of the other side don't count", () => {
     expect(texts(both([on("right", 6, 300)], [on("left", 6, 50)])).fan1.y).toBe(165);
   });
+});
+
+describe("how far one reaches into the cabinet", () => {
+  const two = fan({ ...on("right", 6, 300), depth_mm: 60 }, on("left", 6, 300));
+
+  it("is kept when it moves, and gone with another size", () => {
+    expect(moveCovers(two, ["fan1"], 50).fans).toEqual([{ ...on("right", 6, 350), depth_mm: 60 }, on("left", 6, 300)]);
+    expect(changeCover(two, "fan1", { side: "left" }, ROOM).fans![0]).toMatchObject({ side: "left", depth_mm: 60 });
+    expect(changeCover(two, "fan1", { inch: 4 }, ROOM).fans!.map((f) => "depth_mm" in f)).toEqual([false, false]); // nothing of it is left in the project
+    expect(changeCover(two, "fan1", { inch: 4 }, ROOM).fans![0]).toEqual(on("right", 4, 300));
+  });
+
+  it("somebody types it", () => expect(deepCover(two, "fan2", 45).fans).toEqual([two.fans![0], { ...on("left", 6, 300), depth_mm: 45 }]));
 });

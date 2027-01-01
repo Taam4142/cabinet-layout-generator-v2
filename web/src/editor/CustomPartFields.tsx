@@ -14,6 +14,7 @@ export default function CustomPartFields({ item, editPart }: { item: RectLibItem
       <Field label="Part No" value={item.name} onChange={(v) => edit((i) => ({ ...i, name: v }))} />
       <Num label="Width (mm)" above={0} value={item.width_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { width_mm: v }), again)} />
       <Num label="Height (mm)" above={0} value={item.height_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { height_mm: v }), again)} />
+      <Num label="Depth (mm)" title="From the plate to its front, with its rail. On a door: behind it. 0 = not known" min={0} value={item.depth_mm ?? null} onChange={(v, again) => edit((i) => ({ ...i, depth_mm: v || undefined }), again)} />
       <Row label="Size confirmed">
         <input type="checkbox" aria-label="Size confirmed" checked={!open} onChange={(e) => edit((i) => withSizeConfirmed(i, e.target.checked))} />
       </Row>

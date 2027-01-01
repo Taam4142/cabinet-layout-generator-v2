@@ -229,6 +229,13 @@ to the display name, and gives the app its rights on the tables itself, which a 
 
 > Until then everything works as before, and the backup only warns.
 
+## Depth of a part — one schema re-run (2027-01-01)
+
+1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run** (idempotent). It adds one column, `library_items.depth_mm`. No layout or part is changed.
+2. **Verify:** edit a part of the shared library with ✎, type its depth, save, and open it again: the number is there.
+
+> Until then everything works as before, only a depth can't be saved on a shared part: the app says that it was not changed.
+
 ## New Supabase keys — before early 2027
 
 Supabase switches off the old keys `anon` and `service_role` in early 2027 ([their guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).

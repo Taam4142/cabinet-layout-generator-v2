@@ -7,7 +7,8 @@ import { addDoorPart } from "../model/doorParts";
 import { addElement, addSet } from "../model/edit";
 import { newModel } from "../model/factory";
 import type { LayoutModel } from "../model/types";
-import { deleteLibraryItem, layoutsUsing, updateLibraryItem } from "./libraryStore";
+import type { DxfLibItem } from "../model/types";
+import { addLibraryItem, deleteLibraryItem, layoutsUsing, listLibraryItems, updateLibraryItem } from "./libraryStore";
 
 const saved = (name: string, layout: LayoutModel) => ({ id: `id-${name}`, name, layout });
 const loose = (...keys: string[]) => keys.reduce((m, k) => addElement(m, k, {}).model, newModel("T"));
@@ -48,5 +49,25 @@ describe("changing and deleting a shared part count only when the server really 
     expect(await updateLibraryItem("relay", { model: "RJ2S" })).toBe(false);
     expect(await deleteLibraryItem("relay")).toBe(false);
     expect(db.tables.library_items).toEqual([{ lib_key: "relay" }, { lib_key: "relay_2" }]);
+  });
+});
+
+describe("how deep a part is", () => {
+  const row = { lib_key: "psu", name: "PSU", width_mm: 40, height_mm: 125, block_ref: "b1", svg_ref: null, rail_offset_mm: null, band: 1, manufacturer: null, model: null, description: null };
+  const part: DxfLibItem = { lib_key: "new", source: "dxf", name: "New", width_mm: 10, height_mm: 20, block_ref: "b2", svg_ref: "" };
+
+  it("comes along. Without the number, or without a place for it in the database, the part is there all the same", async () => {
+    db.reset({ library_items: [{ ...row, depth_mm: 125 }, { ...row, lib_key: "a", depth_mm: null }, { ...row, lib_key: "b" }] });
+    const all = (await listLibraryItems())!;
+    expect([all.psu, all.a, all.b].map((i) => [i.name, i.depth_mm])).toEqual([["PSU", 125], ["PSU", undefined], ["PSU", undefined]]);
+  });
+
+  it("is only sent when somebody typed it: an older database has no place for it", async () => {
+    db.reset({ library_items: [] });
+    await addLibraryItem(part, "anna");
+    await addLibraryItem({ ...part, lib_key: "deep", depth_mm: 44 }, "anna");
+    expect(db.tables.library_items.map((r) => ["depth_mm" in r, r.depth_mm])).toEqual([[false, undefined], [true, 44]]);
+    await updateLibraryItem("deep", { depth_mm: null });
+    expect(db.tables.library_items[1].depth_mm).toBeNull();
   });
 });

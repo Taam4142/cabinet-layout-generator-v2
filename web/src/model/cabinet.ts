@@ -18,12 +18,15 @@ const PATH = /^[MLHVCQAZmlhvcqaz\d\s.,+-]*$/;
 
 const each = (v: unknown, good: (item: unknown) => boolean): boolean => Array.isArray(v) && v.every(good);
 
+/** These can be there. Then they are numbers. */
+const mayHave = (o: Record<string, unknown>, ...keys: string[]): boolean => keys.every((k) => o[k] === undefined || Number.isFinite(o[k]));
+
 /** A part on a door. One of a kind that this app doesn't know is no damage, it is shown as a mistake. */
 const doorPart = (p: unknown): boolean => isObject(p) && ["id", "kind", "on", "tag", "text"].every((k) => typeof p[k] === "string")
-  && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "colour", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string");
+  && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "colour", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string") && mayHave(p, "depth_mm");
 
 /** The same for a fan or a filter. */
-const cover = (o: unknown): boolean => isObject(o) && typeof o.side === "string" && hasNumbers(o, ["inch", "y_mm"]);
+const cover = (o: unknown): boolean => isObject(o) && typeof o.side === "string" && hasNumbers(o, ["inch", "y_mm"]) && mayHave(o, "depth_mm");
 
 /** What is missing in the `cabinet` of a layout, or null. Only damage: a cabinet with a wrong size is none. */
 export function cabinetDamage(c: unknown): string | null {
@@ -36,6 +39,7 @@ export function cabinetDamage(c: unknown): string | null {
   if (!hasNumbers(panel, RECT)) return "cabinet panel";
   if (!each(nuts, (n) => hasNumbers(n, ["x_mm", "y_mm", "d_mm"]))) return "cabinet nuts";
   if (drawn !== undefined && !each(drawn, (p) => hasNumbers(p, ["qty"]) && isObject(p) && typeof p.description === "string")) return "cabinet parts";
+  if (!mayHave(d.geometry, "plate_at_mm") || (isObject(c) && !mayHave(c, "plate_at_mm", "door2_at_mm"))) return "place of the plate in the cabinet";
   if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
   if (isObject(c) && ![c.fans, c.filters].every((list) => list === undefined || each(list, cover))) return "fans and filters";
   return null;

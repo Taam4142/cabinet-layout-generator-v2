@@ -9,14 +9,17 @@ import NoAnswer from "../lib/NoAnswer";
 import { VIEW_NAME } from "../model/cabinet";
 import type { Movable } from "../model/cabinetOptions";
 import { inCabinet, nutsBehind, type InCabinet } from "../model/cabinetPanel";
-import type { SideAreas } from "../model/cabinetSides";
+import { insideOf, type Inside } from "../model/cabinetDepth";
+import { isSide, type SideAreas } from "../model/cabinetSides";
+import { depthOf } from "../model/depth";
 import type { Box, Point, Size } from "../model/geometry";
 import type { CabinetPictures, Cover, LayoutCabinet, LayoutModel, Library } from "../model/types";
 import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Show } from "../render/cabinetScreen";
+import { depthPicture, nearOnPlate } from "../render/depthDrawing";
 import { overPanel } from "../render/doorDrawing";
 import { usePanZoom } from "../share/usePanZoom";
 import { usePictures } from "../store/usePictures";
-import DoorLayer, { DoorGrips } from "./DoorLayer";
+import DoorLayer, { DepthBoxes, DepthLayer, DoorGrips } from "./DoorLayer";
 import { useDoors, type DoorEditing } from "./useDoors";
 import { usePanel } from "./usePanel";
 import { READABLE_PX } from "./zoom";
@@ -33,6 +36,8 @@ interface Common {
   onMove: ((what: Movable, y_mm: number) => void) | null;
   /** The parts on the doors, and the fans and filters. null = only for admins. */
   door: DoorEditing | null;
+  /** Where the doors and the plate are in the drawing of the cabinet: then the side views show how deep things are. null = they don't. */
+  inside: Inside | null;
   ref: Ref<StageZoom>;
 }
 
@@ -81,7 +86,7 @@ function useBare({ drawing, parts: _, fans, filters, ...chosen }: LayoutCabinet)
 /** What is near the mouse while it moves something: where that is now. `x`, `y` in px. */
 const Tip = ({ x, y, children }: Point & { children: ReactNode }) => <div className="tip" style={{ left: x + 10, top: y, transform: "translateY(-50%)" }}>{children}</div>;
 
-function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, ref }: Common & { model: InCabinet; pictures: CabinetPictures; areas: SideAreas }) {
+function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, inside: found, ref }: Common & { model: InCabinet; pictures: CabinetPictures; areas: SideAreas }) {
   const { plate } = model, cabinet = useBare(model.cabinet);
   const views = useMemo(() => screenViews({ cabinet, plate }, pictures, show), [cabinet, plate, pictures, show]);
   const nuts = useMemo(() => nutsBehind({ cabinet, plate }), [cabinet, plate]);
@@ -102,6 +107,12 @@ function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, 
   const covered = JSON.stringify(inside ? [...inside.covered, ...overPanel(doors.pieces, inside)] : []);
   const panel = useMemo(() => inside && panelPicture(layout, library, JSON.parse(covered) as Box[], bold), [layout, library, inside, covered, bold]);
   const { lines, texts } = useMemo(() => signs(views, content, now), [views, content, now]);
+
+  const depth = useMemo(() => {
+    if (!found) return null;
+    const m = { ...model, cabinet: doors.now }, inside = insideOf(doors.now, found), check = depthOf(m, library, inside, areas);
+    return { rooms: check.rooms, near: nearOnPlate(check), of: { left: depthPicture(check, inside, m, "left"), right: depthPicture(check, inside, m, "right") } };
+  }, [model, doors.now, library, areas, found]);
 
   function down(e: PointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -140,8 +151,10 @@ function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, 
           <g transform={`translate(${view.x} ${view.y}) scale(${now})`}>
             {views.map((v, i) => (
               <g key={v.view} className={`${v.view}${v.pale ? " pale" : ""}`} transform={`translate(${content.places[i].x} ${content.places[i].y})`}>
-                <path className="ground" d={v.ground} />
-                <path className="line" d={v.lines} />
+                <g className="drawing">
+                  <path className="ground" d={v.ground} />
+                  <path className="line" d={v.lines} />
+                </g>
                 {v.panel && panel && (
                   <g transform={`translate(${v.panel.x} ${v.panel.y})`}>
                     <image href={panel.url} x={panel.x} y={panel.y} width={panel.w} height={panel.h} />
@@ -156,6 +169,8 @@ function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, 
                   </g>
                 ))}
                 {doors.pieces[v.view] && <DoorLayer pieces={doors.pieces[v.view]!} library={library} pxPerMm={now} />}
+                {depth && isSide(v.view) && <DepthLayer picture={depth.of[v.view]} pxPerMm={now} />}
+                {depth && v.panel && <DepthBoxes boxes={depth.near} />}
                 {onMove && v.movable.map((thing) => (
                   <rect key={thing.what} className="grip" x={thing.area.x} y={thing.area.y} width={thing.area.w} height={thing.area.h}
                     onPointerDown={(e) => take(e, thing)} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>
@@ -163,7 +178,7 @@ function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, 
                   </rect>
                 ))}
                 {drag && v.view === "front" && <path className="going" d={drag.thing.lines} transform={`translate(0 ${drag.y - drag.thing.y})`} />}
-                {door && <DoorGrips doors={doors} view={v} pxPerMm={now} selected={door.selected} />}
+                {door && <DoorGrips doors={doors} view={v} pxPerMm={now} selected={door.selected} rooms={depth?.rooms ?? null} />}
               </g>
             ))}
           </g>

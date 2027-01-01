@@ -21,6 +21,8 @@ export interface LibraryRow {
   manufacturer: string | null;
   model: string | null;
   description: string | null;
+  /** Not there = a database whose schema.sql is older. */
+  depth_mm?: number | null;
 }
 
 /** One catalog DB row → a library item (also used for the share-link RPC payload). */
@@ -35,6 +37,7 @@ export function rowToItem(r: LibraryRow): DxfLibItem {
   if (r.manufacturer) item.manufacturer = r.manufacturer;
   if (r.model) item.model = r.model;
   if (r.description) item.description = r.description;
+  if (r.depth_mm != null) item.depth_mm = r.depth_mm;
   return item;
 }
 
@@ -42,9 +45,8 @@ export function rowToItem(r: LibraryRow): DxfLibItem {
 export async function listLibraryItems(): Promise<Library | null> {
   if (!supabase) return {};
   const table = supabase.from("library_items");
-  const rows = await allRows<LibraryRow>((from, to) => table
-    .select("lib_key,name,width_mm,height_mm,block_ref,svg_ref,rail_offset_mm,band,manufacturer,model,description", { count: "exact" })
-    .order("lib_key").range(from, to));
+  // every column that is there: to ask by name for one that a database doesn't have yet would give no parts at all
+  const rows = await allRows<LibraryRow>((from, to) => table.select("*", { count: "exact" }).order("lib_key").range(from, to));
   return rows && Object.fromEntries(rows.map((r) => [r.lib_key, rowToItem(r)]));
 }
 
@@ -57,13 +59,14 @@ export async function addLibraryItem(item: DxfLibItem, userId: string): Promise<
     block_ref: item.block_ref, svg_ref: item.svg_ref ?? null,
     rail_offset_mm: item.rail_offset_mm ?? null, band: item.band ?? null,
     manufacturer: item.manufacturer ?? null, model: item.model ?? null, description: item.description ?? null,
+    ...(item.depth_mm !== undefined && { depth_mm: item.depth_mm }),
     created_by: userId,
   });
   return !error;
 }
 
-/** What can be changed on a part; its size and drawing come from the DXF. */
-export type PartFields = Partial<Pick<DxfLibItem, "name" | "band" | "manufacturer" | "model" | "description" | "rail_offset_mm">>;
+/** What can be changed on a part; its size and drawing come from the DXF. `depth_mm`: null = not known any more. */
+export type PartFields = Partial<Pick<DxfLibItem, "name" | "band" | "manufacturer" | "model" | "description" | "rail_offset_mm">> & { depth_mm?: number | null };
 
 /** Change a shared part, for everyone. Only an admin may (RLS); false = nothing was changed. */
 export async function updateLibraryItem(libKey: string, fields: PartFields): Promise<boolean> {

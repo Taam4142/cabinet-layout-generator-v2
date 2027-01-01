@@ -10,6 +10,16 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — is there room between the doors and the plate? (needs one re-run of `supabase/schema.sql`)
+- **A part of the library has a depth:** how far it stands out from the plate, with its rail. Type it when you upload a part, or later with ✎. Empty means: nobody knows it yet.
+- **In the tab Cabinet** (only admins see it for now) **the side views show every part as a simple box:** parts and wire ducts on the plate, parts on the doors, fans and filters. Green
+  = 30 mm or more between two things that face each other. Yellow = less, with a notice in the list. Red = they overlap, and that is a mistake. The number in the drawing says how many mm are free.
+- **Side by side counts as free.** Two parts only meet when one is in front of the other. A fan or a filter only has to keep off what is beside it.
+- **The app finds the plate and the second door** in the side view that the maker drew. Where the drawing doesn't show the plate, type it once for the cabinet (Cabinets…, ✎) or for the project.
+- **Never a silent guess.** A part without a depth isn't checked, and the right side names it: one click, and you can type it. Lamps, buttons, selectors, meters, fans and filters start with the
+  usual depth. It is dashed and called an estimate until somebody types the right one.
+- The colours change while you drag a part on a door. The boxes can be switched off, and they are never printed: PDF, PNG, SVG and DXF are as before.
+
 ### Added — fans and filters on the sides of the cabinet (only admins see it for now)
 In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **None, one or two of each.** Choose how many at the right side, or click or drag **Fan** and **Filter** from the left side. Each one has its side, its size and its height.
