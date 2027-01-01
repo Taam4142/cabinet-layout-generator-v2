@@ -98,8 +98,7 @@ Built in 13 steps, for admins only until the last one.
   it asks about lines that somebody typed by hand before (admins, RISK_REVIEW R6-45). What the team typed in its last projects is offered in the next one.
 - ✅ **Step 12, shared pages with the cabinet** — DONE (2027-01-01): whoever makes a link chooses if it shows only the panel or the panel in its cabinet, and can change it later; the page has two tabs then
   (admins, RISK_REVIEW R6-46).
-- ✅ **Step 13, for everybody** — DONE (2027-01-01): the whole team chooses cabinets and uses all of the above, only admins change the list. In the user guide and the README, with a picture (RISK_REVIEW R6-47).
-  **To do by the engineer:** the intro video in the README still says "Coming soon" about the cabinet.
+- ✅ **Step 13, for everybody** — DONE (2027-01-01): the whole team chooses cabinets and uses all of the above, only admins change the list. In the user guide and the README, with a picture and a video (RISK_REVIEW R6-47). Released as v1.1.0.
 
 ## Backlog (deferred, in rough priority order)
 

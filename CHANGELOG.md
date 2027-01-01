@@ -10,6 +10,8 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+## [1.1.0] — 2027-01-01 — panel in cabinet
+
 ### Changed — two videos in the README
 - A new intro that shows the cabinet, too, and a second video only about the panel in its cabinet. Its text there is shorter now: the user guide has all of it.
 
@@ -977,7 +979,8 @@ plus PDF/PNG/SVG, all rendered from one JSON model.
 - Library dimensions marked `confirm:true` are estimates pending datasheet/DXF measurement; the IDEC
   FC6A-D16 was measured from its DXF at 70.19 × 103.29 mm.
 
-[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.4.0...v0.5.0
