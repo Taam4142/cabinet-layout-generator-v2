@@ -5,14 +5,15 @@
  * "manual BOM-only items" (outlets, cables…) that aren't in the drawing but belong on the sheet. All BOM
  * data is human-entered — nothing invented (CLAUDE.md §0/§5).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LayoutModel, Library, BomExtra, BomText } from "../model/types";
 import { buildBom, itemNo, type BomRow } from "../model/bom";
-import { dropTyped, keepBoth, takeWords, typedTwice, typeInBom, type BomField, type Twice } from "../model/cabinetBom";
+import { dropTyped, keepBoth, offersFor, takeOffers, takeWords, typedTwice, typeInBom, type BomField, type Twice } from "../model/cabinetBom";
 import { missingOptions } from "../model/cabinetOptions";
 import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
 import { why } from "../lib/why";
 import type { Paper } from "../render/page";
+import { typedBefore } from "../store/bomWordsStore";
 import { usePictures } from "../store/usePictures";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
@@ -38,6 +39,11 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
   const { cabinet, bom_extras: extras = [] } = model, twice = useMemo(() => typedTwice(model, bom.rows), [model, bom]);
   const [pictures] = usePictures(cabinet && (cabinet.lock || cabinet.master_key || cabinet.lamp) ? cabinet.drawing.id : undefined);
   const notDrawn = cabinet && pictures ? missingOptions({ ...cabinet, side: undefined }, pictures) : [];
+  const [before, setBefore] = useState<Record<string, BomText>[]>([]); // typed in other layouts; no answer = nothing to offer
+  const counted = !!cabinet;
+  useEffect(() => { if (counted) void typedBefore().then((b) => { if (b) setBefore(b); }); }, [counted]);
+  const offers = useMemo(() => (cabinet ? offersFor(cabinet, bom.rows, before) : []), [cabinet, bom, before]);
+  const [filled, setFilled] = useState<readonly string[]>([]); // rows that got them: somebody should look at these
   const [busy, setBusy] = useState(""); // what is being made
   const [problem, setProblem] = useState("");
 
@@ -77,6 +83,13 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
       {twice.length > 0 && (
         <TwiceBox twice={twice} onTake={(t) => set((m) => takeWords(m, t))} onRemove={(id) => set((m) => dropTyped(m, id))} onKeep={(id) => set((m) => keepBoth(m, id))} />
       )}
+      {offers.length > 0 && (
+        <div className="bom-offer">
+          <span>{offers.length === 1 ? "One of these lines has" : `${offers.length} of these lines have`} words in your team's other projects, for example {offers[0].row.description}: <b>{Object.values(offers[0].words).join(", ")}</b></span>
+          <button type="button" onClick={() => { setFilled(offers.map((o) => o.row.key)); set((m) => takeOffers(m, offers)); }}>Fill {offers.length === 1 ? "it" : "them"} in</button>
+        </div>
+      )}
+      {filled.length > 0 && !offers.length && <p className="bom-filled" role="status">The blue {filled.length === 1 ? "line has its" : "lines have their"} words from other projects. Look if they are right for this one.</p>}
       {bom.rows.length === 0 ? (
         <p className="bom-empty">Nothing yet — place equipment on the plate, or add a manual item below.</p>
       ) : (
@@ -91,7 +104,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
             return rows.length > 0 && (
               <tbody key={group}>
                 {cabinet && <tr className="bom-group"><th colSpan={5} scope="rowgroup">{GROUPS[group]}</th></tr>}
-                {rows.map((r) => <Row key={r.key} row={r} onType={(change) => type(r, change)} />)}
+                {rows.map((r) => <Row key={r.key} row={r} filled={filled.includes(r.key)} onType={(change) => type(r, change)} />)}
               </tbody>
             );
           })}
@@ -146,13 +159,13 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
 const LABEL: Record<BomField, string> = { item_no: "Item no.", description: "Description", manufacturer: "Manufacturer", model: "Model" };
 
 /** One line of the list. Where the app has no other place for a text, it is a box to type in. */
-function Row({ row: r, onType }: { row: BomRow; onType: (change: BomText) => void }) {
+function Row({ row: r, filled, onType }: { row: BomRow; filled: boolean; onType: (change: BomText) => void }) {
   const box = (field: BomField) => r.fields?.includes(field), label = (field: BomField) => (box(field) ? LABEL[field] : undefined); // on a phone it stands above the box
   const cell = (field: BomField, text: string) => (box(field)
     ? <TextInput aria-label={`${LABEL[field]}: ${r.usual?.description}`} title={text} value={text} placeholder="-" onCommit={(v) => onType({ [field]: v })} />
     : dash(text));
   return (
-    <tr className={r.missing ? "missing" : undefined}>
+    <tr className={r.missing ? "missing" : filled ? "filled" : undefined}>
       <td className="bom-itemno" data-label={label("item_no")}>{cell("item_no", r.tags.length ? itemNo(r) : "")}</td>
       <td data-label={label("description")}>
         {cell("description", r.description)}

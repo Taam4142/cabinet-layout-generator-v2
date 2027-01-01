@@ -104,6 +104,8 @@ function numbered(lines: readonly Line[], inUse: readonly string[]): Line[] {
   });
 }
 
+/** The keys of these rows begin with it, so they never meet those of the panel. */
+const CABINET = /^cabinet:/;
 interface CabinetRow extends BomRow { kind?: Kind; usual: BomText }
 
 /** The lines of the cabinet, in the order of the list. `part` makes the line of a part of the library: it has its texts there. */
@@ -130,11 +132,30 @@ export function cabinetRows(model: LayoutModel, part: (libKey: string) => BomRow
 
 /** The same cabinet with a text that somebody typed for one of these lines. Empty, or as the app writes it: nothing of it is kept. */
 export function typeInBom(cabinet: LayoutCabinet, row: Pick<BomRow, "key" | "usual">, change: BomText): LayoutCabinet {
-  const key = row.key.replace(/^cabinet:/, ""), { bom: { [key]: old, ...others } = {}, ...rest } = cabinet;
+  const key = row.key.replace(CABINET, ""), { bom: { [key]: old, ...others } = {}, ...rest } = cabinet;
   const texts = Object.entries({ ...old, ...change }).map(([f, t]) => [f, t.trim()]).filter(([f, t]) => t && t !== row.usual?.[f as BomField]);
   const bom = { ...others, ...(texts.length && { [key]: Object.fromEntries(texts) }) };
   return Object.keys(bom).length ? { ...rest, bom } : rest;
 }
+
+/* ------------------------- typed before, in other layouts ------------------------- */
+
+export interface Offer { row: BomRow; words: BomText }
+
+/** What somebody typed for the same lines in other layouts (`before`, the newest first). Only for lines where nobody has typed anything
+ *  here, and never a number: that belongs to its own list. Nothing of it comes into the list by itself. */
+export function offersFor({ bom = {} }: LayoutCabinet, rows: readonly BomRow[], before: readonly Record<string, BomText>[]): Offer[] {
+  return rows.flatMap((row) => {
+    const key = row.key.replace(CABINET, ""), fields = (row.fields ?? []).filter((f) => f !== "item_no");
+    if (bom[key]) return [];
+    const wordsIn = (b: Record<string, BomText>) => Object.fromEntries(fields.map((f) => [f, b[key]?.[f]?.trim() ?? ""]).filter(([f, t]) => t && t !== row.usual?.[f as BomField]));
+    const words = before.map(wordsIn).find((w) => Object.keys(w).length);
+    return words ? [{ row, words }] : [];
+  });
+}
+/** One Undo step for all of them. */
+export const takeOffers = (m: LayoutModel, offers: readonly Offer[]): LayoutModel =>
+  (m.cabinet ? { ...m, cabinet: offers.reduce((c, { row, words }) => typeInBom(c, row, words), m.cabinet) } : m);
 
 /* ------------------------- typed by hand, and counted now ------------------------- */
 

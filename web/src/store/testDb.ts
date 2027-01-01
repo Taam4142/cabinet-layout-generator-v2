@@ -76,6 +76,8 @@ function query(table: string) {
     delete: () => change("delete"),
     eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q; },
     is: (k: string, v: null) => { tests.push((r) => (r[k] ?? null) === v); return q; },
+    /** "a->b" goes into the jsonb of a row */
+    not: (k: string, _: "is", v: null) => { tests.push((r) => (k.split("->").reduce<unknown>((o, key) => (o as Row | undefined)?.[key], r) ?? null) !== v); return q; },
     contains: (k: string, v: unknown) => { tests.push((r) => holds(r[k], v)); return q; },
     order: (k: string, o = { ascending: true }) => {
       sorts.push((a, b) => String(a[k]).localeCompare(String(b[k])) * (o.ascending ? 1 : -1));

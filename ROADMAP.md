@@ -94,7 +94,7 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 10, spec lines** — DONE (2027-01-01): up to ten lines of text at the bottom right of the sheet with the cabinet, saved for a series if the team wants, with the size and the steel of the cabinet
   that is there; in PDF, PNG, SVG and DXF (admins, RISK_REVIEW R6-44).
 - ✅ **Step 11, the cabinet in the parts list** — DONE (2027-01-01): the cabinet and all that is on its doors and sides in a group above the panel, one line for each colour, with boxes for what the app can't know;
-  it asks about lines that somebody typed by hand before (admins, RISK_REVIEW R6-45). Later, if the team wants: keep these texts for the next projects.
+  it asks about lines that somebody typed by hand before (admins, RISK_REVIEW R6-45). What the team typed in its last projects is offered in the next one.
 - ✅ **Step 12, shared pages with the cabinet** — DONE (2027-01-01): whoever makes a link chooses if it shows only the panel or the panel in its cabinet, and can change it later; the page has two tabs then
   (admins, RISK_REVIEW R6-46).
 - Next: everything for everybody, with the guide and the README (step 13).

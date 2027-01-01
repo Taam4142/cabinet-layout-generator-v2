@@ -1153,6 +1153,8 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **A wrong brand in an order.** The app writes only what somebody chose: size, colour, brand and model of an operator panel. Everything else is a dash until a person types it.
 - **A typed text lands on the wrong part.** It belongs to a line that says what it is ("lamp Red"), not to a place in the list. So another lamp, another order or another cabinet doesn't move it. The brand and the
   model of a cabinet belong to that cabinet only: another one has its own.
+- **An old word comes into a new order.** The list offers what the team typed for the same line in the last 50 saved layouts that have such words (`store/bomWordsStore.ts`). It shows an example, somebody has to press
+  the button, and the lines that got words are blue until the window closes. Only where nobody has typed anything, never a number, and nothing when the server doesn't answer.
 - **The list is short without a word.** A part that this version doesn't know and one that is missing from the library are in it, in red. What was chosen but can't be drawn on this cabinet is in it, and the list says so.
 - **Two people get two lists.** For now only admins have the cabinet in the list, as in all files: for a member it is the list of the panel, as before. This ends when the feature is there for everybody.
 - **A file changes for everybody else.** 420 lists and DXF requests, and 1138 drawings, were compared with the version before, letter by letter: the same.

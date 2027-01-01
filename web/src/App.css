@@ -193,6 +193,10 @@
 .bom-table.boxes td:has(input) { padding: 3px 4px; }
 .bom-table.boxes td.num { padding: 6px 8px; }
 .bom-table .bom-group th { padding-top: 14px; font-size: 13px; color: #1f2933; border-bottom-color: #d6d6d6; }
+.bom-table tr.filled td { background: #eaf1ff; }
+.bom-offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #b9cffb; border-radius: 6px; background: #f5f8ff; color: #1f2933; font-size: 13px; line-height: 1.45; }
+.bom-offer button { flex: none; font-size: 12px; padding: 5px 10px; border: 1px solid #2f6fed; color: #2f6fed; background: #fff; border-radius: 5px; cursor: pointer; }
+.bom-filled { margin: 0 0 12px; font-size: 13px; color: #1d56c4; }
 .bom-twice { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #f0e0b0; border-radius: 6px; background: #fff8e8; color: #6b5300; font-size: 13px; line-height: 1.45; }
 .bom-twice p { margin: 0; }
 .bom-twice ul { margin: 6px 0 0; padding: 0; list-style: none; }

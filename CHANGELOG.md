@@ -10,6 +10,10 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — the parts list remembers what your team typed (only admins see it for now)
+- When a line of the cabinet has no words of its own, and somebody typed some for the same thing in one of the last saved projects, the BOM offers them: who makes the red lamps and which model, for example.
+  **Fill them in** takes all of them, the lines are blue then so that you can check them, and one Undo takes them back. Nothing comes into the list by itself.
+
 ### Added — a share link can show the cabinet (only admins see the choice for now)
 - **"What do they see?"** When you make a link for a layout with a cabinet, choose **Panel only** or **Panel in cabinet**, with small pictures of both. **Change…** changes it later, and the link stays the same.
   Every link that is there already shows the panel, until somebody chooses otherwise. A new link after **Revoke** starts again.
