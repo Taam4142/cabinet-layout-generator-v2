@@ -115,12 +115,13 @@ select t.be(:'early') as x \gset
 select t.ok(t.changed('update public.projects set rev = ''B''') = 1 and t.changed('update public.folders set name = ''Job 7''') = 1
   and t.changed('delete from public.projects') = 0 and t.changed('delete from public.folders') = 0,
   'layouts and folders of others: change yes, delete no');
-select t.ok(t.changed(format('update public.projects set owner = %L, created_at = ''2000-01-01''', :'early')) = 1
-  and t.changed(format('update public.folders set owner = %L', :'early')) = 1
-  and (select owner = :'anna' and created_at > now() - interval '1 hour' from public.projects) and (select owner = :'anna' from public.folders)
+-- two steps: a question doesn't see yet what its own functions have changed
+select t.changed(format('update public.projects set owner = %L, created_at = ''2000-01-01''', :'early')) + t.changed(format('update public.folders set owner = %L', :'early')) as n \gset
+select t.ok(:n = 2 and (select owner = :'anna' and created_at > now() - interval '1 hour' from public.projects) and (select owner = :'anna' from public.folders)
   and t.changed('delete from public.projects') = 0 and t.changed('delete from public.folders') = 0, '… and nobody makes them their own');
 select t.ok((select updated_by = :'anna' from public.projects), 'a layout says who made it …');
-select t.ok(t.changed(format('update public.projects set updated_by = %L', :'boss')) = 1 and (select updated_by = :'early' from public.projects),
+select t.changed(format('update public.projects set updated_by = %L', :'boss')) as n \gset
+select t.ok(:n = 1 and (select updated_by = :'early' from public.projects),
   '… and who changed it, not somebody else');
 select t.be(:'anna') as x \gset
 select t.changed('update public.projects set folder_id = (select id from public.folders), share_view = ''panel''') as n \gset
