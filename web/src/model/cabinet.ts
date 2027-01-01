@@ -39,9 +39,11 @@ export function cabinetDamage(c: unknown): string | null {
   if (!hasNumbers(panel, RECT)) return "cabinet panel";
   if (!each(nuts, (n) => hasNumbers(n, ["x_mm", "y_mm", "d_mm"]))) return "cabinet nuts";
   if (drawn !== undefined && !each(drawn, (p) => hasNumbers(p, ["qty"]) && isObject(p) && typeof p.description === "string")) return "cabinet parts";
+  if (!mayHave(d.geometry, "steel_mm")) return "steel of the cabinet";
   if (!mayHave(d.geometry, "plate_at_mm") || (isObject(c) && !mayHave(c, "plate_at_mm", "door2_at_mm"))) return "place of the plate in the cabinet";
   if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
   if (isObject(c) && ![c.fans, c.filters].every((list) => list === undefined || each(list, cover))) return "fans and filters";
+  if (isObject(c) && c.lines !== undefined && !each(c.lines, (l) => typeof l === "string")) return "spec lines";
   return null;
 }
 

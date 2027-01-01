@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsPDF } from "jspdf";
 import { registerPdfFont } from "./pdfFont";
+import { THAI_FONT } from "../model/sheet";
 import { needsPdfFont, restoreCharacters, setInPdfFont, shapeThai, PDF_FONT, type PdfFont } from "./pdfText";
 
 // the bundled font, straight from disk (the browser path fetches the same asset)
@@ -78,6 +79,14 @@ describe("text in the PDF", () => {
     expect(plain.match(/<text /g)).toHaveLength(1);
     const latin = el("PUMP", `${attrs} font-weight="bold"`);
     expect(setInPdfFont(latin, font)).toBe(latin); // Arial has them
+  });
+
+  it("a line that stands beside Thai ones is printed in their font, also without any Thai letter", () => {
+    const attrs = `x="100" y="20" font-size="4.2" fill="#111" text-anchor="start"`, line = el("- Electro Galvanized Coated", `${attrs} font-family="${THAI_FONT}"`), out = setInPdfFont(line, font);
+    expect(out).toContain(`font-family="${PDF_FONT}"`);
+    expect([out.match(/font-family/g)!.length, Number(/<tspan x="([^"]+)"/.exec(out)![1])]).toEqual([1, 100]);
+    expect(out.replace(/<[^>]+>/g, "")).toContain("Electro Galvanized Coated");
+    expect(setInPdfFont(el("- Electro Galvanized Coated", attrs), font)).toBe(el("- Electro Galvanized Coated", attrs)); // alone it stays Arial
   });
 
   it("one sign Arial can't print no longer garbles the text around it", () => {

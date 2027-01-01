@@ -104,7 +104,7 @@ class InCabinet(DxfAssembler):
 
     def _words(self, t: dict[str, Any]) -> None:
         self._text(str(t["text"]), float(t["x"]), float(t["y"]), float(t["em"]) * ARIAL_CAP_PER_EM, float(t.get("turn") or 0),
-                   align=TextEntityAlignment.CENTER if t["anchor"] == "middle" else TextEntityAlignment.LEFT, bold=bool(t.get("bold")))
+                   align=TextEntityAlignment.CENTER if t["anchor"] == "middle" else TextEntityAlignment.LEFT, bold=bool(t.get("bold")), thai=bool(t.get("thai")))
 
     def _panel_inside(self, panel: dict[str, Any]) -> None:
         """The panel in the cabinet: without tags and sizes, those are beside the large one."""

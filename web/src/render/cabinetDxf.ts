@@ -31,6 +31,8 @@ export interface DxfText {
   bold?: true;
   /** as in SVG: -90 reads from bottom to top */
   turn?: number;
+  /** In the font for Thai letters, also if it has none: the lines beside it have some. */
+  thai?: true;
 }
 
 export interface CabinetDxf {

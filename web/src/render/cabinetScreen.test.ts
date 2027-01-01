@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exampleCabinet } from "../model/cabinet.example";
 import { around, readLines } from "../model/cabinetLines";
-import type { Movable } from "../model/cabinetOptions";
+import { withOptions, type Movable } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import { circle, rect } from "../model/cabinetSymbols";
 import { newCustomPart } from "../model/confirm";
@@ -11,7 +11,7 @@ import type { Size } from "../model/geometry";
 import { widthEm } from "../model/sheet";
 import type { Cabinet, CabinetPictures, Library } from "../model/types";
 import { FIT_PADDING, fitView } from "../share/viewport";
-import { arrange, boldAt, dragTo, panelPicture, partPicture, screenViews, signs, type Arrangement, type ScreenView, type Show } from "./cabinetScreen";
+import { arrange, boldAt, dragTo, panelPicture, partPicture, screenViews, signs, specOnScreen, type Arrangement, type ScreenView, type Show } from "./cabinetScreen";
 
 const outline = rect(0, 0, 600, 901), lock = (y: number) => circle(40, y, 14) + circle(40, y, 5);
 /** The invented cabinet (600 × 901 × 250, a roof that sticks out, a second door). Its right side is drawn, with a lock at the front. */
@@ -24,7 +24,7 @@ function layout(options: Omit<InCabinet["cabinet"], "drawing"> = {}, change: (c:
   change(drawing);
   return { ...m, plate: { ...m.plate, ...plate }, cabinet: { drawing, ...options } };
 }
-const views = (show: Show = "all", m = layout(), pictures = PICTURES) => screenViews(m, pictures, show);
+const views = (show: Show = "all", m = layout(), pictures = PICTURES) => screenViews(withOptions(m, pictures), show);
 const names = (v: ScreenView[]) => v.map((s) => s.view);
 const boxOf = (d: string) => { const { x, y, w, h } = around(readLines(d).map((l) => l.box)); return [x, y, w, h].map((n) => +n.toFixed(2)); };
 const box = (x_mm: number, y_mm: number, width_mm: number, height_mm: number) => ({ x_mm, y_mm, width_mm, height_mm });
@@ -170,6 +170,44 @@ describe("where they stand", () => {
       expect(a.scale).toBeGreaterThan(0);
       expect(signs(all, a, a.scale).lines).not.toMatch(/NaN|Infinity/);
     }
+  });
+});
+
+describe("the spec lines under them", () => {
+  const SEVEN = { lines: ["สี RAL 7032", "Electro Galvanized Coated", "", "เหล็กหนา 1.4 mm.", "ขนาด 800 × 1200 × 300 mm.", "a", "b", "c"] };
+  const block = (a: Arrangement) => { const { block: { w, h }, at } = a.spec!; return { left: at.x * a.scale, right: at.x * a.scale + w, top: at.y * a.scale, bottom: at.y * a.scale + h }; };
+
+  it("letters as large as the titles, in the two columns of the sheet; in a narrow window all in one", () => {
+    const wide = specOnScreen(SEVEN, 900, true)!, narrow = specOnScreen(SEVEN, 200, true)!, columns = (b: typeof wide) => new Set(b.texts.map((t) => t.x)).size;
+    expect([columns(wide), columns(narrow), wide.texts.length, narrow.texts.length]).toEqual([2, 1, 7, 7]);
+    expect(wide.texts.map((t) => [t.em, +(t.y - wide.texts[0].y).toFixed(6)])).toEqual([0, 18, 36, 54, 0, 18, 36].map((y) => [12, y]));
+    expect([wide.w <= 900, narrow.w <= 200]).toEqual([true, true]);
+    const [long, short] = specOnScreen({ lines: ["x".repeat(99), "y"] }, 300, true)!.texts;
+    expect([widthEm(long.text) * long.em, short.em]).toEqual([expect.closeTo(300, 6), 12]); // nothing is cut off
+  });
+
+  it("as long as there are none: a place to press, for whoever can change something", () => {
+    expect([{}, { lines: [] }, { lines: ["", " - "] }].map((c) => specOnScreen(c, 900, true))).toEqual(Array(3).fill({ w: 190, h: 44, texts: [] }));
+    expect(specOnScreen({}, 900, false)).toBeNull();
+    expect(specOnScreen({ lines: ["a"] }, 900, false)!.texts).toHaveLength(1);
+  });
+
+  it("at the lower right, clear of everything, in windows of all sizes", () => {
+    for (const room of [DESK, PHONE, { w: 1600, h: 900 }, { w: 908, h: 744 }, { w: 640, h: 900 }, { w: 300, h: 420 }]) for (const m of [layout(), usual()]) for (const c of [SEVEN, {}, { lines: ["x".repeat(99)] }]) { // the last one is as wide as the window, wider than the views
+      const all = views("all", m, {}), a = arrange(all, room, specOnScreen(c, room.w, true)), b = block(a), on = covered(all, a), name = `${room.w} × ${room.h}`;
+      expect([b.right, b.bottom], name).toEqual([expect.closeTo(a.w * a.scale, 6), expect.closeTo(a.h * a.scale, 6)]);
+      expect([a.w * a.scale <= room.w + 0.01, a.h * a.scale <= room.h + 0.01, b.left > -0.01], name).toEqual([true, true, true]);
+      for (const v of on) expect(v.bottom, name).toBeLessThan(b.top - 7.9); // the frame around them is 8 px outside
+    }
+  });
+
+  it("without them everything is where it was", () => {
+    for (const room of [DESK, PHONE]) { expect(arrange(views(), room, null)).toEqual(arrange(views(), room)); expect("spec" in arrange(views(), room)).toBe(false); }
+  });
+
+  it("the sheet can need a smaller scale for them: then the letters on the doors are as large as there", () => {
+    const m = layout(), chosen = withOptions(m, PICTURES);
+    expect([screenViews(chosen, "front")[0].n, screenViews(chosen, "front", 15)[0].n]).toEqual([8, 15]);
   });
 });
 

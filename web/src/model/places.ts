@@ -5,6 +5,7 @@
 import type { Duct, Element, Group, Label, LayoutModel, LibItem } from "./types";
 import { coversOf } from "./covers";
 import { doorPartName } from "./doorParts";
+import { columnsOf, SPEC_LINES } from "./specLines";
 import type { EntityKind } from "./edit";
 import { setTags } from "./tags";
 
@@ -15,8 +16,8 @@ export const setName = (g: Group): string => (g.tag_start ? `set "${setTags(g)}"
 export const ductName = (d: Duct): string => `wire duct ${at(d)}`;
 export const labelName = (l: Label): string => `label "${l.text}"`;
 
-/** "door": on a door of the cabinet, or in it beside the panel. "side": a fan or a filter on one of its sides. */
-export interface Place { id: string; kind: EntityKind | "door" | "side"; name: string }
+/** "door": on a door of the cabinet, or in it beside the panel. "side": a fan or a filter on one of its sides. "lines": its spec lines. */
+export interface Place { id: string; kind: EntityKind | "door" | "side" | "lines"; name: string }
 
 /** Everything on the plate, on the doors and on the sides, with its name. */
 export const allPlaces = (model: LayoutModel): Place[] => [
@@ -26,6 +27,7 @@ export const allPlaces = (model: LayoutModel): Place[] => [
   ...model.labels.map((l): Place => ({ id: l.id, kind: "label", name: labelName(l) })),
   ...(model.cabinet?.parts ?? []).map((p): Place => ({ id: p.id, kind: "door", name: doorPartName(p) })),
   ...coversOf(model.cabinet ?? {}).map((o): Place => ({ id: o.id, kind: "side", name: o.name })),
+  ...(columnsOf(model.cabinet ?? {}).length ? [{ id: SPEC_LINES, kind: "lines" as const, name: "the spec lines" }] : []),
 ];
 
 /** Where a part is used: loose, in a set, as a set's cap, or on a door. */

@@ -142,7 +142,7 @@ export default function AddCabinetsModal({ list, userId, svc, onSaved, onListOld
       </Modal>
       {row?.drawing && (
         <CheckCabinetModal key={row.id} drawing={row.drawing} title={`Check the cabinet: ${row.file.name}${usable.length > 1 ? ` (${usable.indexOf(row) + 1} of ${usable.length})` : ""}`}
-          note={checking?.note} start={row.work ?? { marks: {}, form: formFor(row.file.name, list) }} marking={row.looks?.byHand}
+          note={checking?.note} start={row.work ?? { marks: {}, form: formFor(row.file.name, list, row.drawing.texts) }} marking={row.looks?.byHand}
           list={list} old={null} userId={userId} onListOld={onListOld}
           onSaved={(saved, replaced) => { put(row.id, { state: "saved", work: undefined, drawing: undefined }); onSaved(saved, replaced); goOn(`${saved.model} is saved.`); }}
           onSkip={next && (() => goOn())} onBack={(work) => { put(row.id, { work, looks: look(row.drawing!, work.marks) }); setChecking(null); }} />

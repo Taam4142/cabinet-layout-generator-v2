@@ -354,8 +354,8 @@ class DxfAssembler:
             dxfattribs={"layer": layer},
         )
 
-    def _style(self, text: str, bold: bool = False) -> str:
-        thai = re.search("[\u0e00-\u0e7f]", text)
+    def _style(self, text: str, bold: bool = False, thai: bool = False) -> str:
+        thai = thai or bool(re.search("[\u0e00-\u0e7f]", text))
         name = (THAI_BOLD if bold else THAI) if thai else BOLD if bold else TEXT_STYLE
         if name not in self.doc.styles:
             self.doc.styles.add(name, font=FONTS[name])
@@ -364,12 +364,13 @@ class DxfAssembler:
     def _text(self, s: str, cx_mm: float, cy_top_mm: float, height_mm: float,
               rot_deg: float = 0, layer: str = "TEXT",
               align: ezdxf.enums.TextEntityAlignment = ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER,
-              bold: bool = False) -> None:
-        """Text at an EDITOR position and angle (clockwise, like everything the model holds)."""
+              bold: bool = False, thai: bool = False) -> None:
+        """Text at an EDITOR position and angle (clockwise, like everything the model holds). `thai`: it stands beside Thai lines, so it
+        has their font, too."""
         x, y = self._to_dxf(cx_mm, cy_top_mm)
         t = self.msp.add_text(
             s, dxfattribs={"layer": layer, "height": self._s(height_mm),
-                           "style": self._style(s, bold), "rotation": self._dxf_angle(rot_deg)},
+                           "style": self._style(s, bold, thai), "rotation": self._dxf_angle(rot_deg)},
         )
         t.set_placement((x, y), align=align)
 

@@ -13,6 +13,7 @@ import { coverBox, coverIssues, coverRange, drawnCovers, moveCovers, type CoverK
 import { glassOf, holeOf, holesIn } from "../model/doorHoles";
 import { doorBox, doorOverlaps, DOORS, doorsOf, KIND_NAME, moveDoorParts, snapDoorParts, type Door, type Dragged, type DoorSnap, type NewDoorPart } from "../model/doorParts";
 import type { Box, Point } from "../model/geometry";
+import { SPEC_LINES } from "../model/specLines";
 import type { CabinetPictures, CabinetView, Cover, Library } from "../model/types";
 import { dragTo, type ScreenView } from "../render/cabinetScreen";
 import { coverPieces, doorPieces } from "../render/doorDrawing";
@@ -82,7 +83,8 @@ export function useDoors({ model: { cabinet, plate }, library, views, pictures, 
     if (!edit) return false;
     if (press.current) { cancel(); return false; } // a second finger
     const part = (e.target as Element).getAttribute("data-part"), more = e.shiftKey || e.ctrlKey || e.metaKey, chosen = !!part && edit.selected.includes(part);
-    const moves = !!part && !more && (chosen || e.pointerType !== "touch");
+    // the spec lines stay where they are, and wait for the end of the press: then the cursor can stay in their boxes
+    const moves = !!part && part !== SPEC_LINES && !more && (chosen || e.pointerType !== "touch");
     press.current = { id: e.pointerId, ...at(e), part, more, moves, far: false };
     if (moves && !chosen) edit.onSelect([part]);
     return moves;

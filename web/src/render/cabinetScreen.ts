@@ -1,11 +1,11 @@
 /**
  * The cabinet on the screen (pure): the views of the sheet, and both sides. Where they stand depends on the window: beside
- * each other, or in rows on a phone. The drawing is in mm; titles and sizes are in px and stay as large when somebody
+ * each other, or in rows on a phone. Under them, at the right, are the spec lines. The drawing is in mm; titles and sizes are in px and stay as large when somebody
  * zooms in. All px are those of the engineer's design.
  */
 import { VIEWS, bodyIn } from "../model/cabinet";
 import { areaOf, readLines } from "../model/cabinetLines";
-import { withOptions, type Movable } from "../model/cabinetOptions";
+import type { Movable, WithOptions } from "../model/cabinetOptions";
 import type { PlateIn } from "../model/cabinetPanel";
 import { extent, scaleOnA3, sheetSides, sideTitle, VIEW_TITLE } from "../model/cabinetSheet";
 import { bothViews, isSide, SIDES, withSides } from "../model/cabinetSides";
@@ -13,7 +13,8 @@ import { rect } from "../model/cabinetSymbols";
 import type { Box, Point, Size } from "../model/geometry";
 import { libItemSize } from "../model/resolve";
 import { widthEm } from "../model/sheet";
-import type { CabinetPictures, LayoutModel, Library } from "../model/types";
+import { columnsOf, specBlock, type SpecBlock } from "../model/specLines";
+import type { LayoutCabinet, LayoutModel, Library } from "../model/types";
 import { drawnViews, type DrawnView } from "./cabinetPages";
 import { svgUrl } from "./embedSvg";
 import { painter, renderPlateBody } from "./toSvg";
@@ -37,15 +38,15 @@ export interface ScreenView extends DrawnView {
   n: number;
 }
 
-export function screenViews(layout: PlateIn, drawn: CabinetPictures, show: Show): ScreenView[] {
-  const chosen = withOptions(layout, drawn), { drawing } = chosen.model.cabinet, { geometry } = drawing, printed = sheetSides(chosen.model.cabinet);
+/** `chosen` = the cabinet with what this project chose for it. `n`: 1:n, the scale of its A3 sheet. */
+export function screenViews(chosen: WithOptions<PlateIn>, show: Show, n = scaleOnA3(chosen.model)): ScreenView[] {
+  const { model } = chosen, { drawing } = model.cabinet, { geometry } = drawing, printed = sheetSides(model.cabinet);
   const views = bothViews(geometry), pictures = withSides(chosen.pictures, geometry, SIDES), cabinet = { ...drawing, geometry: { ...geometry, views } };
   const wanted = VIEWS.filter((v) => (v !== "door2" || views.door2) && (show === "all" || show === v || (show === "sides" && isSide(v))));
-  const n = scaleOnA3(chosen.model);
-  return drawnViews(layout, pictures, chosen.inFront, { n, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
+  return drawnViews(model, pictures, chosen.inFront, { n, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
     const own = bodyIn(v.view, cabinet.geometry.body);
     return {
-      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, layout.plate), pale: isSide(v.view) && !printed.includes(v.view),
+      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, model.plate), pale: isSide(v.view) && !printed.includes(v.view),
       title: isSide(v.view) ? sideTitle(v.view) : VIEW_TITLE[v.view],
       ground: areaOf(readLines(pictures[v.view] ?? "")) || rect(0, 0, own.width_mm, own.height_mm),
       movable: v.view === "front" ? chosen.movable : [],
@@ -59,15 +60,27 @@ const FOOT = 54, HEIGHT_ROOM = 38; // what they need under a view, and left of t
 const GAP = 44, ROW_GAP = 18;
 const WORTH_A_ROW = 1.2; // so many times as large, else the row before stays: people know the views beside each other
 
+/** The spec lines, in px: letters as large as the titles of the views. */
+const SPEC_PX = { em: 12, row: 18, gap: 30 }, SPEC_GAP = 16;
+/** As long as there are none: the place where people press to write some. */
+const NO_SPEC: SpecBlock = { w: 190, h: 44, texts: [] };
+/** Their block in a window that is so wide. In a narrow one all of them stand in one column. null = there is nothing to show. */
+export function specOnScreen(c: Pick<LayoutCabinet, "lines">, width: number, canAdd: boolean): SpecBlock | null {
+  const columns = columnsOf(c), look = { ...SPEC_PX, most: width }, block = specBlock(columns, look);
+  return block && block.w > width ? specBlock([columns.flat()], look) : block ?? (canAdd ? NO_SPEC : null);
+}
+
 export interface Arrangement extends Box {
   /** px per mm where all of it is in sight. */
   scale: number;
   /** The top left corner of the cabinet itself in each view, in mm. */
   places: Point[];
+  /** The spec lines: their block in px, and its top left corner in mm. */
+  spec?: { block: SpecBlock; at: Point };
 }
 
-/** The views in a window with so much room (px), as large as they can be: in one row, or in more where that is a lot larger. */
-export function arrange(views: readonly ScreenView[], room: Size): Arrangement {
+/** The views in a window with so much room (px), as large as they can be: in one row, or in more where that is a lot larger. `spec` stands under them. */
+export function arrange(views: readonly ScreenView[], room: Size, spec: SpecBlock | null = null): Arrangement {
   if (!views.length) return { x: 0, y: 0, w: 0, h: 0, scale: 1, places: [] };
   const top = Math.min(...views.map((v) => v.reach.top)), high = Math.max(...views.map((v) => v.reach.bottom)) - top;
   const foot = views.some((v) => v.pale) ? FOOT + NOTE_AT - TITLE_AT : FOOT, gap = Math.min(GAP, room.w / 22);
@@ -93,7 +106,7 @@ export function arrange(views: readonly ScreenView[], room: Size): Arrangement {
     }
     return rows;
   };
-  const height = (rows: number, k: number) => rows * (high * k + foot) + (rows - 1) * ROW_GAP;
+  const height = (rows: number, k: number) => rows * (high * k + foot) + (rows - 1) * ROW_GAP + (spec ? SPEC_GAP + spec.h : 0);
   /** The largest scale with no more rows than that. */
   const best = (most: number) => {
     const fits = (k: number) => { const rows = rowsAt(k); return rows.length <= most && rows.every((r) => r.w <= room.w) && height(rows.length, k) <= room.h; };
@@ -105,11 +118,12 @@ export function arrange(views: readonly ScreenView[], room: Size): Arrangement {
   for (let most = 2; most <= together.length; most++) { const more = best(most); if (more > WORTH_A_ROW * k) k = more; }
   if (!k) k = 0.01; // a window without room for anything
 
-  const rows = rowsAt(k), w = Math.max(...rows.map((r) => r.w)), places: Point[] = [];
+  const rows = rowsAt(k), w = Math.max(...rows.map((r) => r.w), spec?.w ?? 0), places: Point[] = [];
   rows.forEach((r, i) => {
     for (const mid of r.mids) places.push({ x: ((w - r.w) / 2 + mid) / k - views[places.length].own.w / 2, y: (i * (high * k + foot + ROW_GAP)) / k - top });
   });
-  return { x: 0, y: 0, w: w / k, h: height(rows.length, k) / k, scale: k, places };
+  const h = height(rows.length, k);
+  return { x: 0, y: 0, w: w / k, h: h / k, scale: k, places, ...(spec && { spec: { block: spec, at: { x: (w - spec.w) / k, y: (h - spec.h) / k } } }) };
 }
 
 export interface ScreenText { x: number; y: number; text: string; em: number; bold?: boolean; turn?: number; pale?: boolean }

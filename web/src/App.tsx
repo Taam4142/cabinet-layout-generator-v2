@@ -33,6 +33,7 @@ import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing, typ
 import { findOverlaps, tightClearances } from "./model/overlap";
 import { mistakes, validate } from "./model/validate";
 import { listed, placesOf, type Place } from "./model/places";
+import { SPEC_LINES } from "./model/specLines";
 import { usedKeys } from "./model/resolve";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
@@ -578,9 +579,15 @@ export default function App() {
 
   useTabTitle(model.project.name);
 
+  /** A press in the drawing of the cabinet. On a phone the spec lines lead to their boxes at once: there is nothing else to do with them. */
+  function selectOnCabinet(ids: string[]) {
+    doors.select(ids);
+    if (ids[0] === SPEC_LINES) setPane("details");
+  }
+
   /** What a line of the validation list is about: go there and select it. null: the plate. */
   function showPlace(place: Place | null) {
-    if (place?.kind === "door" || place?.kind === "side") { openTab("cabinet"); doors.find(place.id); return; }
+    if (place?.kind === "door" || place?.kind === "side" || place?.kind === "lines") { openTab("cabinet"); doors.find(place.id); return; }
     openTab("panel");
     setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
   }
@@ -655,14 +662,14 @@ export default function App() {
             <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} inside={depthShown ? found : null} show={show}
               onZoom={setCabinetZoom} onChoose={chooseCabinet}
               onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m)))}
-              door={openCabinets && { selected: doors.selected, onSelect: doors.select, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
+              door={openCabinets && { selected: doors.selected, onSelect: selectOnCabinet, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
           )}
         </div>
       </main>
 
       {onCabinet ? (
         <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select} onCopy={doors.copy} onCount={doors.count} room={doors.room}
-          depth={depth} depthShown={depthShown} onDepthShown={setDepthShown} onEditPart={setEditKey}
+          userId={userId} depth={depth} depthShown={depthShown} onDepthShown={setDepthShown} onEditPart={setEditKey}
           onProblem={(message) => setStatus({ kind: "error", message, edit: true })} onCabinet={chooseCabinet}
           onPanel={() => { openTab("panel"); setPane("drawing"); }} onShow={showPlace} />
       ) : (

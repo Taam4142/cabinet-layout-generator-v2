@@ -115,6 +115,7 @@ function Preview({ cabinet }: { cabinet: Cabinet }) {
       <h4>{cabinet.brand} {cabinet.model}</h4>
       <p>Outside {cabinet.width_mm} × {cabinet.height_mm} × {cabinet.depth_mm} mm</p>
       <p>Panel {own.width_mm} × {own.height_mm} mm</p>
+      {cabinet.geometry.steel_mm && <p>Steel {cabinet.geometry.steel_mm} mm</p>}
     </>
   );
 }

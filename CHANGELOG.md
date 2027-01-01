@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — spec lines on the sheet with the cabinet (only admins see it for now)
+- **Up to ten lines of text at the bottom right of the sheet with the cabinet,** for example its colour, its size and its steel. In PDF, PNG and SVG, and as real text in the DXF. The sheet of the panel and
+  "Panel only" are as before.
+- In the tab Cabinet press **+ Add spec lines**, in the drawing or at the right side. There are ten boxes, five for each column, and one box is one line. The app writes the "- " in front. Enter goes to
+  the next box, Escape brings the old text back, and several lines that you copied go into several boxes.
+- **Add size** and **Add steel** write the numbers of this cabinet. When you choose another cabinet, these numbers change with it. Everything else stays as you typed it.
+- **Save for …** keeps the lines for the whole team, for the next projects with a cabinet of this series. **Use saved … lines** puts them into the empty boxes, with the size and the steel of the cabinet
+  that is there. Other projects don't change. Before other saved lines are replaced, the app shows them and asks.
+- **A cabinet knows how thick its steel is.** The app reads it in the title block when you add a cabinet, and you can type it there, or later with ✎. As long as nobody knows it there is an X in the line, and
+  the list at the right side says so.
+- **The lines are never covered.** If there is no room for them, the views move, and only if that isn't enough they get the next smaller scale. A line that is too long is printed smaller.
+
 ### Changed — the meter on a door looks like a digital one (only admins see it for now)
 - A display with two rows of digits and four buttons below it, in place of a scale with a needle. On the screen, in PDF, PNG, SVG and DXF, also in projects that have a meter already.
 - Its unit stands in the display. A new one starts without a unit, because a power meter shows many.

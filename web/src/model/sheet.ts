@@ -35,7 +35,11 @@ export interface SheetText {
   anchor: "start" | "middle";
   bold?: true;
   turn?: number; // degrees around x, y; -90 reads from bottom to top
+  /** All of it in the font for Thai letters: it stands beside other lines that have some. */
+  thai?: true;
 }
+/** That font, where the computer has to have it: on the screen, in PNG and SVG. Also the one of the DXF. The PDF has its own (export/pdfText.ts). */
+export const THAI_FONT = "Tahoma, sans-serif";
 export interface Rect { x: number; y: number; w: number; h: number }
 
 export interface SheetSpec {

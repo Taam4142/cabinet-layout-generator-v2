@@ -13,7 +13,7 @@
 import type { LayoutModel, Library } from "../model/types";
 import { renderPlateBody, contentHeight, contentLeft, contentWidth } from "./toSvg";
 import { paperTags } from "./paperTags";
-import { sheetSpec, SHEET, type SheetLine, type SheetText } from "../model/sheet";
+import { sheetSpec, SHEET, THAI_FONT, type SheetLine, type SheetText } from "../model/sheet";
 import { bomSheetPages } from "../model/bomsheet";
 import { buildBom } from "../model/bom";
 import { esc } from "../model/xml";
@@ -92,7 +92,7 @@ export function frameSvg(lines: SheetLine[], texts: SheetText[]): string {
     ...lines.map((l) =>
       `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#111" stroke-width="${l.w}"/>`),
     ...texts.map((t) =>
-      `<text x="${t.x}" y="${t.y}" font-size="${t.h}" fill="#111" text-anchor="${t.anchor}"${t.bold ? ` font-weight="bold"` : ""}`
+      `<text x="${t.x}" y="${t.y}" font-size="${t.h}" fill="#111" text-anchor="${t.anchor}"${t.bold ? ` font-weight="bold"` : ""}${t.thai ? ` font-family="${THAI_FONT}"` : ""}`
       + `${t.turn ? ` transform="rotate(${t.turn} ${t.x} ${t.y})"` : ""}>${esc(t.text)}</text>`),
   ].join("");
 }

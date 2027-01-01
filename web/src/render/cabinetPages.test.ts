@@ -121,6 +121,15 @@ describe("the two sheets", () => {
     expect(Number(line)).toBeCloseTo(0.16 * fan.scales[0], 3); // as strong as the lines of the front, not as thin as those of a side
   });
 
+  it("spec lines are only on the first one, at the lower right, and all in one font", () => {
+    const m = layout(), lines = ["สี RAL 7032", "Electro Galvanized Coated", "", "<b> & co"], [now, before] = [pages({ ...m, cabinet: { ...m.cabinet, lines } }), pages(m)];
+    const made = [...now.svgs[0].matchAll(/<text [^>]*font-family="Tahoma, sans-serif"[^>]*>([^<]*)</g)].map((t) => t[1]);
+    expect(made).toEqual(["- สี RAL 7032", "- Electro Galvanized Coated", "- &lt;b&gt; &amp; co"]);
+    expect(now.svgs[1]).toBe(before.svgs[1]);
+    const english = pages({ ...m, cabinet: { ...m.cabinet, lines: ["COLOUR RAL 7032"] } }).svgs[0];
+    expect([texts(english).includes("- COLOUR RAL 7032"), english.includes("Tahoma")]).toEqual([true, false]);
+  });
+
   it("panel only is as ever: no nuts, no cabinet", () => {
     const m = layout(), { cabinet: _, ...without } = m;
     expect(composePageSvg(m, LIB, "A3")).toEqual(composePageSvg(without, LIB, "A3"));

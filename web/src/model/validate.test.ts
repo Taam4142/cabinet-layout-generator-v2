@@ -121,6 +121,14 @@ describe("fans and filters", () => {
   });
 });
 
+it("a spec line with an X in place of a number is a warning that leads there", () => {
+  const m = { ...newModel("T", "tall_floor", exampleCabinet()) }, of = (lines?: string[]) => ({ ...m, cabinet: { ...m.cabinet!, ...(lines && { lines }) } });
+  expect(validate(of(["RAL 7032", "เหล็กหนา X mm."]), {})).toEqual([{ level: "warning", code: "SPEC_LINES", ref: "spec-lines", message: 'The spec line "เหล็กหนา X mm." still has an X in it. Type the number' }]);
+  expect([validate(of(["RAL 7032"]), {}), validate(of(), {})]).toEqual([[], []]);
+  const lines = (c: LayoutModel) => allPlaces(c).filter((p) => p.kind === "lines");
+  expect([lines(of(["RAL 7032"])), lines(of(["", " "])), lines(of())]).toEqual([[{ id: "spec-lines", kind: "lines", name: "the spec lines" }], [], []]);
+});
+
 describe("what can't be opened", () => {
   const damaged = (change: (m: Record<string, unknown> & LayoutModel) => void) => {
     const m = buildDemo() as Record<string, unknown> & LayoutModel;

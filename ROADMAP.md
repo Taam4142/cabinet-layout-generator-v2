@@ -90,8 +90,10 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 8, fans and filters** — DONE (2027-01-01): none, one or two of each on the sides of the cabinet, 4 or 6 inch, moved with the mouse or typed; on the screen, on paper and
   in the DXF (admins, RISK_REVIEW R6-42). The parts list doesn't count them yet (step 11).
 - ✅ **Step 8b, depth check** — DONE (2027-01-01): every part as a simple box in the side views, green, yellow or red, and in the list when two are too near (admins, RISK_REVIEW R6-43). A part of the
-  library has a depth now. **To do by the engineer:** run `supabase/schema.sql` once (docs/PHASE2_SETUP.md, "Depth of a part").
-- Next: the lines of text on the sheet (step 10), then the parts list with the cabinet (step 11). Each step can go live alone.
+  library has a depth now (`supabase/schema.sql` was run for it on 2027-01-01; docs/PHASE2_SETUP.md, "Depth of a part").
+- ✅ **Step 10, spec lines** — DONE (2027-01-01): up to ten lines of text at the bottom right of the sheet with the cabinet, saved for a series if the team wants, with the size and the steel of the cabinet
+  that is there; in PDF, PNG, SVG and DXF (admins, RISK_REVIEW R6-44). On shared pages with step 12.
+- Next: the parts list with the cabinet, its parts on the doors and its fans (step 11). Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

@@ -4,6 +4,7 @@
  */
 import { coversAfter } from "./covers";
 import { onCabinet, withParts } from "./doorParts";
+import { linesAfter } from "./specLines";
 import type { Cabinet, CabinetGeometry, LayoutModel } from "./types";
 
 export type PanelSize = Pick<LayoutModel["plate"], "width_mm" | "height_mm">;
@@ -40,12 +41,13 @@ export function nutsBehind({ plate, cabinet }: Pick<LayoutModel, "cabinet" | "pl
 }
 
 /** The layout in this cabinet, in place of the one before, or in none. Nothing on the panel moves, and what is on the doors stays
- *  as far from their middle. Fans and filters stay at their share of the height. Where the plate is, if somebody typed it, was about the one before. */
+ *  as far from their middle. Fans and filters stay at their share of the height. Where the plate is, if somebody typed it, was about the one before.
+ *  The spec lines stay, with the size and the steel of this one. */
 export function withCabinet(model: LayoutModel, drawing: Cabinet | null): LayoutModel {
   const { cabinet } = model;
   if (drawing && cabinet) {
     const { plate_at_mm: _, door2_at_mm: __, ...rest } = cabinet, same = drawing.id === cabinet.drawing.id ? cabinet : rest;
-    return { ...model, cabinet: coversAfter(withParts({ ...same, drawing }, onCabinet(cabinet.parts ?? [], cabinet.drawing, drawing)), cabinet.drawing) };
+    return { ...model, cabinet: linesAfter(coversAfter(withParts({ ...same, drawing }, onCabinet(cabinet.parts ?? [], cabinet.drawing, drawing)), cabinet.drawing), cabinet.drawing) };
   }
   if (drawing) return { ...model, cabinet: { drawing } };
   const without = { ...model };
