@@ -10,6 +10,15 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Security — a tidy-up after a check of the whole project (needs one re-run of `supabase/schema.sql`)
+- **The DXF service asks who you are, and how big the file is, before it reads anything.** A drawing of a part with more than 20,000 lines and texts is refused, and a layout with more than 10,000 parts. One big
+  drawing doesn't keep the others waiting any more.
+- **Without a clear answer from the access list** the DXF service lets in who was on it in the last day, and nobody else.
+- **The drawing of a part can hold lines and areas, nothing else.** Everything else in a layout file is left out. All files look as before.
+- **The database says who saved a layout, and when.** Nobody can take over the layout or the folder of somebody else, and only admins put a cabinet into the list, as in the app.
+- **The CSV of the parts list:** a text that starts with =, +, - or @ gets a ' in front, so that Excel doesn't take it for a formula.
+- New versions of the libraries of the DXF service and of the web tools.
+
 ## [1.1.0] — 2027-01-01 — panel in cabinet
 
 ### Changed — two videos in the README
