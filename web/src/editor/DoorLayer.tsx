@@ -31,19 +31,19 @@ export default function DoorLayer({ pieces, library, pxPerMm }: { pieces: readon
   );
 }
 
-/** So large is what people can take at least, and so far around a part is its frame, in px. */
-const GRIP = 22, AIR = 2.5;
+/** So large is what people can take at least, in px. */
+const GRIP = 22;
 
-/** Frames around what is chosen or can't stay where it is, and the lines that hold what the mouse has. */
+/** Frames around what is chosen or can't stay where it is, and the lines that hold what the mouse has. A frame is right on the edge of a part: its text is near. */
 export function DoorGrips({ doors: { pieces, wrong, held }, view: { view, own }, pxPerMm, selected }: { doors: Doors; view: ScreenView; pxPerMm: number; selected: readonly string[] }) {
   const guide = held?.on === view ? held : null;
   return (
     <>
       {pieces[view]?.map(({ id, area: { x, y, w, h }, behind }) => {
-        const [dx, dy] = [w, h].map((size) => Math.max(0, GRIP / pxPerMm - size) / 2), air = isCover(id) ? 0 : AIR / pxPerMm; // the text of a fan stands right above it
+        const [dx, dy] = [w, h].map((size) => Math.max(0, GRIP / pxPerMm - size) / 2);
         return (
           <g key={`${id}${behind ? " behind" : ""}`} className={`part${isCover(id) ? " cover" : ""}${selected.includes(id) ? " selected" : ""}${wrong.has(id) ? " over" : ""}`}>
-            <rect className="frame" x={x - air} y={y - air} width={w + 2 * air} height={h + 2 * air} />
+            <rect className="frame" x={x} y={y} width={w} height={h} />
             <rect className="take" data-part={id} x={x - dx} y={y - dy} width={w + 2 * dx} height={h + 2 * dy} />
           </g>
         );

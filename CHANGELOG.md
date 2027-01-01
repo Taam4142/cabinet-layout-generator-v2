@@ -13,7 +13,7 @@ re-tagged here at the same commits so the whole story lives in one place._
 ### Added — fans and filters on the sides of the cabinet (only admins see it for now)
 In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **None, one or two of each.** Choose how many at the right side, or click or drag **Fan** and **Filter** from the left side. Each one has its side, its size and its height.
-- **4 inch (150 × 150 mm) or 6 inch (255 × 255 mm).** A size that doesn't fit behind the door is grey. A cabinet whose sides are too narrow for both says so.
+- **4 inch (150 × 150 mm) or 6 inch (255 × 255 mm).** A size for which the cabinet isn't deep enough is grey. If the app finds too little room in the drawing, it only warns.
 - **They know where they belong.** The first fan goes to the top of the right side, the first filter to the bottom of the left side, a second one to the other side, and always to the
   middle of the side. The app finds in the lines of the maker where the side begins behind the door.
 - **The mouse moves them up and down** in steps of 5 mm, and they stop at the roof and at the base. Or type the height, or use the arrow keys.
@@ -23,6 +23,7 @@ In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and S
   example FAN 6 in. Without fans and filters the sheet is as before.
 - **In the DXF** they have their own layer, `SIDE_PARTS`.
 - On another cabinet they stay at their share of the height, so a filter at the bottom stays at the bottom.
+- When the maker has drawn a fan or a filter already (it is in the list of the cabinet), the right side says so.
 - The parts list (BOM) doesn't count them yet.
 
 ### Added — parts on the doors of the cabinet (only admins see it for now)
@@ -38,7 +39,8 @@ In the tab Cabinet, at the left side. They are on the screen, on the first sheet
 - **Select row, Centre on the door, Copy beside** (with the next tag), arrow keys (Shift = 10 mm), Ctrl+A, Delete. Everything is one Undo step.
 - **Nothing gets lost.** On another cabinet the parts stay as far from the middle of the door. If that one has no second door, the list says so and they stay in the
   project. "Remove" for the cabinet asks first when something is on its doors.
-- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read.
+- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read. What lies on something else
+  has a red frame, also while it is chosen.
 - A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
 - The parts list (BOM) doesn't count what is on the doors yet.
 

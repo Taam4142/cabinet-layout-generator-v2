@@ -4,8 +4,8 @@
  */
 import { useEffect } from "react";
 import { SIDES } from "../model/cabinetSides";
-import { changeCover, COVER_KINDS, COVER_MM, coverRange, coversOf, MOST_COVERS, moveCovers, noMore, removeCovers, type CoverKind, type PlacedCover, type SideRoom } from "../model/covers";
-import type { Cover, LayoutCabinet } from "../model/types";
+import { changeCover, COVER_KINDS, COVER_MM, coverRange, coversOf, MOST_COVERS, moveCovers, neverFits, noMore, removeCovers, type CoverKind, type PlacedCover, type SideRoom } from "../model/covers";
+import type { Cabinet, Cover, LayoutCabinet } from "../model/types";
 import { Num, Row } from "./fields";
 
 interface Props {
@@ -22,39 +22,39 @@ interface Props {
 
 const NAMES: Record<CoverKind, string> = { fan: "Fans", filter: "Filters" };
 const INCHES = [4, 6] as const;
+/** So many of them the maker has drawn (cabinetEntry.ts has the names). */
+const drawnOf = ({ geometry: { drawn = [] } }: Cabinet, kind: CoverKind): number => drawn.find((p) => p.description === kind.toUpperCase())?.qty ?? 0;
 
 export default function CoverForm({ cabinet, room, selected, onSelect, onCount, onChange }: Props) {
-  const all = coversOf(cabinet), chosen = selected[0], small = room && noMore({}, "fan", room); // why there can be none at all
+  const { drawing } = cabinet, all = coversOf(cabinet), chosen = selected[0], none = neverFits(INCHES[0], drawing);
   useEffect(() => { document.getElementById(`cover-${chosen}`)?.scrollIntoView({ block: "nearest" }); }, [chosen]);
   return (
     <div className="cover-form">
       {COVER_KINDS.map((kind) => {
-        const here = all.filter((o) => o.kind === kind);
+        const here = all.filter((o) => o.kind === kind), drawn = drawnOf(drawing, kind);
         return (
           <div key={kind}>
             <h3 className="mt">{NAMES[kind]}</h3>
             <Row label="How many">
               <span className="seg" role="group" aria-label={`How many ${NAMES[kind].toLowerCase()}`}>
                 {Array.from({ length: MOST_COVERS + 1 }, (_, n) => (
-                  <button key={n} type="button" aria-pressed={here.length === n} disabled={!room || (!!small && n > here.length)} onClick={() => { if (here.length !== n) onCount(kind, n); }}>{n || "None"}</button>
+                  <button key={n} type="button" aria-pressed={here.length === n} disabled={!room || (none && n > here.length)} onClick={() => { if (here.length !== n) onCount(kind, n); }}>{n || "None"}</button>
                 ))}
               </span>
             </Row>
-            {here.map((o) => (
-              <CoverBox key={o.id} cover={o} room={room} high={cabinet.drawing.geometry.body.height_mm} chosen={o.id === chosen}
-                onSelect={onSelect} onChange={onChange} />
-            ))}
+            {drawn > 0 && <p className="why">The maker's drawing has {drawn} already. {drawn === 1 ? "It doesn't" : "They don't"} have to be added here.</p>}
+            {here.map((o) => <CoverBox key={o.id} cover={o} cabinet={drawing} room={room} chosen={o.id === chosen} onSelect={onSelect} onChange={onChange} />)}
           </div>
         );
       })}
-      {small && <p className="muted small">{small}.</p>}
+      {none && <p className="muted small">{noMore(cabinet, "fan", room)}.</p>}
     </div>
   );
 }
 
-function CoverBox({ cover: o, room, high, chosen, onSelect, onChange }: Pick<Props, "room" | "onSelect" | "onChange"> & { cover: PlacedCover; high: number; chosen: boolean }) {
+function CoverBox({ cover: o, cabinet, room, chosen, onSelect, onChange }: Pick<Props, "room" | "onSelect" | "onChange"> & { cover: PlacedCover; cabinet: Cabinet; chosen: boolean }) {
   const choose = (change: Partial<Cover>) => { if (room) onChange((c) => changeCover(c, o.id, change, room)); };
-  const fits = (inch: Cover["inch"]) => !room || !room.areas[o.side] || !!coverRange(COVER_MM[inch], room.areas[o.side]);
+  const area = room?.areas[o.side];
   return (
     <div id={`cover-${o.id}`} className={`cover-box${chosen ? " chosen" : ""}`} role="group" aria-label={o.name} onFocus={() => { if (!chosen) onSelect([o.id]); }}>
       <div className="cover-name">
@@ -71,11 +71,11 @@ function CoverBox({ cover: o, room, high, chosen, onSelect, onChange }: Pick<Pro
       <Row label="Size">
         <select aria-label="Size" disabled={!room} value={o.mm ? o.inch : ""} onChange={(e) => choose({ inch: Number(e.target.value) as Cover["inch"] })}>
           {!o.mm && <option value="">Unknown</option>}
-          {INCHES.map((inch) => <option key={inch} value={inch} disabled={!fits(inch)}>{inch} inch, {COVER_MM[inch]} mm{!fits(inch) && ": too large"}</option>)}
+          {INCHES.map((inch) => <option key={inch} value={inch} disabled={neverFits(inch, cabinet)}>{inch} inch, {COVER_MM[inch]} mm{neverFits(inch, cabinet) && ": too large"}</option>)}
         </select>
       </Row>
-      {!!o.mm && !fits(o.inch) && <p className="why missing">It is too large for this side: only {Math.floor(room!.areas[o.side].w)} × {Math.floor(room!.areas[o.side].h)} mm are free.</p>}
-      <Num label="Middle, from the top (mm)" step={5} min={0} max={Math.floor(high)} value={o.y_mm} onChange={(y, again) => onChange((c) => moveCovers(c, [o.id], y - o.y_mm), again)} />
+      {!!o.mm && area && !coverRange(o.mm, area) && <p className="why missing">It is too large for this side: only {Math.floor(area.w)} × {Math.floor(area.h)} mm are free.</p>}
+      <Num label="Middle, from the top (mm)" step={5} min={0} max={Math.floor(cabinet.geometry.body.height_mm)} value={o.y_mm} onChange={(y, again) => onChange((c) => moveCovers(c, [o.id], y - o.y_mm), again)} />
     </div>
   );
 }

@@ -347,6 +347,7 @@
 .cabinet-drawing .part.over .frame { stroke: #c00000; }
 .cabinet-drawing .part:hover .frame, .cabinet-drawing .part.selected .frame { stroke: #2f6fed; }
 .cabinet-drawing .part.selected .frame { stroke-width: 2.5px; }
+.cabinet-drawing .part.selected.over .frame { stroke: #c00000; }
 .cabinet-drawing .part .take { fill: transparent; pointer-events: all; cursor: move; }
 .cabinet-drawing .part.cover .take { cursor: ns-resize; }
 .cabinet-drawing .guide { fill: none; stroke: #e08600; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }

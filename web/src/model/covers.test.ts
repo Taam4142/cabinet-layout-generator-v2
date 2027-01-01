@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exampleCabinet } from "./cabinet.example";
 import type { SideAreas } from "./cabinetSides";
 import {
-  addCover, changeCover, countCovers, coverBox, coverIssues, coverLetters, coverModel, coverRange, coversAfter, coversOf, drawnCovers, isCover, moveCovers, noMore, removeCovers, settleCovers, type SideRoom,
+  addCover, changeCover, countCovers, coverBox, coverIssues, coverLetters, coverModel, coverRange, coversAfter, coversOf, drawnCovers, isCover, moveCovers, neverFits, noMore, removeCovers, settleCovers, type SideRoom,
 } from "./covers";
 import { lettersHigh } from "./doorLetters";
 import type { Cover, LayoutCabinet } from "./types";
@@ -47,10 +47,18 @@ describe("how many", () => {
   });
 
   it("says why there can't be one more", () => {
-    const two = both([on("right", 6, 300), on("left", 6, 300)], [on("left", 4, 930)]), small = "The sides of this cabinet are too small: 128 × 1145 mm behind the door, and the smallest cover is 150 × 150 mm";
+    const two = both([on("right", 6, 300), on("left", 6, 300)], [on("left", 4, 930)]), deep = (c: LayoutCabinet, depth_mm: number) => { c.drawing.geometry.body.depth_mm = depth_mm; return c; };
     expect([noMore(two, "fan", ROOM), noMore(two, "filter", ROOM), noMore(bare(), "fan", ROOM), noMore(bare(), "fan", null)]).toEqual(["2 are the most", "", "", "The drawing of the cabinet is still on its way"]);
-    expect([noMore(bare(), "fan", narrow(128.4)), noMore(two, "fan", narrow(128.4)), noMore(bare(), "fan", narrow(150))]).toEqual([small, small, ""]);
-    expect(noMore(bare(), "fan", { ...ROOM, areas: { left: side(2, 100), right: side(23, 275) } }), "one side is enough").toBe("");
+    for (const c of [bare(), two]) expect(noMore(deep(c, 150), "fan", ROOM)).toBe("This cabinet is not deep enough: 150 mm with its door, and the smallest cover is 150 mm wide");
+    expect([169.9, 170].map((mm) => !!noMore(deep(bare(), mm), "fan", ROOM))).toEqual([true, false]);
+  });
+
+  it("a size is only locked when the cabinet isn't deep enough for it. Where the app finds too little room it warns", () => {
+    const of = (depth_mm: number) => { const c = drawing(); c.geometry.body.depth_mm = depth_mm; return [neverFits(4, c), neverFits(6, c)]; };
+    expect([150, 200, 250, 300].map(of)).toEqual([[true, true], [false, true], [false, true], [false, false]]);
+    expect(noMore(bare(), "fan", narrow(100))).toBe("");
+    const c = countCovers(bare(), "fan", 1, narrow(100));
+    expect([c.fans, coverIssues(c, narrow(100).areas).map((i) => i.code)]).toEqual([[on("right", 4, 300)], ["OFF_SIDE"]]);
   });
 
   it("two on one side stand below each other, with room for the text of the lower one", () => {

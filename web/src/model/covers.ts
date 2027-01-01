@@ -49,13 +49,16 @@ export function coverRange(mm: number, { y, w, h }: Box): { from: number; to: nu
   return mm <= w && mm <= h ? { from: Math.ceil(y + mm / 2), to: Math.floor(y + h - mm / 2) } : null;
 }
 
+/** A door is at least so thick, mm. */
+const DOOR = 20;
+/** This size can't be on any side of this cabinet, because that isn't deep enough. Where the app finds too little room in the drawing it only
+ *  warns: a drawing can be another one than it expects, and then people know better. */
+export const neverFits = (inch: Cover["inch"], { geometry: { body } }: Cabinet): boolean => COVER_MM[inch] > body.depth_mm - DOOR;
+
 /** Why there can't be one more of this kind, in words. "" = there can. `room`: null = the drawing of the cabinet is still on its way. */
-export function noMore(c: Covers, kind: CoverKind, room: SideRoom | null): string {
+export function noMore(c: LayoutCabinet, kind: CoverKind, room: SideRoom | null): string {
   if (!room) return "The drawing of the cabinet is still on its way";
-  if (SIDES.every((side) => !coverRange(COVER_MM[4], room.areas[side]))) {
-    const { w, h } = room.areas.right;
-    return `The sides of this cabinet are too small: ${Math.floor(w)} × ${Math.floor(h)} mm behind the door, and the smallest cover is ${COVER_MM[4]} × ${COVER_MM[4]} mm`;
-  }
+  if (neverFits(4, c.drawing)) return `This cabinet is not deep enough: ${+c.drawing.geometry.body.depth_mm.toFixed(1)} mm with its door, and the smallest cover is ${COVER_MM[4]} mm wide`;
   return coversOf(c).filter((o) => o.kind === kind).length < MOST_COVERS ? "" : `${MOST_COVERS} are the most`;
 }
 

@@ -1086,7 +1086,8 @@ selected on it.
 `LayoutCabinet.fans` and `.filters` keep the side, the size and the height of each, nothing else. Left and right it is in the middle of the side, and where that is comes from the
 drawing of the cabinet (`model/cabinetSides.ts`).
 - **One sits on the door, on the roof or beside the cabinet.** The app finds the free field in the lines of the maker: only the edges of a side and of its door are as high as the cabinet, and
-  the widest field between two of them is the side. That was right in all 28 real cabinets. If it is wrong in another drawing, the grey sizes and a warning are wrong, but every height can be typed.
+  the widest field between two of them is the side. That was right in all 28 real cabinets. If it is wrong in another drawing, there is a warning that isn't true. It locks nothing: every height can be
+  typed, and a size is only grey when the cabinet isn't deep enough for it.
 - **The side that the maker didn't draw** is the mirror image of the other one, with handle and master key lock: on the screen, on the sheet and in the DXF. If the maker drew both, each is its own.
 - **The sheet gets another scale** when a second side comes onto it. The letters under the parts on the doors and the room between two covers follow it.
 - **A file changes for projects without fans.** 466 drawings and 5 DXF files were compared with the version before, letter by letter: the same. "Panel only" and the page of the panel are the
