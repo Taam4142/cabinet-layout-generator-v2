@@ -3,6 +3,7 @@
  * typing 250 passes through 2 and 25. The arrow keys and the small spinner buttons count at once.
  */
 import { useRef } from "react";
+import { decimalComma, pastedNumber } from "../lib/decimalComma";
 import { useTyped } from "./useTyped";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type" | "onChange" | "onBlur" | "onKeyDown"> & {
@@ -24,8 +25,10 @@ const isTyping = (e: Event) => {
 
 export default function NumberInput({ value, onCommit, onDone, lazy, ...rest }: Props) {
   const stepping = useRef(false); // the change before this one was an arrow key or the spinner
+  const comma = useRef<string | null>(null); // what stood there when somebody pressed the comma
   const typed = useTyped(String(value ?? ""), (t) => {
-    const v = parseFloat(t);
+    const v = parseFloat(comma.current === null ? t : decimalComma(comma.current, t));
+    comma.current = null;
     if (Number.isFinite(v) && v !== value) onCommit(v, stepping.current);
   });
   return (
@@ -36,11 +39,22 @@ export default function NumberInput({ value, onCommit, onDone, lazy, ...rest }: 
         if (step) typed.finish();
         stepping.current = step;
       }}
+      onPaste={(e) => {
+        const number = pastedNumber(e.clipboardData.getData("text"));
+        if (number === null) return;
+        e.preventDefault();
+        document.execCommand("insertText", false, number); // as if it was typed, in place of what is marked
+      }}
       onKeyDown={(e) => {
+        if (e.key === ",") { // three digits after the one before: thousands
+          const now = e.currentTarget.value, last = comma.current;
+          comma.current = last && now.startsWith(last) && now.length === last.length + 3 ? "" : now;
+        }
         if (e.key === "Enter") {
           e.preventDefault(); // else the same key press also clicks a button of the window that this number may open
           typed.finish();
         } else if (e.key === "Escape") {
+          comma.current = null;
           if (typed.cancel()) e.preventDefault();
         } else return;
         onDone?.();

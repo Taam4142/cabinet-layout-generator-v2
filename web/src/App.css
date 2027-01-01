@@ -385,6 +385,7 @@
 .cabinet-drawing .depth { stroke-width: 1.2px; vector-effect: non-scaling-stroke; pointer-events: all; }
 .cabinet-drawing .depth.guess { stroke-dasharray: 5 3; }
 .cabinet-drawing .depth.free { fill: rgba(26, 127, 55, 0.16); stroke: #1a7f37; }
+.cabinet-drawing .depth.unknown { fill: rgba(107, 114, 128, 0.18); stroke: #6b7280; }
 .cabinet-drawing .depth.tight { fill: rgba(240, 180, 0, 0.34); stroke: #a86a00; stroke-width: 1.6px; }
 .cabinet-drawing .depth.hit { fill: rgba(208, 0, 0, 0.26); stroke: #c00000; stroke-width: 1.8px; }
 .cabinet-drawing .depth-plate { fill: #2f6fed; }
@@ -461,6 +462,8 @@
 .cover-box { margin: 8px 0; padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; background: #fafbfc; }
 .cover-box.chosen { border-color: #2f6fed; box-shadow: 0 0 0 1px #2f6fed; }
 .cover-name { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+.cover-form .make-room { margin: 2px 0 4px; font-size: 12px; }
+.name-used { margin: -8px 0 12px; font-size: 12px; color: #7a4d00; }
 .cover-name button { border: 0; background: none; padding: 2px 6px; font-size: 12px; color: #5b6470; cursor: pointer; }
 /* the spec lines: in the drawing (SpecLayer), and their boxes (SpecLinesForm) */
 .cabinet-drawing .spec.empty .frame { stroke: #2f6fed; stroke-width: 1.2px; stroke-dasharray: 5 3; fill: #f5f8ff; }
@@ -482,6 +485,7 @@
 .depth-key span, .depth-says { display: flex; align-items: baseline; gap: 6px; }
 .depth-key i, .depth-says i { flex: none; width: 10px; height: 10px; border: 1.5px solid; border-radius: 2px; }
 .depth-form i.free { border-color: #1a7f37; background: rgba(26, 127, 55, 0.25); }
+.depth-form i.unknown { border-color: #6b7280; background: #d9dce1; }
 .depth-form i.tight { border-color: #a86a00; background: #f7cf5a; }
 .depth-form i.hit { border-color: #c00000; background: #f3a3a3; }
 .refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
@@ -571,7 +575,7 @@
 @media (max-width: 899px), (pointer: coarse) { /* for a finger */
   .bar { height: 36px; }
   .topbar button, .topbar .field, .stage-tabs button, .library button, .panel button, .modal button, .addset select, .addset input { min-height: 36px; }
-  .notice button { min-width: 36px; }
+  .notice button, .panel .cover-name button, .panel .pval button { min-width: 40px; }
   .menu-list > * { min-height: 42px; }
   /* smaller, and iPhones zoom the page into the field. For every field, so it has to win over the rules of the single ones */
   .app input, .app select, .app textarea { font-size: 16px !important; }

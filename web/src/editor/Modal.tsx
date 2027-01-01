@@ -6,7 +6,8 @@
  *
  * It starts at the element with `data-focus`, else at the window itself, so that a screen reader begins with the title.
  */
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { onBackKey } from "../lib/backKey";
 
 interface Props {
   title: string;
@@ -39,6 +40,10 @@ export default function Modal({ title, action, actions, problem, className = "",
     d.querySelector(".modal-body")!.scrollTop = 0;
     return () => d.close();
   }, []);
+
+  const closeNow = useRef(onClose);
+  useEffect(() => { closeNow.current = onClose; });
+  useEffect(() => onBackKey(() => closeNow.current()), []);
 
   const pressedOutside = useRef(false); // marking a text may end beside the window: only a press that began there counts
   const isOutside = (e: MouseEvent) => {

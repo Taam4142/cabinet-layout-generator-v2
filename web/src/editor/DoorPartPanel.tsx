@@ -2,6 +2,7 @@
 import {
   centreDoorParts, COLOURS, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
 } from "../model/doorParts";
+import { doorUnconfirmed } from "../model/confirm";
 import { doorDepth, USUAL_DEPTH } from "../model/depth";
 import { hmiBrands, hmiOf, HMIS, type Hmi } from "../model/hmi";
 import type { DoorPart, LayoutCabinet, LayoutModel, Library } from "../model/types";
@@ -122,12 +123,12 @@ const OTHER = "other";
 
 /** Brand and model decide the size. One that isn't in the list is typed. */
 function HmiFields({ part: p, patch }: { part: DoorPart; patch: Patch }) {
-  const known = hmiOf(p.brand, p.model), use = ({ brand, model, front }: Hmi) => patch({ brand, model, width_mm: front.w, height_mm: front.h, depth_mm: undefined });
+  const known = hmiOf(p.brand, p.model), use = ({ brand, model, front }: Hmi) => patch({ brand, model, width_mm: front.w, height_mm: front.h, depth_mm: undefined, confirm: undefined });
   const size = ({ w, h }: Hmi["front"]) => `${w} × ${h} mm`;
   return (
     <>
       <Row label="Brand">
-        <select aria-label="Brand" value={known ? known.brand : OTHER} onChange={(e) => (e.target.value === OTHER ? patch({ brand: "", model: "" }) : use(HMIS.find((h) => h.brand === e.target.value)!))}>
+        <select aria-label="Brand" value={known ? known.brand : OTHER} onChange={(e) => (e.target.value === OTHER ? patch({ brand: "", model: "", confirm: true }) : use(HMIS.find((h) => h.brand === e.target.value)!))}>
           {hmiBrands().map((b) => <option key={b} value={b}>{b}</option>)}
           <option value={OTHER}>Another one</option>
         </select>
@@ -148,7 +149,8 @@ function HmiFields({ part: p, patch }: { part: DoorPart; patch: Patch }) {
           <Field label="Its brand" value={p.brand ?? ""} onChange={(v) => patch({ brand: v })} />
           <Field label="Its model" value={p.model ?? ""} onChange={(v) => patch({ model: v })} />
           <SizeFields part={p} patch={patch} />
-          <p className="muted small">Width and height as people see it on the door. The data sheet has them.</p>
+          <Row label="Size confirmed"><input type="checkbox" aria-label="Size confirmed" checked={!doorUnconfirmed(p)} onChange={(e) => patch({ confirm: e.target.checked ? undefined : true })} /></Row>
+          <p className="muted small">{doorUnconfirmed(p) ? "This is still the size of another one. Type width and height as people see it on the door, then tick the box. The data sheet has them." : "Width and height as people see it on the door. The data sheet has them."}</p>
         </>
       )}
     </>

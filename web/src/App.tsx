@@ -27,6 +27,7 @@ import { downloadLayout, pickLayoutFile } from "./store/localFile";
 import { knownPictures, picturesOf, rememberPictures } from "./store/cabinetStore";
 import { useDraft } from "./store/useDraft";
 import { useLastOpen } from "./store/useLastOpen";
+import { keepTab, tabBefore } from "./store/lastOpen";
 import { usePictures } from "./store/usePictures";
 import { useSharedParts } from "./store/useSharedParts";
 import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing, type PartFields } from "./store/libraryStore";
@@ -126,6 +127,8 @@ export default function App() {
   const [cabinetZoom, setCabinetZoom] = useState(0); // of that one
   const openTab = (tab: Tab) => setStage((s) => ({ ...s, tab, seen: s.seen || tab === "cabinet" }));
   const onCabinet = stage.tab === "cabinet";
+  const [tabOnce] = useState(tabBefore); // before the refresh
+  useEffect(() => keepTab(stage.tab), [stage.tab]);
   const show = stage.show === "door2" && !model.cabinet?.drawing.geometry.views.door2 ? "all" : stage.show; // another cabinet, without a second door
   const onShow = (to: Show) => setStage((s) => ({ ...s, show: to }));
   // the free field on the sides of the cabinet, and where its doors and its plate are. Only its pictures have that, and they are big: they come when somebody needs them
@@ -188,10 +191,15 @@ export default function App() {
     () => (dirty ? { model, library: projectLocal(parts, sharedKeys), row: openRow, userId } : null),
     [dirty, model, parts, sharedKeys, openRow, userId]);
   const takeLastOpen = useLastOpen(openRow?.id ?? null, userId);
+  const sameTab = () => { if (tabOnce === "cabinet") openTab("cabinet"); };
   useDraft({
     draft: unsaved, userId, mayAsk: catalog.state === "ready",
-    open: (d) => cloud.open(async () => d, { keepDirty: true }),
-    none: () => { const id = takeLastOpen(); if (id) void cloud.doOpenCloud(id); }, // after a refresh
+    open: async (d) => {
+      const opened = await cloud.open(async () => d, { keepDirty: true });
+      if (opened && d.model.cabinet) sameTab();
+      return opened;
+    },
+    none: () => { const id = takeLastOpen(); if (id) void cloud.doOpenCloud(id).then(sameTab); }, // after a refresh
   });
 
   function startProject(name: string, cabinet: Cabinet | null) {

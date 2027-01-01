@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, Circle, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
+import { ductText } from "../model/places";
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
@@ -523,10 +524,11 @@ export default function FabricStage(props: Props) {
       ductRect.setControlsVisibility({ mtr: false, tl: false, tr: false, bl: false, br: false, ml: true, mr: true, mt: true, mb: true });
       add(ductRect, { data: { id: d.id, kind: "duct" } });
       // label on the canvas too, matching the export: "WIRE DUCT 40X60 MM"
-      add(new Textbox(`WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, {
+      const { text, em } = ductText(d);
+      add(new Textbox(text, {
         left: d.x_mm + w / 2, top: d.y_mm + h / 2,
         originX: "center", originY: "center",
-        width: horizontal ? w : h, fontSize: d.width_mm * 0.6,
+        width: horizontal ? w : h, fontSize: em,
         fontFamily: "Arial", textAlign: "center", angle: horizontal ? 0 : VERTICAL_TEXT_DEG,
         selectable: false, evented: false,
       }), { of: d.id });

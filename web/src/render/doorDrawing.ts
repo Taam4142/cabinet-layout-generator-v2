@@ -5,6 +5,7 @@
  */
 import { moveLine, seenIn } from "../model/cabinetLines";
 import type { SideAreas } from "../model/cabinetSides";
+import { doorUnconfirmed } from "../model/confirm";
 import { BUTTON, METER, METER_SIZE, METER_UNIT, PILOT, rect, roundRect, SELECTOR } from "../model/cabinetSymbols";
 import { coverBox, coverLetters, drawnCovers, type CoverKind } from "../model/covers";
 import type { Letters } from "../model/doorLetters";
@@ -50,6 +51,16 @@ function screenOf({ brand, model }: DoorPart, { w, h }: Size): Size {
 
 const centred = ({ w, h }: Size, r = 0): string => (r ? roundRect(-w / 2, -h / 2, w, h, Math.min(r, w / 2, h / 2)) : rect(-w / 2, -h / 2, w, h));
 
+/** An outline of long dashes, as lines: so it is the same in every file. */
+function dashed({ w, h }: Size): string {
+  const side = (long: number, at: (v: number) => string): string => {
+    const n = Math.max(1, Math.round((long + 6) / 18)), step = (long + 6) / n; // 12 mm and a gap of 6, and a dash in each corner
+    return Array.from({ length: n }, (_, i) => `M${at(i * step - long / 2)}L${at(i * step - long / 2 + step - 6)}`).join("");
+  };
+  const r = (v: number) => +v.toFixed(2);
+  return [-1, 1].map((k) => side(w, (v) => `${r(v)} ${r((k * h) / 2)}`) + side(h, (v) => `${r((k * w) / 2)} ${r(v)}`)).join("");
+}
+
 /** A part around its middle. */
 function symbolOf(p: DoorPart, size: Size): string {
   const inner = { w: size.w - 6, h: size.h - 6 };
@@ -59,7 +70,7 @@ function symbolOf(p: DoorPart, size: Size): string {
     case "selector": return SELECTOR;
     case "plate": return centred(size, 3);
     case "meter": return centred(size, 3) + moveLine(METER, ZERO, Math.min(size.w, size.h) / METER_SIZE);
-    case "hmi": return centred(size, 3) + (inner.w > 0 && inner.h > 0 ? centred(inner) : "") + centred(screenOf(p, size));
+    case "hmi": return (doorUnconfirmed(p) ? dashed(size) : centred(size, 3)) + (inner.w > 0 && inner.h > 0 ? centred(inner) : "") + centred(screenOf(p, size));
     default: return "";
   }
 }

@@ -7,6 +7,7 @@
  */
 import type { BomRow } from "./bom";
 import { lampFor } from "./cabinetSymbols";
+import { doorUnconfirmed } from "./confirm";
 import { coverModel, coversOf, type CoverKind } from "./covers";
 import { KIND_NAME } from "./doorParts";
 import { hmiOf } from "./hmi";
@@ -31,6 +32,8 @@ interface Line {
   manufacturer?: string;
   model?: string;
   fields: readonly BomField[];
+  /** Nobody has confirmed the size in it. */
+  confirm?: boolean;
 }
 
 /** The first number of what has no tag in the drawing, as the engineer's own lists and design have them. */
@@ -51,7 +54,7 @@ function doorLine(p: DoorPart, kind: Counted): Omit<Line, "tags" | "qty"> {
   switch (kind) {
     case "hmi": {
       const known = hmiOf(p.brand, p.model);
-      return { key: `hmi ${p.brand ?? ""} ${p.model ?? ""} ${mm}`, kind, description: `HMI, ${known ? `${known.inch} INCH` : mm}`, manufacturer: p.brand, model: p.model, fields: ["description"] };
+      return { key: `hmi ${p.brand ?? ""} ${p.model ?? ""} ${mm}`, kind, description: `HMI, ${known ? `${known.inch} INCH` : mm}`, manufacturer: p.brand, model: p.model, fields: ["description"], confirm: doorUnconfirmed(p) };
     }
     case "plate": return { key: `plate ${mm}`, kind, description: `NAME PLATE, ${mm}`, fields: TEXTS };
     case "meter": {
@@ -70,6 +73,7 @@ function linesOf(c: LayoutCabinet): Line[] {
     const same = out.find((l) => l.key === line.key);
     if (!same) { out.push({ ...line, qty, tags: tag.trim() ? [tag.trim()] : [] }); return; }
     same.qty += qty;
+    same.confirm ||= line.confirm;
     if (tag.trim() && !same.tags.includes(tag.trim())) same.tags.push(tag.trim());
   };
   alike({ key: `cabinet ${drawing.brand} ${drawing.model}`, kind: "cabinet", description: `CABINET, ${size(drawing.width_mm, drawing.height_mm, drawing.depth_mm)}`, manufacturer: drawing.brand, model: drawing.model, fields: ALL });
@@ -113,12 +117,12 @@ export function cabinetRows(model: LayoutModel, part: (libKey: string) => BomRow
   const { cabinet } = model;
   if (!cabinet) return [];
   const all = cabinet.parts ?? [], lines = numbered(linesOf(cabinet), [...panelTags(model), ...all.map((p) => p.tag)]);
-  const rows = lines.map(({ key, kind, tags, qty, fields, ...l }): CabinetRow => {
+  const rows = lines.map(({ key, kind, tags, qty, fields, confirm = false, ...l }): CabinetRow => {
     const usual: Required<BomText> = { item_no: collapseTags(tags).join(", "), description: l.description, manufacturer: l.manufacturer ?? "", model: l.model ?? "" };
     const typed = cabinet.bom?.[key] ?? {}, own = (f: BomField) => fields.includes(f) && typed[f]?.trim(), text = (f: BomField) => own(f) || usual[f];
     return {
       key: `cabinet:${key}`, tags: own("item_no") ? [text("item_no")] : tags, description: text("description"), manufacturer: text("manufacturer"), model: text("model"),
-      category: "Cabinet and doors", band: null, qty, confirm: false, group: "cabinet", fields, usual, kind,
+      category: "Cabinet and doors", band: null, qty, confirm, group: "cabinet", fields, usual, kind,
     };
   });
   const own = new Map<string, CabinetRow>();

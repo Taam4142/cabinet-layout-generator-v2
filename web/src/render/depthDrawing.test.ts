@@ -10,11 +10,13 @@ import { depthPicture, nearOnPlate } from "./depthDrawing";
 /** The invented cabinet, 250 deep. The front of its plate, 550 × 800 at 25, 50, is 230 behind the door. */
 const INSIDE = { front: 0, door2: null, plate: 230 }, AREAS = { left: { x: 0, y: 0, w: 230, h: 901 }, right: { x: 20, y: 0, w: 230, h: 901 } };
 const LIB: Library = { psu: { lib_key: "psu", source: "rect", name: "PSU", width_mm: 40, height_mm: 120, depth_mm: 125 }, low: { lib_key: "low", source: "rect", name: "Low", width_mm: 40, height_mm: 120, depth_mm: 115 } };
+/** Without a second door. */
+const plain = () => { const c = exampleCabinet(), { door2: _, ...views } = c.geometry.views; return { ...c, geometry: { ...c.geometry, views } }; };
 const door = (id: string, x_mm: number, depth_mm?: number, y_mm = 300): DoorPart => ({ id, kind: "button", on: "front", x_mm, y_mm, width_mm: 30, height_mm: 30, tag: id, text: "", ...(depth_mm && { depth_mm }) });
 const layout = (cabinet: Omit<LayoutCabinet, "drawing"> = {}, at: [number, number][] = []): InCabinet => {
   const m = newModel("T", "tall_floor", exampleCabinet());
   return at.reduce<LayoutModel>((now, [x, y], i) => { const { model, id } = addElement(now, "psu", LIB, x, y); return updateElement(model, id, { x_mm: x, y_mm: y, tag: `PS${i + 1}` }); },
-    { ...m, plate: { ...m.plate, width_mm: 550, height_mm: 800 }, ducts: [], cabinet: { drawing: exampleCabinet(), ...cabinet } }) as InCabinet;
+    { ...m, plate: { ...m.plate, width_mm: 550, height_mm: 800 }, ducts: [], cabinet: { drawing: plain(), ...cabinet } }) as InCabinet;
 };
 const check = (m: LayoutModel) => depthOf(m, LIB, INSIDE, AREAS);
 const side = (m: InCabinet, of: "left" | "right" = "right") => depthPicture(check(m), INSIDE, m, of);
@@ -64,7 +66,7 @@ describe("the boxes in the side views", () => {
 
   it("without the place of the plate: only what is on the doors", () => {
     const m = layout({ parts: [door("PB1", 295, 40)] }, [[250, 200]]), inside = { ...INSIDE, plate: null }, picture = depthPicture(depthOf(m, LIB, inside, AREAS), inside, m, "right");
-    expect([picture.boxes.map(place), picture.lines, picture.plate]).toEqual([[["free", 0, 285, 40, 30]], [], null]);
+    expect([picture.boxes.map(place), picture.lines, picture.plate]).toEqual([[["unknown", 0, 285, 40, 30]], [], null]);
   });
 });
 

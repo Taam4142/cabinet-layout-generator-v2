@@ -5,7 +5,8 @@
  * or the "Size confirmed" box is ticked, the part is drawn dashed on screen and in every export,
  * a line under the plate says what the dashes mean, and the Validation list names the part.
  */
-import type { LayoutModel, LibItem, Library, RectLibItem } from "./types";
+import { hmiOf } from "./hmi";
+import type { DoorPart, LayoutModel, LibItem, Library, RectLibItem } from "./types";
 import { plateKeys } from "./resolve";
 
 const DEFAULT_MM = 60;
@@ -33,6 +34,9 @@ export function withCustomSize(item: RectLibItem, size: { width_mm?: number; hei
   const hasDefault = (i: RectLibItem) => i.width_mm === DEFAULT_MM || i.height_mm === DEFAULT_MM;
   return withSizeConfirmed(next, hasDefault(item) && !hasDefault(next));
 }
+
+/** A part on a door whose own size isn't confirmed: its outline is dashed then. */
+export const doorUnconfirmed = (p: Pick<DoorPart, "kind" | "confirm" | "brand" | "model">): boolean => p.kind === "hmi" && p.confirm === true && !hmiOf(p.brand, p.model);
 
 /** Library keys of the parts on the plate (loose, in a set, or a set's cap) whose size isn't confirmed. */
 export function unconfirmedKeys(model: LayoutModel, library: Library): Set<string> {

@@ -23,6 +23,11 @@ export interface LastOpen {
   take(userId: string | null): string | null;
 }
 
+const TAB = "clg.tab.v1";
+/** Which tab was in front before the refresh, in this tab of the browser. */
+export const tabBefore = (): string | null => { try { return sessionStorage.getItem(TAB); } catch { return null; } };
+export const keepTab = (tab: string): void => { try { sessionStorage.setItem(TAB, tab); } catch { /* the panel is in front then */ } };
+
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function lastOpen(store: () => Store = () => sessionStorage): LastOpen {

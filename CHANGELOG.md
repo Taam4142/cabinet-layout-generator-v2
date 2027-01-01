@@ -10,6 +10,18 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Fixed — what a test of real use found in 1.1.0
+- **The depth check says "not checked" when it can't check.** If nobody knows where the plate is, the boxes are grey and the list says so. They were green. A part that is deeper than the cabinet itself is red, wherever the plate is.
+- **A fan that reaches into a wire duct:** **Divide the duct and move it away** cuts the side duct at the row ducts beside the fan, and that piece stands 5 mm away from it. One Undo takes it back.
+- **HMI "Another one"** kept the size of the one before without a word. Now it is "not confirmed" until you tick the box: a dashed outline, a star in the BOM, a line in the list.
+- **Back closes the window on top** and no longer leaves the app.
+- **New says when there is a project with this name already.** Enter goes to the search, or starts with the cabinet that is chosen.
+- **A comma works as a decimal point:** 70,5 is 70.5. It became 705. 1,250 is still 1250.
+- **After a refresh you are in the same tab**, Panel or Cabinet.
+- The search for a cabinet knows "wall", "floor", "pole" and Thai digits.
+- Larger buttons for a finger at the fans, the filters and the rows.
+- **The text on a short wire duct is smaller, so that it stays on it.** On the screen and in every file.
+
 ### Security — a tidy-up after a check of the whole project (needs one re-run of `supabase/schema.sql`)
 - **The DXF service asks who you are, and how big the file is, before it reads anything.** A drawing of a part with more than 20,000 lines and texts is refused, and a layout with more than 10,000 parts. One big
   drawing doesn't keep the others waiting any more.
