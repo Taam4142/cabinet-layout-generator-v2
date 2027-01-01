@@ -10,6 +10,9 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Changed — two videos in the README
+- A new intro that shows the cabinet, too, and a second video only about the panel in its cabinet. Its text there is shorter now: the user guide has all of it.
+
 ### Changed — the cabinet is there for everybody
 Everything about cabinets was for admins only while it was built. Now the whole team has it.
 - **Everybody can choose a cabinet** for a new or an old project, put parts on its doors and fans on its sides, use the options, the depth check and the spec lines, and get all of it in every file, in the BOM and
