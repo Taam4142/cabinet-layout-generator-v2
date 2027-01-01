@@ -216,7 +216,7 @@ export default function CheckCabinetModal({ title, note, drawing, start, marking
           <p className="rail-note">The drawing keeps the exact size. The list shows a round one.</p>
           <div className="prow"><span className="plabel">Steel, how thick</span>
             <NumberInput min={0} step={0.1} aria-label="Steel, how thick (mm)" placeholder="not known" value={form.steel ?? null} onCommit={(v) => change({ steel: v > 0 ? v : undefined })} /></div>
-          <p className="rail-note">{form.steel ? "The maker writes it into the title block. Spec lines can use it." : "For the spec lines on the sheet. The maker often writes it into the title block, for example 1.4 mm.t"}</p>
+          <p className="rail-note">{form.steel ? "Compare it with the maker's catalog: a title block can be wrong. Spec lines can use it." : "For the spec lines on the sheet. The maker often writes it into the title block, for example 1.4 mm.t"}</p>
 
           <h4>Panel (mm)</h4>
           {pair("Width, height", ["width_mm", "Panel width"], ["height_mm", "Panel height"])}
