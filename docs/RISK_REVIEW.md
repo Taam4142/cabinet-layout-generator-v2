@@ -1156,7 +1156,7 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **An old word comes into a new order.** The list offers what the team typed for the same line in the last 50 saved layouts that have such words (`store/bomWordsStore.ts`). It shows an example, somebody has to press
   the button, and the lines that got words are blue until the window closes. Only where nobody has typed anything, never a number, and nothing when the server doesn't answer.
 - **The list is short without a word.** A part that this version doesn't know and one that is missing from the library are in it, in red. What was chosen but can't be drawn on this cabinet is in it, and the list says so.
-- **Two people get two lists.** For now only admins have the cabinet in the list, as in all files: for a member it is the list of the panel, as before. This ends when the feature is there for everybody.
+- **Two people get two lists.** Only as long as the feature was for admins (until step 13, R6-47): for a member it was the list of the panel. Now everybody has the same one.
 - **A file changes for everybody else.** 420 lists and DXF requests, and 1138 drawings, were compared with the version before, letter by letter: the same.
 - **Guard:** `cabinetBom`, `bom`, `cabinet`, `cabinetDxf`, `test_in_cabinet.py`; 107 mistakes were planted on
   purpose, every one makes a test fail. By hand: 15 runs in a browser with a stand-in database, also on a phone size.
@@ -1174,4 +1174,20 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **It shows an old version.** Always the saved one, as ever. The window says now when there is something that isn't saved.
 - **The drawing in the editor changes by it.** It is the same component. 1138 drawings and screens are as before, letter by letter. New, and wanted: in a window lower than 420 px the spec lines stand beside the views.
 - **Guard:** `projectStore`, `cabinetScreen`, `viewport`, `test_schema.sql`; 41 mistakes were planted on purpose, every one makes a test fail. By hand: 16 runs in a browser with a stand-in database, in five sizes.
+- **Not tested:** a real phone or tablet, Safari and Firefox, the real database.
+
+## R6-47. The cabinet for everybody: what could go wrong — ✅ BUILT (2027-01-01)
+Until now everything about cabinets asked `openCabinets`, and that asked for an admin. Now it asks for the server only, and `isAdmin` decides about the list alone (`App.tsx`, `CabinetsModal.tsx`).
+- **Somebody changes the list for the whole team by mistake.** Add, edit and delete are for admins. The database lets any member add a row, like a shared part: a layout file can bring a cabinet that this database
+  doesn't have, and it is stored with the layout, not shown in the list. Replace and hide are for admins there, too (`test_schema.sql`).
+- **A member changes the spec lines of a series for everybody.** That is wanted, as in the engineer's design. The app shows the lines that would be gone and asks.
+- **An old tab is still open somewhere.** Without a reload a member has no tab Cabinet, and the files show the panel. Saving there keeps the cabinet and everything on it, as since step 1.
+- **One more window for people who don't need a cabinet.** New asks for a name and a cabinet, and "Start without a cabinet" is one click, also while the list is still on its way. PDF, PNG, SVG and DXF only ask when the
+  layout has a cabinet.
+- **No server.** The list can't be there, and the tab says so. A layout that has its cabinet can be changed, printed and kept as a file; without the pictures of the cabinet the app says that they didn't load. Without a
+  cloud at all the tabs only come with a layout that has a cabinet.
+- **The depth of a shared part is missing.** Only an admin can type it. The window of the part says so, and the part stays in the list of those that are not checked.
+- **The list is empty, or it doesn't load.** New says which of the two it is, and "Start without a cabinet" still works.
+- **Guard:** no new logic, so no new unit tests: the 1181 there are still pass, and `test_schema.sql` holds who may write what. By hand, in a browser with a stand-in database: all
+  checks about cabinets as an admin, the same as a member where a member can do it, and 14 new ones for a member, without the server, without a cloud, with an empty list, and in five sizes.
 - **Not tested:** a real phone or tablet, Safari and Firefox, the real database.

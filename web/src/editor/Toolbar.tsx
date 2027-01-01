@@ -129,7 +129,7 @@ export default function Toolbar({
               <span className="dot" /> {backup.label}
             </a>
           )}
-          {onCabinets && <button type="button" className="ghost" title="The cabinets of the team: look, add, edit (admins only)" onClick={onCabinets}>Cabinets…</button>}
+          {onCabinets && <button type="button" className="ghost" title="The cabinets of the team: look, add, edit, delete (admins only)" onClick={onCabinets}>Cabinets…</button>}
           <button type="button" className="ghost" title="How to use this tool (opens in a new tab)"
             onClick={() => window.open("/guide.html", "_blank", "noopener")}>? Guide</button>
           {cloudEnabled && ready && auth.profile ? (

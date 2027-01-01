@@ -52,7 +52,7 @@
 
   .lead{color:var(--muted);margin-top:0}
   figure{margin:18px 0;text-align:center}
-  figure svg{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  figure svg,figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
   figcaption{color:var(--muted);font-size:.86rem;margin-top:8px}
 
   /* step cards */
@@ -103,8 +103,8 @@
 
 <div class="hero">
   <h1>How this tool works</h1>
-  <p>Lay out a control-cabinet back-plate by hand — parts, wire ducts, terminals, labels — then export a
-     real DXF (for GstarCAD) plus PDF, PNG and SVG. Everything you see is drawn from one data model, so
+  <p>Lay out a control-cabinet back-plate by hand — parts, wire ducts, terminals, labels — put it into its
+     cabinet if you like, then export a real DXF (for GstarCAD) plus PDF, PNG and SVG. Everything you see is drawn from one data model, so
      your exports always match the screen.</p>
 </div>
 
@@ -121,6 +121,7 @@
     <a href="#rows">Rows</a>
     <a href="#stopper">Stoppers &amp; labels</a>
     <a href="#custom">Custom parts</a>
+    <a href="#cabinet">The cabinet</a>
     <a href="#validate">Validation</a>
     <a href="#save">Save &amp; team</a>
     <a href="#bom">BOM</a>
@@ -179,6 +180,7 @@
         <figcaption>Toolbar on top · Library on the left · the plate in the centre · Properties &amp; Validation on the right.</figcaption>
       </figure>
       <ul>
+        <li><b>Two tabs above the drawing:</b> <b>Panel</b> is the mounting plate. <b>Cabinet</b> shows it inside its cabinet, if the layout has one (see <a href="#cabinet">The cabinet</a>).</li>
         <li><b>Canvas:</b> mouse-<b>wheel</b> zooms at the cursor, <b>drag empty space</b> to pan, <kbd>Fit</kbd> recentres. <b>Point at a part</b> to see its tag and its name, also when the tag is too small to read.</li>
         <li><b>A smaller window:</b> buttons that have no room in the top bar are in the menus <kbd>File ▾</kbd>, <kbd>Export ▾</kbd> and <kbd>More ▾</kbd>.</li>
         <li><b>Phone or tablet:</b> <b>tap</b> a part to select it, <b>drag</b> to move the view, <b>two fingers</b> zoom. A part that is selected already can be dragged. On a small screen <b>Parts</b>, <b>Drawing</b> and <b>Details</b> at the bottom switch between the Library, the plate and the properties.</li>
@@ -322,6 +324,36 @@
       </ul>
     </section>
 
+    <section id="cabinet">
+      <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="6" width="14" height="15"/><path d="M3 6l2-3h14l2 3zM9 12v3"/></svg>The cabinet around your panel</h2>
+      <p class="lead">Put your panel into its cabinet and see it from the front, open, and from the sides. It is optional: a layout without a cabinet works as ever.</p>
+      <figure>
+        <img src="/guide-cabinet.svg" width="1000" height="392" alt="A cabinet from the front with an operator panel, a meter, lamps and buttons on its door, open with the panel inside, and from both sides with a filter and a fan">
+        <figcaption>Drawn by this tool: the front, the plate behind the open door, and both sides. The cabinet and the project are made up.</figcaption>
+      </figure>
+
+      <h3>Choose a cabinet</h3>
+      <ul>
+        <li><kbd>New</kbd> asks for the name of the project and for its cabinet: choose a series, then a size. The search looks at names and sizes, for example <code>800</code>. The plate gets the size that this cabinet is made for. <b>Start without a cabinet</b> is there too.</li>
+        <li><b>Later, or another one:</b> press <kbd>Choose…</kbd> or <kbd>Change…</kbd> at the top of the right side, when nothing is selected. Your plate keeps its size, or gets the one of the cabinet. Nothing on it moves. If it is too large for the cabinet, the list of warnings says so.</li>
+        <li>The <b>small dashed circles</b> on the plate are the nuts that hold it. Leave them free.</li>
+        <li>Your cabinet isn't in the list? An admin can add it from the DXF drawing of its maker.</li>
+      </ul>
+
+      <h3>In the tab Cabinet</h3>
+      <ul>
+        <li><b>Show</b> one view alone, large: <b>Front</b>, <b>Inner</b> (a second door behind the front door, if there is one), <b>Plate</b> (the doors are open) or <b>Sides</b>. A side that is pale is not printed.</li>
+        <li><b>On the doors:</b> click or drag an HMI, a name plate, lamps, buttons, selector switches and meters from the left side, or a part of the library. A dragged part holds at the line of others, at the same distance, in a hole that the maker drew, and in the middle of the door. At the right side you give it its tag, its text and its exact place. <kbd>Copy beside</kbd> makes one more with the next tag.</li>
+        <li><b>Options:</b> the side of the lock, a handle in place of the round locks, a master key lock, a limit switch and an LED lamp. What this cabinet can't have is grey, and the app says why.</li>
+        <li><b>Fans and filters:</b> up to two of each, 4 or 6 inch, on the left or the right side. Drag them up and down, or type the height.</li>
+        <li><b>Depth:</b> the side views show if there is room between the doors and the plate. <b style="color:var(--ok)">Green</b> = 30 mm or more, <b style="color:var(--warn)">yellow</b> = less, <b style="color:var(--err)">red</b> = two things are in each other's way. A part is checked as soon as somebody has typed its depth in the Library (<kbd>✎</kbd>). A dashed box is only an estimate. The boxes are never printed.</li>
+        <li><b>Spec lines:</b> up to ten lines of text at the bottom right of the sheet, for example colour, size and steel. <b>Save for …</b> keeps them for your whole team, for the next cabinets of that series.</li>
+      </ul>
+      <p>The plate itself is changed in the tab <b>Panel</b>. Save, Undo, zoom and Align work in both tabs.</p>
+
+      <div class="note"><div class="t">For admins: the list of cabinets</div><b>Cabinets…</b> in the top bar adds cabinets from the DXF drawings of their makers, several at once. The app proposes the views, the plate, the nuts and the sizes, and <b>you check them</b> before anything is saved. What it doesn't find you mark by hand. Compare the steel with the maker's catalog, because a title block can be wrong. If the maker has drawn a fan or a filter already, write it down there, and the parts list counts it. When you change or delete a cabinet, the layouts that use it stay as they are.</div>
+    </section>
+
     <section id="validate">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z"/><path d="M12 8v5M12 16h.01"/></svg>Validation — warnings, not surprises</h2>
       <p>The end of the right panel lists problems so you can fix them before exporting. Click a line to select what it is about.</p>
@@ -349,7 +381,7 @@
         <li><b>No cloud needed:</b> <kbd>⬇</kbd>/<kbd>⬆</kbd> (or <kbd>File ▾</kbd>) download/open the layout as a local JSON file — the editor and PDF/PNG/SVG exports work fully offline.</li>
         <li><b>No internet?</b> Your open layout stays open, and the tool says what didn't load and keeps trying. Download it with <kbd>⬇</kbd> if you have to close the browser. When you start without internet, choose <b>Work without the server</b>; saved layouts and shared parts come back by themselves.</li>
         <li><b>Bundle</b> downloads one ZIP with the layout JSON <em>plus every placed equipment DXF</em> — a complete, vendor-free copy of the drawing you can re-import anywhere (needs the DXF service to fetch uploaded parts).</li>
-        <li><b>Share</b> (on a saved project) creates a <b>read-only link</b> for people outside the team: they see the latest saved version and can download the PDF/PNG/BOM sheets — no sign-in, no editing, no DXF. The viewer fills the window and zooms like the editor (scroll or pinch to zoom, drag to pan, <b>Fit</b> to see the whole plate), so tags stay readable even on a phone. <b>Open it</b> shows you the page as they see it. <b>Revoke</b> kills the link instantly.</li>
+        <li><b>Share</b> (on a saved project) creates a <b>read-only link</b> for people outside the team: they see the latest saved version and can download the PDF/PNG/BOM sheets — no sign-in, no editing, no DXF. With a cabinet you choose <b>what they see</b>: only the panel, or the panel in its cabinet. You can change that later, and the link stays the same. The viewer fills the window and zooms like the editor (scroll or pinch to zoom, drag to pan, <b>Fit</b> to see the whole plate), so tags stay readable even on a phone. <b>Open it</b> shows you the page as they see it. <b>Revoke</b> kills the link instantly.</li>
       </ul>
     </section>
 
@@ -357,7 +389,8 @@
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Bill of Materials</h2>
       <ul>
         <li><kbd>BOM</kbd> in the toolbar counts every placed part — shop format: <b>ITEM NO. · DESCRIPTION · MANUFACTURER · MODEL · QTY</b>. Consecutive tags collapse to ranges (<code>B101-B112</code>); unentered fields print <code>-</code>.</li>
-        <li>Add <b>manual BOM-only rows</b> for items not drawn on the plate (cabinet, name plates, lamp, fans, outlets).</li>
+        <li><b>With a cabinet</b> the list starts with it and everything on its doors and sides. Lamps and buttons have one line for each colour. What the app can't know, for example who makes them, you type in the boxes of the list. If your team typed it in one of the last projects, the app offers it.</li>
+        <li>Add <b>manual BOM-only rows</b> for items that are not in the drawing (outlets, cables; without a cabinet in the layout also the cabinet itself, name plates, lamp, fans). If a line may be counted twice, because you typed it by hand and the app counts it too, the list shows both and asks.</li>
         <li>Download it for <b>Excel</b>, as <b>CSV</b> for other programs (Excel would turn the tags <code>1-12</code> of a CSV into a date), or as a <b>PDF drawing sheet</b> — the BOM table laid out on the same framed title-block page as the layout. The exported DXF carries it too, as a <b>BOM layout tab</b>.</li>
       </ul>
     </section>
@@ -372,6 +405,7 @@
         <tr><td><b>SVG</b></td><td><kbd>SVG</kbd></td><td>No — in browser</td></tr>
       </table>
       <ul>
+        <li><b>With a cabinet the app asks first:</b> <b>Panel only</b>, or <b>Panel in cabinet</b>: the cabinet comes first, then the panel on its own, large. That is one PDF with two pages, two pictures, or two drawings as SVG. The DXF is one file in real size with the tabs <b>CABINET</b>, <b>PANEL</b> and <b>BOM</b>. Both sheets have an exact scale, so you can measure on the paper if it is printed in actual size.</li>
         <li><b>PDF/PNG are real drawing sheets</b>: frame, zone grid and the company title block (matched 1:1 to the shop template). Fill the <b>Title block</b> fields in the right panel (project/drawing no., rev, initials…) — blank fields stay blank, a long name goes on two lines or gets smaller letters. The drawing fills the paper, so the SCALE cell says <b>NOT TO SCALE</b>: to measure, use the DXF, its “A3 SHEET” has an exact scale. Part tags are larger on the sheet than in the editor, and a terminal strip shows its first and last number, so you can read them on paper. Thai titles are fully supported.</li>
         <li><b>Uploaded parts show their real linework</b> in the editor and in every export — the actual vector geometry from the DXF you uploaded, drawn like a monochrome CAD plot, not a plain rectangle. (Custom parts stay a sized box with the part number.)</li>
         <li>The DXF opens in <b>GstarCAD 2020</b> with proper layers (<code>DUCT/EQUIP/TEXT/GROUND</code>) and prints black; only a red box for something that can't be drawn is red, on the layer <code>MISTAKE</code>. Every part is a named block, so CAD's <em>Count Block</em> can tally them — and the file carries plot-ready <b>“A3 SHEET”</b> and <b>“BOM”</b> layout tabs.</li>

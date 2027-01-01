@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import NoAnswer from "../lib/NoAnswer";
+import { cloudEnabled } from "../lib/supabaseClient";
 import { inCabinet } from "../model/cabinetPanel";
 import type { SideAreas } from "../model/cabinetSides";
 import type { LayoutModel } from "../model/types";
@@ -15,7 +16,7 @@ interface Props extends DrawingProps {
   areas: SideAreas | null;
   /** false = the other tab is in front. Then nothing is worked out, and the view stays as it is. */
   active: boolean;
-  /** Choose a cabinet. null = only for admins. */
+  /** Choose a cabinet. null = there is no server, and the list is there. */
   onChoose: (() => void) | null;
 }
 
@@ -29,8 +30,12 @@ export default function CabinetStage({ model, library, areas, active, onChoose, 
       {!inCabinet(now.model) ? (
         <div className="stage-says">
           <h2>No cabinet yet</h2>
-          <p>Choose one to see this panel inside its cabinet: front, inside and side.</p>
-          {onChoose && <button type="button" onClick={onChoose}>Choose a cabinet…</button>}
+          {onChoose ? (
+            <>
+              <p>Choose one to see this panel inside its cabinet: front, inside and side.</p>
+              <button type="button" onClick={onChoose}>Choose a cabinet…</button>
+            </>
+          ) : <p>{cloudEnabled ? "The list of cabinets is on the server. You can choose one here as soon as it answers." : "This app runs without a server, so there is no list of cabinets. Only a layout file can bring one."}</p>}
         </div>
       ) : pictures && areas ? (
         <CabinetDrawing key={now.model.cabinet.drawing.id} {...rest} model={now.model} library={now.library} pictures={pictures} areas={areas} />

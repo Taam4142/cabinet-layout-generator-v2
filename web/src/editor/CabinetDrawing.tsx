@@ -36,9 +36,9 @@ export interface DrawingProps {
   show: Show;
   /** px per mm, whenever it changes. */
   onZoom?: (pxPerMm: number) => void;
-  /** Somebody moved it there. null = only for admins. */
+  /** Somebody moved it there. null = people can only look at it. */
   onMove: ((what: Movable, y_mm: number) => void) | null;
-  /** The parts on the doors, and the fans and filters. null = only for admins. */
+  /** The parts on the doors, and the fans and filters. null = people can only look at them. */
   door: DoorEditing | null;
   /** Where the doors and the plate are in the drawing of the cabinet: then the side views show how deep things are. null = they don't. */
   inside: Inside | null;

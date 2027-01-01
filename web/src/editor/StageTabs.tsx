@@ -1,4 +1,5 @@
-/** The tabs above the drawing: the panel, and the cabinet around it. There it can show only one view, large. */
+/** The tabs above the drawing: the panel, and the cabinet around it. There it can show only one view, large. At the right is what the small
+ *  dashed circles on the plate are. */
 import { VIEW_NAME } from "../model/cabinet";
 import type { Cabinet } from "../model/types";
 import type { Show } from "../render/cabinetScreen";
@@ -18,14 +19,14 @@ interface Props {
 
 export default function StageTabs({ tab, onTab, cabinet, show, onShow }: Props) {
   return (
-    <div className="stage-tabs">
+    <div className={`stage-tabs${tab === "panel" ? " on-panel" : ""}`}>
       <nav aria-label="Drawing">
         <button type="button" aria-pressed={tab === "panel"} onClick={() => onTab("panel")}>Panel</button>
         <button type="button" aria-pressed={tab === "cabinet"} onClick={() => onTab("cabinet")}>
           {cabinet ? `Cabinet: ${[cabinet.brand, cabinet.model].filter(Boolean).join(" ")}` : "Cabinet"}
         </button>
       </nav>
-      {tab === "cabinet" && cabinet && (show === "all" || show === "inner") && cabinet.geometry.nuts.length > 0 && (
+      {cabinet && (tab === "panel" || show === "all" || show === "inner") && cabinet.geometry.nuts.length > 0 && (
         <span className="nut-key">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" /></svg>
           <span>Nuts<span className="more"> of the cabinet</span></span>

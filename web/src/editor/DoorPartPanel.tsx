@@ -107,7 +107,7 @@ function SizeFields({ part: p, patch }: { part: DoorPart; patch: Patch }) {
 function DepthRow({ part: p, library, patch }: { part: DoorPart; library: Library; patch: Patch }) {
   const depth = doorDepth(p, library), item = library[p.lib_key ?? ""];
   if (p.kind === "own") return p.on === "inner" || !item || (item.source === "rect" && item.custom) ? null : (
-    <p className="muted small">{depth ? `${depth.mm} mm deep.` : "Nobody knows how deep it is yet: edit the part in the library, then the depth check counts it."}</p>
+    <p className="muted small">{depth ? `${depth.mm} mm deep.` : "Nobody knows how deep it is yet. Type it in the library, then the depth check counts it. For a shared part an admin has to do that."}</p>
   );
   if (!USUAL_DEPTH[p.kind]) return null;
   return (

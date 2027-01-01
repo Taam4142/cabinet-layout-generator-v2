@@ -11,7 +11,7 @@
 <p align="center">
   Panel-shop engineers draw the same cabinet back-plates by hand, over and over — every terminal, duct
   and clearance placed by eye in CAD. This tool lets you drag real DIN-rail parts onto a mounting plate,
-  set spacing to the millimetre, and generate fabrication-ready
+  set spacing to the millimetre, put the plate into its cabinet, and generate fabrication-ready
   <b>DXF</b> · <b>PDF</b> · <b>PNG</b> · <b>SVG</b> with your company title block.
   <br/><em>You place. Deterministic code draws. You review in CAD.</em>
 </p>
@@ -34,6 +34,14 @@ https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
 </p>
 
 <p align="center">
+  <img src="docs/showcase-cabinet.svg" alt="The same plate inside its cabinet on an A3 sheet: the front with an operator panel, a meter and lamps, the open cabinet, and both sides with a filter and a fan" width="800"/>
+</p>
+
+<p align="center">
+  <sub><em>The same plate in its cabinet: front, open, and both sides, at an exact scale. The cabinet is made up.</em></sub>
+</p>
+
+<p align="center">
   <img alt="React 19"    src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white">
   <img alt="TypeScript"  src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
   <img alt="Python"      src="https://img.shields.io/badge/Python-FastAPI%20%2B%20ezdxf-3776ab?logo=python&logoColor=white">
@@ -53,6 +61,7 @@ https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
 
 - 🚫 **Never guesses.** Every line, size and part is *exactly* your validated input — unknowns are flagged for confirmation, never silently filled.
 - 🧩 **One model, three renderers that can't drift.** The canvas, the PDF/PNG/SVG exports, and the DXF all derive from a single JSON model — so what you see is what ships.
+- 🚪 **The whole cabinet, not only the plate.** Choose a cabinet from your team's list, put an HMI, lamps, fans and a name plate on it, and get the cabinet and the panel on two sheets with an exact scale.
 - 📐 **Real CAD output.** DXF with proper layers and a **named block per part** (CAD *Count Block*-able), plus plot-ready **"A3 SHEET"** and **"BOM"** layout tabs. Opens clean in **GstarCAD 2020**.
 - 🏢 **Your title block, 1:1.** PDF/PNG drawing sheets reproduce the real shop template to the millimetre — and render **real device linework** from your uploaded DXFs, not bare rectangles. **Thai** titles supported.
 - 👥 **Team-ready.** Cloud projects in shared folders, revision history, an audit trail, a shared parts catalog, and revocable read-only **share links**.
@@ -85,18 +94,25 @@ only structure messy input into the validated schema — it never emits a coordi
 - **Wire ducts** snap **exactly onto any of the 4 plate borders**; row ducts **auto-span between the side ducts** (one-click **Fit width** re-spans).
 - **Label plates** lock to a stopper (move/rotate/delete as one, still count as two in the BOM). **Custom parts** — a blank device you size and name yourself, for anything without a CAD file yet.
 
+**The cabinet around it** (optional)
+- **Cabinets come from the DXF drawings of their makers.** The app finds the views, the plate, the nuts and the sizes; an admin checks them, and then the whole team can choose that cabinet. Changing one never changes a layout that uses it.
+- **On the doors:** HMI panels with the sizes from the makers' documents, name plates, lamps, buttons, selectors, meters, and your own parts — also on a second door behind a glass. Parts hold at each other's lines and distances and in the holes of the door.
+- **Options:** side of the lock, handle, master key lock, limit switch, LED lamp, fans and filters. **Spec lines** (colour, steel, size) stand on the sheet, and a team can keep them for a series.
+- **Is there room?** The side views show every part as a box between the doors and the plate: green, yellow when it is less than 30 mm, red when two things meet.
+
 **Rows & validation**
 - Rows auto-detect between ducts, each **dimensioned in the right margin** (the plate's own size stands at the left and below); click a dimension to edit, **Pack** from the left duct, **center** devices vertically.
 - Overlap, too-tight clearance and plate-overflow are **flagged with a human-readable message** — never auto-cropped or silently moved.
 
 **Export — all from the one model**
 - **PDF / PNG** — real drawing sheets: frame, zone grid, and the company **title block matched 1:1** from the shop template (blank fields stay blank). The drawing fills the paper, so the sheet says NOT TO SCALE; to measure, use the DXF.
+- **With a cabinet** you choose: *panel only*, or *panel in cabinet* — the cabinet first, then the panel alone, both at an exact scale (1:2 to 1:20), as PDF, PNG, SVG or one DXF in real size with the tabs **CABINET**, **PANEL** and **BOM**.
 - **DXF** — layers `DUCT`/`EQUIP`/`TEXT`/`GROUND`, 1:1 or 1:100, monochrome (only what can't be drawn is red, on `MISTAKE`); every part a named block `EQ_<key>`, plus the **"A3 SHEET"** and **"BOM"** paper-space tabs.
-- **BOM** in shop format (ITEM NO. with `B101-B112` ranges · DESCRIPTION · MANUFACTURER · MODEL · QTY, plus manual rows) — as an **Excel** file, **CSV**, a framed **PDF sheet**, and the DXF tab.
+- **BOM** in shop format (ITEM NO. with `B101-B112` ranges · DESCRIPTION · MANUFACTURER · MODEL · QTY, plus manual rows), with the cabinet and everything on its doors — as an **Excel** file, **CSV**, a framed **PDF sheet**, and the DXF tab.
 
 **Team & sharing**
 - Email-allowlist sign-in; **cloud projects in shared folders** with "saved by who/when", a stale-save conflict guard, **revision history** (restore the last ~20), an **audit log**, crash-safe drafts, and nightly backups.
-- A revocable read-only **share link** (view + PDF/PNG, no sign-in) and a **portable bundle** ZIP (layout JSON + every referenced equipment DXF).
+- A revocable read-only **share link** (view + PDF/PNG, no sign-in; of the panel, or of the panel in its cabinet) and a **portable bundle** ZIP (layout JSON + every referenced equipment DXF).
 - **Degrades gracefully:** no cloud → local JSON save/open; no internet → the open layout stays, and you can start without the server; DXF service asleep → PDF/PNG/SVG still work.
 
 ---
@@ -161,7 +177,7 @@ setup: **[RUNNING.md](RUNNING.md)** · deploy (Cloudflare Pages + Render + Supab
 ```
 web/        React (Vite) editor — the model, validation, the model→SVG renderer, the canvas UI
   src/model/    types, geometry, validate, rows, sets, insert, marquee, bom, sheet, bomsheet,
-                bundle…  (pure, unit-tested)
+                bundle, cabinet*, doorParts, covers, depth…  (pure, unit-tested)
   src/render/   toSvg + page/BOM-sheet composers + embedSvg (real part linework) — THE single renderer
   src/editor/   Fabric.js canvas binding + Toolbar / LibrarySidebar / PropertiesPanel / dialogs
   src/store/    cloud projects (folders/revisions/audit) · useCloudProjects hook · shared library · drafts · local JSON

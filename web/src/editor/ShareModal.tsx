@@ -21,21 +21,19 @@ interface Props {
   projectId: string;
   model: LayoutModel;
   library: Library;
-  /** May this person show the cabinet? Only admins, until everything about cabinets is there. */
-  canChoose: boolean;
   /** There are changes that the link doesn't show yet. */
   unsaved: boolean;
   onClose: () => void;
 }
 
-export default function ShareModal({ projectId, model, library, canChoose, unsaved, onClose }: Props) {
+export default function ShareModal({ projectId, model, library, unsaved, onClose }: Props) {
   const [link, setLink] = useState<Answer<ShareLink | null> | "loading">("loading");
   const [cabinet, setCabinet] = useState(true); // what is chosen in the cards
   const [changing, setChanging] = useState(false); // what an existing link shows
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const own = canChoose && inCabinet(model) ? model : null;
+  const own = inCabinet(model) ? model : null;
 
   const load = useCallback(() => getShareLink(projectId).then((answer) =>
     setLink((now) => answer ?? (now === "loading" ? null : now))), [projectId]);

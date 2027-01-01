@@ -67,7 +67,8 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
      sets with caps + insert-beside, marquee/select-row/Ctrl+A, folders + revisions + drafts,
      the BOM (CSV / PDF sheet / DXF tab), drawing sheets + title block, Thai support.
 
-## Now: the panel in its cabinet
+## The panel in its cabinet — DONE (2026-12-30 to 2027-01-01)
+Built in 13 steps, for admins only until the last one.
 - ✅ **Step 1, room for it** — DONE (2026-12-30): model, checks, database, backup, layout file, share link ([docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-32).
   Nothing on the screen yet. **To do by the engineer:** run `supabase/schema.sql` once (docs/PHASE2_SETUP.md, "Room for cabinets").
 - ✅ **Step 2, reading a cabinet drawing** — DONE (2026-12-30): `POST /cabinet` of the DXF service and `web/src/model/cabinetFinder.ts`
@@ -97,7 +98,8 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
   it asks about lines that somebody typed by hand before (admins, RISK_REVIEW R6-45). What the team typed in its last projects is offered in the next one.
 - ✅ **Step 12, shared pages with the cabinet** — DONE (2027-01-01): whoever makes a link chooses if it shows only the panel or the panel in its cabinet, and can change it later; the page has two tabs then
   (admins, RISK_REVIEW R6-46).
-- Next: everything for everybody, with the guide and the README (step 13).
+- ✅ **Step 13, for everybody** — DONE (2027-01-01): the whole team chooses cabinets and uses all of the above, only admins change the list. In the user guide and the README, with a picture (RISK_REVIEW R6-47).
+  **To do by the engineer:** the intro video in the README still says "Coming soon" about the cabinet.
 
 ## Backlog (deferred, in rough priority order)
 

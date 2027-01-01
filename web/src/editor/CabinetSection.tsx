@@ -6,20 +6,20 @@ import type { LayoutModel } from "../model/types";
 import type { SetModel } from "./PropertiesPanel";
 
 export interface CabinetButtons {
-  /** Choose the cabinet, or another one. null = only for admins. */
+  /** Choose the cabinet, or another one. null = there is no server, and the list is there. */
   onCabinet: (() => void) | null;
-  /** Go to where people choose the options. null = only for admins. */
-  onOptions: (() => void) | null;
+  /** Go to where people choose the options. */
+  onOptions: () => void;
 }
 
-interface Props extends CabinetButtons {
+interface Props extends Pick<CabinetButtons, "onCabinet"> {
   model: LayoutModel;
   set: SetModel;
-  /** The options themselves are below, so their summary isn't needed. */
-  brief?: boolean;
+  /** Not there = the options themselves are below, so their summary isn't needed. */
+  onOptions?: () => void;
 }
 
-export default function CabinetSection({ model, set, onCabinet, onOptions, brief }: Props) {
+export default function CabinetSection({ model, set, onCabinet, onOptions }: Props) {
   const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
   const many = (n: number, one: string, more: string) => (n ? `${n} ${n === 1 ? one : more}` : "");
   const typed = [many(model.cabinet?.parts?.length ?? 0, "part on its doors", "parts on its doors"), many(columnsOf(model.cabinet ?? {}).flat().length, "spec line", "spec lines"),
@@ -33,17 +33,15 @@ export default function CabinetSection({ model, set, onCabinet, onOptions, brief
       <h3>Cabinet</h3>
       <div className="prow cabinet-row">
         {cabinet ? <span><strong>{cabinet.brand} {cabinet.model}</strong><br />{cabinet.width_mm} × {cabinet.height_mm} × {cabinet.depth_mm} mm</span> : <span className="muted">None yet</span>}
-        {onCabinet && (
-          <span className="pval">
-            <button type="button" onClick={onCabinet}>{cabinet ? "Change…" : "Choose…"}</button>
-            {cabinet && <button type="button" title="The panel stays as it is" onClick={remove}>Remove</button>}
-          </span>
-        )}
+        <span className="pval">
+          {onCabinet && <button type="button" onClick={onCabinet}>{cabinet ? "Change…" : "Choose…"}</button>}
+          {cabinet && <button type="button" title="The panel stays as it is" onClick={remove}>Remove</button>}
+        </span>
       </div>
-      {model.cabinet && !brief && (options || onOptions) && (
+      {cabinet && onOptions && (
         <div className="prow cabinet-row">
           <span className={options ? "" : "muted"}>{options || "No options chosen"}</span>
-          {onOptions && <span className="pval"><button type="button" title="Side of the lock, handle, master key lock, limit switch, lamp" onClick={onOptions}>Options…</button></span>}
+          <span className="pval"><button type="button" title="Side of the lock, handle, master key lock, limit switch, lamp" onClick={onOptions}>Options…</button></span>
         </div>
       )}
     </>

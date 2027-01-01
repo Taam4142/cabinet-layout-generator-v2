@@ -56,7 +56,7 @@ export default function DepthForm({ cabinet, library, depth, shown, onShown, onC
       {unknown.length > 0 && (
         <p>
           <strong>Not checked, nobody knows their depth yet:</strong>{" "}
-          {unknown.map((key, i) => <span key={key}>{i > 0 && ", "}<button type="button" className="link" title="Type its depth" onClick={() => onEditPart(key)}>{library[key]?.name || "a part without a name"}</button></span>)}
+          {unknown.map((key, i) => <span key={key}>{i > 0 && ", "}<button type="button" className="link" title="Type its depth. A shared part is for everyone, so only an admin can do that" onClick={() => onEditPart(key)}>{library[key]?.name || "a part without a name"}</button></span>)}
         </p>
       )}
     </div>
