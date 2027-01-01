@@ -1129,6 +1129,7 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **A wrong size or a wrong steel on the sheet.** The worst case: a shop builds it. In one series the steel differs from size to size, so a saved line with a number would be wrong for the next cabinet. That is
   why the lines of a series are saved with marks (`{W} × {H} × {D}`, `{T}`), and the numbers always come from the cabinet that is there. When another cabinet is chosen, only its own size and the number behind
   "เหล็กหนา" change. Any other number stays. Nobody knows the steel: an X in the line, and a warning that leads to it.
+- **The title block itself is wrong.** It was in 10 of 27 real files, compared with the maker's catalog (2027-01-01). The check window says so now: compare the number before you save.
 - **The app reads the steel wrong in a file.** It only takes a number with "mm.t" behind it, and only if there is no second one that differs. Right in all 27 real files of one maker; none was found in the 28th. The
   number stands in the check window, so a person sees it before it is saved.
 - **Somebody replaces the lines of the whole team.** The app shows the ones that would be gone, and asks. As long as the saved ones didn't load, nobody can save. No layout changes by it, and the nightly backup has them.
@@ -1143,4 +1144,18 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **Guard:** `specLines`, `cabinetSheet`, `cabinetScreen`, `cabinetPages`, `cabinetDxf`, `pdfText`, `cabinet`, `cabinetPanel`, `cabinetEntry`, `cabinetOptions`, `validate`, `specLinesStore`, `test_in_cabinet.py`; 167 mistakes were
   planted on purpose, every one that changes something makes a test fail. By hand: 19 runs in a browser with a stand-in database, also with a finger and on a phone size. Typing with the heaviest real cabinet and
   500 parts: 17 ms a letter.
+- **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-45. The cabinet in the parts list: what could go wrong — ✅ BUILT (2027-01-01)
+`model/cabinetBom.ts` counts the cabinet and what is on it, `model/bom.ts` puts that above the panel. What somebody types in the list stands in `LayoutCabinet.bom`, one entry for each line.
+- **Somebody orders two cabinets.** Many projects have the cabinet, its fans and its name plates as lines that were typed by hand. They look like lines that are counted now, so the list shows both and asks, and the
+  Export window warns before a DXF. Nothing goes away by itself. It is a hint by words, numbers and models: a line in other words, for example in Thai, isn't found.
+- **A wrong brand in an order.** The app writes only what somebody chose: size, colour, brand and model of an operator panel. Everything else is a dash until a person types it.
+- **A typed text lands on the wrong part.** It belongs to a line that says what it is ("lamp Red"), not to a place in the list. So another lamp, another order or another cabinet doesn't move it. The brand and the
+  model of a cabinet belong to that cabinet only: another one has its own.
+- **The list is short without a word.** A part that this version doesn't know and one that is missing from the library are in it, in red. What was chosen but can't be drawn on this cabinet is in it, and the list says so.
+- **Two people get two lists.** For now only admins have the cabinet in the list, as in all files: for a member it is the list of the panel, as before. This ends when the feature is there for everybody.
+- **A file changes for everybody else.** 420 lists and DXF requests, and 1138 drawings, were compared with the version before, letter by letter: the same.
+- **Guard:** `cabinetBom`, `bom`, `cabinet`, `cabinetDxf`, `test_in_cabinet.py`; 107 mistakes were planted on
+  purpose, every one makes a test fail. By hand: 15 runs in a browser with a stand-in database, also on a phone size.
 - **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.

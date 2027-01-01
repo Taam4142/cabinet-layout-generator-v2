@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { buildDemo } from "../demo";
 import { composeBomPagesSvg, composePageSvg } from "../render/page";
 import { renderToSvg } from "../render/toSvg";
+import { dxfRequest } from "../service/dxfClient";
 import { bomToCsv, buildBom } from "./bom";
 import { cabinetProblems, readPictures, sideBySide } from "./cabinet";
+import { withCabinet } from "./cabinetPanel";
 import { exampleCabinet, examplePictures } from "./cabinet.example";
 import { SEED_LIBRARY } from "./library";
 import { marks } from "./marks";
@@ -29,11 +31,12 @@ describe("a layout with a cabinet", () => {
   it("panel only: every sheet, picture and list is the same as without a cabinet", () => {
     const made = (m: LayoutModel) => [
       renderToSvg(m, SEED_LIBRARY, { unitsPerMm: 1 }), composePageSvg(m, SEED_LIBRARY, "A3"), composePageSvg(m, SEED_LIBRARY, "A4"),
-      composeBomPagesSvg(m, SEED_LIBRARY, "A3"), bomToCsv(buildBom(m, SEED_LIBRARY)), marks(m, SEED_LIBRARY), [...usedKeys(m)],
+      marks(m, SEED_LIBRARY), [...usedKeys(m)], dxfRequest(m, SEED_LIBRARY, "1:1").bom,
+      composeBomPagesSvg(withCabinet(m, null), SEED_LIBRARY, "A3"), bomToCsv(buildBom(withCabinet(m, null), SEED_LIBRARY)),
     ];
     expect(made(inCabinet())).toEqual(made(buildDemo()));
     const lamp = { id: "h1", kind: "lamp" as const, on: "front" as const, x_mm: 100, y_mm: 100, width_mm: 29, height_mm: 29, tag: "H1", text: "" }, m = inCabinet();
-    expect(made({ ...m, cabinet: { ...m.cabinet!, parts: [lamp], lines: ["สี RAL 7032"] } })).toEqual(made(buildDemo()));
+    expect(made({ ...m, cabinet: { ...m.cabinet!, parts: [lamp], lines: ["สี RAL 7032"], limit_switch: true, bom: { cabinet: { model: "X" } } } })).toEqual(made(buildDemo()));
   });
 
   it("what is wrong on its doors is in the list, with everything else", () => {
@@ -80,6 +83,7 @@ describe("a damaged cabinet: the layout says what is missing", () => {
     ["drawing.geometry.nuts.2", null, "cabinet nuts"],
     ["drawing.geometry.drawn", [{ qty: 1 }], "cabinet parts"], ["parts", {}, "parts on the doors"], ["parts", [null], "parts on the doors"],
     ["drawing.geometry.plate_at_mm", "237", "place of the plate in the cabinet"], ["plate_at_mm", null, "place of the plate in the cabinet"], ["drawing.geometry.steel_mm", "1.4", "steel of the cabinet"],
+    ["bom", [], "texts in the parts list"], ["bom", { "lamp Red": "X" }, "texts in the parts list"], ["bom", { "lamp Red": { model: 5 } }, "texts in the parts list"],
     ["lines", "RAL 7032", "spec lines"], ["lines", ["RAL 7032", null], "spec lines"], ["lines", [["RAL 7032"]], "spec lines"], ["door2_at_mm", {}, "place of the plate in the cabinet"],
   ])("%s = %j", (path, value, what) => {
     expect(without(path, value)).toBe(`This layout is damaged (${what}).`);

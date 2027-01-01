@@ -51,6 +51,16 @@ describe("buildBom", () => {
     expect(row(bom, "cust").qty).toBe(1);
   });
 
+  it("nothing for a set of 0, each tag once, and one unconfirmed size is enough for the line", () => {
+    const m = model();
+    m.groups.push(set("g0", "none", 0, "Z1"));
+    m.elements.push(el("e_2", "psu", "PS01"));
+    const lib = { ...LIB, lbl1: { ...LIB.lbl1, confirm: true } };
+    const bom = buildBom(m, lib);
+    expect([row(bom, "psu").qty, row(bom, "psu").tags, row(bom, "none")]).toEqual([2, ["PS01"], undefined]);
+    expect(row(bom, "__label__").confirm).toBe(true);
+  });
+
   it("collects each instance's tag into ITEM NO., expanding a set's auto-tags", () => {
     const bom = buildBom(model(), LIB);
     expect(itemNo(row(bom, "psu"))).toBe("PS01");
@@ -134,7 +144,7 @@ describe("manual BOM-only rows", () => {
 
 describe("itemNo range collapse", () => {
   const mk = (tags: string[]) =>
-    ({ key: "k", tags, description: "", manufacturer: "", model: "", category: "", band: null, qty: 0, confirm: false });
+    ({ key: "k", tags, description: "", manufacturer: "", model: "", category: "", band: null, qty: 0, confirm: false, group: "panel" as const });
   it("collapses runs of 3+ consecutive tags; keeps singletons and pairs", () => {
     expect(itemNo(mk(["R101", "R102", "R103", "R104", "R105", "R106", "R107", "R108", "R109", "R110", "R111"]))).toBe("R101-R111");
     expect(itemNo(mk(["1", "2", "3", "4", "5", "6"]))).toBe("1-6");

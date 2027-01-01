@@ -86,14 +86,16 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 7, the cabinet on the screen** — DONE (2027-01-01): a tab beside the panel, with the views of the sheet and both sides, one view alone if you like. The
   mouse moves handle and master key lock (admins, RISK_REVIEW R6-40). Since 2027-01-01 the options of step 5c stand there, too, instead of in a window.
 - ✅ **Step 9, parts on the doors** — DONE (2027-01-01), before step 8: HMI, name plate, lamps, buttons, selectors, meters and parts of the library on the front door, on a
-  second door behind its glass, or beside the panel; on the screen, on paper and in the DXF (admins, RISK_REVIEW R6-41). The parts list doesn't count them yet (step 11).
+  second door behind its glass, or beside the panel; on the screen, on paper and in the DXF (admins, RISK_REVIEW R6-41).
 - ✅ **Step 8, fans and filters** — DONE (2027-01-01): none, one or two of each on the sides of the cabinet, 4 or 6 inch, moved with the mouse or typed; on the screen, on paper and
-  in the DXF (admins, RISK_REVIEW R6-42). The parts list doesn't count them yet (step 11).
+  in the DXF (admins, RISK_REVIEW R6-42).
 - ✅ **Step 8b, depth check** — DONE (2027-01-01): every part as a simple box in the side views, green, yellow or red, and in the list when two are too near (admins, RISK_REVIEW R6-43). A part of the
   library has a depth now (`supabase/schema.sql` was run for it on 2027-01-01; docs/PHASE2_SETUP.md, "Depth of a part").
 - ✅ **Step 10, spec lines** — DONE (2027-01-01): up to ten lines of text at the bottom right of the sheet with the cabinet, saved for a series if the team wants, with the size and the steel of the cabinet
   that is there; in PDF, PNG, SVG and DXF (admins, RISK_REVIEW R6-44). On shared pages with step 12.
-- Next: the parts list with the cabinet, its parts on the doors and its fans (step 11). Each step can go live alone.
+- ✅ **Step 11, the cabinet in the parts list** — DONE (2027-01-01): the cabinet and all that is on its doors and sides in a group above the panel, one line for each colour, with boxes for what the app can't know;
+  it asks about lines that somebody typed by hand before (admins, RISK_REVIEW R6-45). Later, if the team wants: keep these texts for the next projects.
+- Next: shared pages with the cabinet (step 12). Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

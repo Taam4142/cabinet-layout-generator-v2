@@ -178,6 +178,12 @@ for layout in doc.layouts:
 assert "ตู้ควบคุม 7" in [e.dxf.text for e in doc.layouts.get("CABINET").query("TEXT")] and doc.styles.get("THAI").dxf.font == "tahoma.ttf"
 print("OK: Thai names are in Tahoma")
 
+# 10b) the BOM tab: the cabinet first, then what is on its doors and sides, then the panel. The web has counted, here it is only written
+bom = [e.dxf.text for e in doc.layouts.get("BOM").query("TEXT")]
+places = [bom.index(t) for t in ("CABINET, 600 × 900 × 250 MM", "FAN WITH COVER, 4 INCH", "HMI, 10.2 INCH", "LIMIT SWITCH", "TERM")]
+assert places == sorted(places) and "ผู้ผลิต" in bom and bom.count("PART MISSING FROM THE LIBRARY") == 1, bom
+print("OK: the BOM tab has the cabinet, and what somebody typed for it")
+
 # 11) thin lines, as on the PDF: else a side with thousands of lines is one black spot on paper
 for layer, thin in dxf_in_cabinet.THIN.items():
     assert layer in ("DOOR_PARTS", "SIDE_PARTS") or doc.layers.get(layer).dxf.lineweight == thin

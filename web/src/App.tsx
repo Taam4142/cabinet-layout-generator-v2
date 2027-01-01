@@ -697,10 +697,8 @@ export default function App() {
       )}
 
       {showBom && (
-        <BomModal model={model} library={library} paper={paper}
-          extras={model.bom_extras ?? []}
-          onChangeExtras={(change) => set((m) => ({ ...m, bom_extras: change(m.bom_extras ?? []) }))}
-          onClose={() => setShowBom(false)} />
+        // the cabinet counts for admins only, like in the files, until everything about cabinets is there
+        <BomModal model={openCabinets ? model : withCabinet(model, null)} library={library} paper={paper} set={set} onClose={() => setShowBom(false)} />
       )}
 
       {editKey && library[editKey] && (

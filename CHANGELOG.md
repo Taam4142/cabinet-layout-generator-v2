@@ -10,6 +10,19 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — the cabinet in the parts list (only admins see it for now)
+- **The BOM counts the cabinet and all that is on it,** in a group of its own above the panel: the cabinet, HMI, name plates, lamps, meters, selectors and buttons, fans, filters, parts of the library on
+  the doors, and a handle, a master key lock, an LED lamp and a limit switch if you chose them. Lamps and buttons have one line for each colour.
+- **What the maker has drawn counts, too,** if somebody wrote it down in the list of cabinets ("In the drawing already").
+- **Type what the app can't know right in the list,** for example who makes the red lamps and which model they are. The project keeps it, and it stays with the red lamps when you add one more. An empty box
+  gets the text of the app back. The app never guesses a brand: nobody typed it, so there is a dash.
+- **Nothing is counted twice without a word.** When a line that you typed by hand before looks like one that the app counts now, the list shows both and asks: use your words, remove your line, or keep both.
+  The Export window warns, too, before it makes a DXF.
+- In CSV, Excel and PDF, and in the tab BOM of the DXF with the cabinet. "Panel only" and layouts without a cabinet have the same list as before.
+
+### Changed — the steel of a cabinet
+- The check window says now that the title block can be wrong, and to compare the number with the maker's catalog.
+
 ### Added — spec lines on the sheet with the cabinet (only admins see it for now)
 - **Up to ten lines of text at the bottom right of the sheet with the cabinet,** for example its colour, its size and its steel. In PDF, PNG and SVG, and as real text in the DXF. The sheet of the panel and
   "Panel only" are as before.
@@ -52,7 +65,6 @@ In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and S
 - **In the DXF** they have their own layer, `SIDE_PARTS`.
 - On another cabinet they stay at their share of the height, so a filter at the bottom stays at the bottom.
 - When the maker has drawn a fan or a filter already (it is in the list of the cabinet), the right side says so.
-- The parts list (BOM) doesn't count them yet.
 
 ### Added — parts on the doors of the cabinet (only admins see it for now)
 In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
@@ -71,7 +83,6 @@ In the tab Cabinet, at the left side. They are on the screen, on the first sheet
 - **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read. What lies on something else
   has a red frame, also while it is chosen.
 - A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
-- The parts list (BOM) doesn't count what is on the doors yet.
 
 ### Changed — the options of a cabinet stand beside its drawing (only admins see it for now)
 - **The window "Options of …" is gone.** Side of the lock, handle, master key lock, limit switch and lamp are at the right side of the tab Cabinet now. You see each

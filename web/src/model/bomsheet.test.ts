@@ -8,7 +8,7 @@ const P: ProjectMeta = { id: "p", name: "RTU-FLOOR-TYPE 4", panel_tag: "", rev: 
 
 const row = (over: Partial<BomRow>): BomRow => ({
   key: "k", tags: [], description: "PSU 24VDC", manufacturer: "", model: "",
-  category: "Power", band: 2, qty: 1, confirm: false, ...over,
+  category: "Power", band: 2, qty: 1, confirm: false, group: "panel", ...over,
 });
 
 const bomOf = (rows: BomRow[]): Bom => ({ rows, totalParts: rows.reduce((s, r) => s + r.qty, 0) });

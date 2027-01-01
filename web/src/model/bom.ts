@@ -17,8 +17,11 @@
  *  - `confirm` (an unconfirmed size estimate) is flagged per row.
  *  - A part that is missing from the library is counted too, as a row that says so, at the
  *    top. It used to be left out, so the list was short without a word.
+ *  - A layout with a cabinet has that first, with all that is on its doors and sides
+ *    (cabinetBom.ts). "Panel only" is the layout without it: `withCabinet(model, null)`.
  */
-import type { LayoutModel, Library, LibItem } from "./types";
+import type { BomText, LayoutModel, Library, LibItem } from "./types";
+import { cabinetRows, type BomField } from "./cabinetBom";
 import { BANDS } from "./library";
 import { collapseTags, tagsOf } from "./tags";
 import { xlsxFiles, type Column } from "./xlsx";
@@ -41,10 +44,16 @@ export interface BomRow {
   confirm: boolean;
   /** True if the part is missing from the library: only its tags and quantity are known. */
   missing?: boolean;
+  /** Counted at the cabinet, counted on the panel, or typed by hand. In this order they stand in the list. */
+  group: "cabinet" | "panel" | "typed";
+  /** What people can type in this row: its texts are nowhere else. */
+  fields?: readonly BomField[];
+  /** What the app writes there as long as nobody typed anything. */
+  usual?: BomText;
 }
 
 export interface Bom {
-  rows: BomRow[]; // missing parts, then by band (uncategorised last) and description
+  rows: BomRow[]; // of each group; on the panel: missing parts, then by band (uncategorised last) and description
   totalParts: number; // Σ qty
 }
 
@@ -58,36 +67,35 @@ function isLabelPlate(item: LibItem): boolean {
 const bandName = (band: number | null | undefined): string | null =>
   BANDS.find((b) => b.band === band)?.name ?? null;
 
+/** The row of a part of the library. Nothing is counted yet. */
+function partRow(libKey: string, library: Library): BomRow {
+  const item: LibItem | undefined = library[libKey], label = !!item && isLabelPlate(item), band = label ? null : item?.band ?? null;
+  return {
+    key: label ? LABEL_KEY : libKey,
+    tags: [],
+    description: !item ? MISSING_TEXT : label ? "Label for stopper" : item.description || item.name || "(unnamed)",
+    manufacturer: label ? "" : item?.manufacturer ?? "",
+    model: label ? "" : item?.model ?? "",
+    category: label ? "Labels" : bandName(band) ?? "Uncategorized",
+    band,
+    qty: 0,
+    confirm: sizeUnconfirmed(item),
+    missing: !item,
+    group: "panel",
+  };
+}
+
 /** Aggregate the placed parts (elements + set members) into a Bill of Materials. */
 export function buildBom(model: LayoutModel, library: Library): Bom {
   const byKey = new Map<string, BomRow>();
 
   const tally = (libKey: string, qty: number, tags: string[]): void => {
-    const item: LibItem | undefined = library[libKey];
     if (qty <= 0) return;
-    const label = !!item && isLabelPlate(item);
-    const key = label ? LABEL_KEY : libKey;
-    const clean = tags.filter((t) => t && t.trim());
-    const row = byKey.get(key);
-    if (row) {
-      row.qty += qty;
-      row.confirm = row.confirm || sizeUnconfirmed(item);
-      for (const t of clean) if (!row.tags.includes(t)) row.tags.push(t);
-      return;
-    }
-    const band = label ? null : item?.band ?? null;
-    byKey.set(key, {
-      key,
-      tags: [...new Set(clean)],
-      description: !item ? MISSING_TEXT : label ? "Label for stopper" : item.description || item.name || "(unnamed)",
-      manufacturer: label ? "" : item?.manufacturer ?? "",
-      model: label ? "" : item?.model ?? "",
-      category: label ? "Labels" : bandName(band) ?? "Uncategorized",
-      band,
-      qty,
-      confirm: sizeUnconfirmed(item),
-      missing: !item,
-    });
+    const one = partRow(libKey, library), row = byKey.get(one.key) ?? one;
+    byKey.set(one.key, row);
+    row.qty += qty;
+    row.confirm = row.confirm || one.confirm;
+    for (const t of tags) if (t && t.trim() && !row.tags.includes(t)) row.tags.push(t);
   };
 
   for (const e of model.elements) tally(e.lib_key, 1, [e.tag]);
@@ -98,8 +106,9 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
     if (g.cap_end_key) tally(g.cap_end_key, 1, []);
   }
 
+  const cabinet = cabinetRows(model, (libKey) => partRow(libKey, library));
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-  for (const row of byKey.values()) row.tags.sort((a, b) => collator.compare(a, b));
+  for (const row of [...cabinet, ...byKey.values()]) row.tags.sort((a, b) => collator.compare(a, b));
 
   const deviceRows = [...byKey.values()].sort((a, b) => {
     if (a.missing !== b.missing) return a.missing ? -1 : 1;
@@ -109,7 +118,7 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
     return a.description.localeCompare(b.description);
   });
 
-  // manual BOM-only lines (cabinet, name plates, fans…) follow the counted rows,
+  // manual BOM-only lines (outlets, cables…) follow the counted rows,
   // in the order the engineer entered them (not re-sorted).
   const extras: BomRow[] = (model.bom_extras ?? [])
     .filter((x) => x.item_no.trim() || x.description.trim() || x.qty > 0)
@@ -123,9 +132,10 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
       band: null,
       qty: x.qty,
       confirm: false,
+      group: "typed",
     }));
 
-  const rows = [...deviceRows, ...extras];
+  const rows = [...cabinet, ...deviceRows, ...extras];
   return { rows, totalParts: rows.reduce((s, r) => s + r.qty, 0) };
 }
 

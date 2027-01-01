@@ -1,6 +1,6 @@
 /**
  * The cabinet a panel is built into: what counts as one, and what can be wrong with it (pure).
- * It is optional. Nothing that draws or counts the panel reads it, so a layout gives the same files with and without one.
+ * It is optional. Nothing that draws the panel reads it, so the files with only the panel are the same with and without one.
  */
 import { hasNumbers, isObject } from "./json";
 import type { Cabinet, CabinetGeometry, CabinetPictures, CabinetView, Rect } from "./types";
@@ -44,6 +44,7 @@ export function cabinetDamage(c: unknown): string | null {
   if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
   if (isObject(c) && ![c.fans, c.filters].every((list) => list === undefined || each(list, cover))) return "fans and filters";
   if (isObject(c) && c.lines !== undefined && !each(c.lines, (l) => typeof l === "string")) return "spec lines";
+  if (isObject(c) && c.bom !== undefined && !(isObject(c.bom) && Object.values(c.bom).every((row) => isObject(row) && Object.values(row).every((t) => typeof t === "string")))) return "texts in the parts list";
   return null;
 }
 

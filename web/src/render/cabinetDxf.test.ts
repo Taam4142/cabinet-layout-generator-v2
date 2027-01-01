@@ -209,7 +209,7 @@ describe("the DXF of a panel in its cabinet", () => {
   });
 
   it("the service tests its DXF with this request, so both sides fit together", async () => {
-    const m = layout({ ...ALL, ...COVERS, parts: PARTS, lines: LINES }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
+    const m = layout({ ...ALL, ...COVERS, parts: PARTS, lines: LINES, bom: { "limit switch": { manufacturer: "ผู้ผลิต", model: "SW-1" } } }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
     await expect(`${JSON.stringify(request, null, 1)}\n`).toMatchFileSnapshot("./cabinetDxf.example.json");
   });
 });

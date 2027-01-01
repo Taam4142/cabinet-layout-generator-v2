@@ -318,7 +318,13 @@
     "- เหล็กหนา 1.4 mm.",
     "",
     "ขนาด 600 × 900 × 250 mm."
-   ]
+   ],
+   "bom": {
+    "limit switch": {
+     "manufacturer": "ผู้ผลิต",
+     "model": "SW-1"
+    }
+   }
   }
  },
  "library": {
@@ -353,6 +359,142 @@
  },
  "scale": 1,
  "bom": [
+  {
+   "item_no": "CB1",
+   "description": "CABINET, 600 × 900 × 250 MM",
+   "manufacturer": "ACME",
+   "model": "EX-06",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "-",
+   "description": "DOOR HANDLE",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "-",
+   "description": "MASTER KEY LOCK",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "FAN01",
+   "description": "FAN WITH COVER, 4 INCH",
+   "manufacturer": "",
+   "model": "FAN 4 in.",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "FIL01, FIL02",
+   "description": "FILTER WITH COVER, 4 INCH",
+   "manufacturer": "",
+   "model": "FILTER 4 in.",
+   "qty": 2,
+   "confirm": false
+  },
+  {
+   "item_no": "HMI01",
+   "description": "HMI, 10.2 INCH",
+   "manufacturer": "Samkoon",
+   "model": "SK-102QS",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "NP1",
+   "description": "NAME PLATE, 200 × 40 MM",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "H1",
+   "description": "PILOT LAMP, 22 MM",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "V1",
+   "description": "METER, 96 × 96 MM, V",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "S1",
+   "description": "SELECTOR SWITCH, 22 MM",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "PB1",
+   "description": "PUSH BUTTON, 22 MM",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "LED1",
+   "description": "LAMP LED T5, 300 MM, 4 W",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "LS1",
+   "description": "LIMIT SWITCH",
+   "manufacturer": "ผู้ผลิต",
+   "model": "SW-1",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "FAN02",
+   "description": "FAN",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "Q1",
+   "description": "RELAY",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "X9",
+   "description": "PART MISSING FROM THE LIBRARY",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "-",
+   "description": "BOX",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": true
+  },
   {
    "item_no": "-",
    "description": "BOX",
