@@ -2,7 +2,7 @@
  * What the maker drew in the doors of a cabinet (pure): the holes for operator panels, meters and lamps, and the glass in the
  * front door. The app finds them in the lines, nobody has to mark them.
  */
-import type { Line } from "./cabinetLines";
+import { straight, type Edge, type Line } from "./cabinetLines";
 import type { Box, Point, Size } from "./geometry";
 import { hmiOf } from "./hmi";
 import type { CabinetGeometry, DoorPart } from "./types";
@@ -12,18 +12,6 @@ export function holeOf({ kind, brand, model, width_mm: w, height_mm: h }: DoorPa
   if (kind === "hmi") return hmiOf(brand, model)?.hole ?? null;
   if (kind === "meter") return { w: w - 4, h: h - 4 };
   return kind === "lamp" || kind === "button" || kind === "selector" ? { round: 22.5 } : null;
-}
-
-interface Side { at: number; from: number; to: number }
-/** The straight parts of lines, longer than this: upright and flat ones. */
-function straight(lines: readonly Line[], long: Size): { upright: Side[]; flat: Side[] } {
-  const upright: Side[] = [], flat: Side[] = [];
-  for (const { points } of lines) for (const [i, b] of points.slice(1).entries()) {
-    const a = points[i];
-    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) > long.h) upright.push({ at: a.x, from: Math.min(a.y, b.y), to: Math.max(a.y, b.y) });
-    if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > long.w) flat.push({ at: a.y, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x) });
-  }
-  return { upright, flat };
 }
 
 const middleOf = ({ x, y, w, h }: Box): Point => ({ x: x + w / 2, y: y + h / 2 });
@@ -42,9 +30,9 @@ export function holesIn(lines: readonly Line[], hole: ReturnType<typeof holeOf>)
   }
   const near = 1.5, { upright, flat } = straight(lines, { w: 5, h: 5 });
   /** Two lines as far from each other as this. */
-  const pairs = (sides: Side[], far: number) => { const at = [...new Set(sides.map((s) => +s.at.toFixed(1)))]; return at.flatMap((a) => at.filter((b) => Math.abs(b - a - far) < near).map((b) => [a, b])); };
+  const pairs = (sides: Edge[], far: number) => { const at = [...new Set(sides.map((s) => +s.at.toFixed(1)))]; return at.flatMap((a) => at.filter((b) => Math.abs(b - a - far) < near).map((b) => [a, b])); };
   /** Is most of a side drawn? */
-  const drawn = (sides: Side[], at: number, from: number, to: number) => {
+  const drawn = (sides: Edge[], at: number, from: number, to: number) => {
     let end = from, long = 0;
     for (const s of sides.filter((o) => Math.abs(o.at - at) < 0.1).sort((a, b) => a.from - b.from)) { const a = Math.max(s.from, end), b = Math.min(s.to, to); if (b > a) { long += b - a; end = b; } }
     return long > 0.6 * (to - from);
@@ -60,7 +48,7 @@ export function holesIn(lines: readonly Line[], hole: ReturnType<typeof holeOf>)
  */
 export function glassOf(front: readonly Line[], { width_mm: w, height_mm: h }: CabinetGeometry["body"]): Box | null {
   const near = 3, { upright, flat } = straight(front, { w: 0.35 * w, h: 0.2 * h });
-  const like = (a: Side, b: Side) => Math.abs(a.from - b.from) < near && Math.abs(a.to - b.to) < near;
+  const like = (a: Edge, b: Edge) => Math.abs(a.from - b.from) < near && Math.abs(a.to - b.to) < near;
   const frames: Box[] = [];
   for (const l of upright) for (const r of upright) if (l.at < w / 2 && r.at > w / 2 && like(l, r)) {
     for (const t of flat) for (const f of flat) if (t.at < f.at && like(t, f)) {

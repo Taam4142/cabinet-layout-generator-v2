@@ -77,7 +77,7 @@ describe("a damaged cabinet: the layout says what is missing", () => {
     ["drawing.height_mm", undefined, "cabinet size"], ["drawing.geometry.body", undefined, "cabinet size"],
     ["drawing.geometry.views", undefined, "cabinet views"], ["drawing.geometry.views.front.x_mm", null, "cabinet views"],
     ["drawing.geometry.panel.y_mm", "50", "cabinet panel"], ["drawing.geometry.nuts", undefined, "cabinet nuts"],
-    ["drawing.geometry.nuts.2", null, "cabinet nuts"], ["drawing.geometry.side_area", {}, "cabinet side"],
+    ["drawing.geometry.nuts.2", null, "cabinet nuts"],
     ["drawing.geometry.drawn", [{ qty: 1 }], "cabinet parts"], ["parts", {}, "parts on the doors"], ["parts", [null], "parts on the doors"],
   ])("%s = %j", (path, value, what) => {
     expect(without(path, value)).toBe(`This layout is damaged (${what}).`);
@@ -85,14 +85,22 @@ describe("a damaged cabinet: the layout says what is missing", () => {
 
   it("a part on a door needs a place, a size and its texts; what the app doesn't know is no damage", () => {
     const good = { id: "h1", kind: "lamp", on: "front", x_mm: 1, y_mm: 2, width_mm: 3, height_mm: 4, tag: "", text: "" };
-    expect(without("parts", [good, { ...good, id: "h2", kind: "horn", on: "roof", brand: "A", model: "B", unit: "V", lib_key: "c" }])).toBeNull();
+    expect(without("parts", [good, { ...good, id: "h2", kind: "horn", on: "roof", brand: "A", model: "B", unit: "V", colour: "Pink", lib_key: "c" }])).toBeNull();
     for (const field of Object.keys(good)) expect(without("parts", [good, { ...good, [field]: undefined }]), field).toBe("This layout is damaged (parts on the doors).");
     for (const field of ["x_mm", "height_mm"]) expect(without("parts", [{ ...good, [field]: '1" onload="x' }]), field).not.toBeNull();
-    for (const field of ["brand", "model", "unit", "lib_key"]) expect(without("parts", [{ ...good, [field]: 7 }]), field).not.toBeNull();
+    for (const field of ["brand", "model", "unit", "colour", "lib_key"]) expect(without("parts", [{ ...good, [field]: 7 }]), field).not.toBeNull();
   });
 
-  it("what a cabinet doesn't need: a second door, the area on the side, parts that the maker has drawn", () => {
-    for (const path of ["views.door2", "side_area", "drawn"]) expect(without(`drawing.geometry.${path}`)).toBeNull();
+  it("a fan or a filter needs a side, a size and a height; one that the app doesn't know is no damage", () => {
+    const good = { side: "left", inch: 4, y_mm: 300 };
+    for (const list of ["fans", "filters"]) {
+      expect(without(list, [good, { side: "roof", inch: 8, y_mm: -5 }])).toBeNull();
+      for (const bad of [{}, "4", [null], [{ ...good, side: undefined }], [{ ...good, side: 1 }], [good, { ...good, inch: "4" }], [{ ...good, y_mm: null }]]) expect(without(list, bad), JSON.stringify(bad)).toBe("This layout is damaged (fans and filters).");
+    }
+  });
+
+  it("what a cabinet doesn't need: a second door, parts that the maker has drawn", () => {
+    for (const path of ["views.door2", "drawn"]) expect(without(`drawing.geometry.${path}`)).toBeNull();
   });
 });
 

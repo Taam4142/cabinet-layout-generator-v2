@@ -6,6 +6,7 @@
 import { bodyIn } from "./cabinet";
 import { around, linesOutside, mirrorLine, moveLine, readLines, type Line } from "./cabinetLines";
 import type { InCabinet, PlateIn } from "./cabinetPanel";
+import { coversOf, drawnCovers } from "./covers";
 import {
   HANDLE, HANDLE_SIDE, KEY, keySide, lampFor, lampLines, LEVER, PLATE, rect, ROLLER, SWITCH, SWITCH_H, SWITCH_W, TAB, TAB_AND_DOOR, type Lamp,
 } from "./cabinetSymbols";
@@ -195,9 +196,10 @@ export const choose = (cabinet: LayoutCabinet, change: CabinetOptions): LayoutCa
 export const moved = ({ what, usual }: Movable, y: number): CabinetOptions =>
   (what === "handle" ? { handle_y_mm: y === usual ? undefined : y } : { master_key: y === usual ? "below" : y });
 
-/** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why). */
+/** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why).
+ *  What is on its doors and sides comes later, in front of all this (render/doorDrawing.ts). */
 export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictures): WithOptions<M> {
-  const { drawing, parts: _, ...chosen } = model.cabinet, { body } = drawing.geometry;
+  const { drawing, parts: _, fans: __, filters: ___, ...chosen } = model.cabinet, { body } = drawing.geometry;
   if (!Object.values(chosen).some(Boolean)) return { model, pictures, inFront: {}, movable: [] };
   const { shown, views, side, rest, placed, key, usualKey } = plan(model.cabinet, pictures), inFront: WithOptions["inFront"] = {}, movable: Movable[] = [];
   const sides = (["left", "right"] as const).filter((v) => views[v]);
@@ -278,21 +280,21 @@ export function missingOptions(cabinet: LayoutCabinet, pictures: CabinetPictures
 }
 
 /** The choices in a few words, "" = none. */
-export function optionsText({ drawing, side, lock, handle_y_mm, master_key, limit_switch, lamp }: LayoutCabinet): string {
-  const at = (y: number) => ` at ${+y.toFixed(1)} mm`;
+export function optionsText({ drawing, side, lock, handle_y_mm, master_key, limit_switch, lamp, fans = [], filters = [] }: LayoutCabinet): string {
+  const at = (y: number) => ` at ${+y.toFixed(1)} mm`, some = (name: string, { length: n }: unknown[]) => (n > 1 ? `${n} ${name}s` : n && name);
   const words = [
     side && `lock on the ${side}`, lock && `handle${handle_y_mm === undefined ? "" : at(handle_y_mm)}`,
     master_key && `master key lock${typeof master_key === "number" ? at(master_key) : ""}`, limit_switch && "limit switch",
-    lamp && (lampFor(drawing.geometry.body.width_mm)?.name ?? "lamp"),
+    lamp && (lampFor(drawing.geometry.body.width_mm)?.name ?? "lamp"), some("fan", fans), some("filter", filters),
   ].filter(Boolean).join(", ");
   return words && words[0].toUpperCase() + words.slice(1);
 }
 
 /** What is wrong with the choices, in words. The heights belong to a cabinet, and another one can be lower. */
-export function optionMistakes({ drawing: { geometry: { body: { height_mm: h } } }, side, lock, handle_y_mm, master_key, limit_switch, lamp }: LayoutCabinet): string[] {
+export function optionMistakes({ drawing: { geometry: { body: { height_mm: h } } }, side, lock, handle_y_mm, master_key, limit_switch, lamp, ...covers }: LayoutCabinet): string[] {
   const is = (v: unknown, ...known: unknown[]) => v === undefined || known.includes(v), number = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   if (!is(side, "left", "right") || !is(lock, "handle") || !(is(handle_y_mm) || number(handle_y_mm)) || !(is(master_key, "below", "above") || number(master_key))
-    || !is(limit_switch, true, false) || !is(lamp, true, false)) return ["this app doesn't know one of the options of the cabinet. Choose again in the tab Cabinet"];
+    || !is(limit_switch, true, false) || !is(lamp, true, false) || drawnCovers(covers).length < coversOf(covers).length) return ["this app doesn't know one of the options of the cabinet. Choose again in the tab Cabinet"];
   const off = (what: string, y: number, up: number, down: number) => (y - up < 0 || y + down > h ? [`the ${what}, ${+y.toFixed(1)} mm from the top, is outside of the door. The cabinet is ${h} mm high`] : []);
   return [
     ...(lock && handle_y_mm !== undefined ? off("handle", handle_y_mm, PLATE, LEVER) : []),

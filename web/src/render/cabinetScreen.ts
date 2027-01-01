@@ -4,15 +4,16 @@
  * zooms in. All px are those of the engineer's design.
  */
 import { VIEWS, bodyIn } from "../model/cabinet";
-import { areaOf, mirrorLine, readLines } from "../model/cabinetLines";
+import { areaOf, readLines } from "../model/cabinetLines";
 import { withOptions, type Movable } from "../model/cabinetOptions";
 import type { PlateIn } from "../model/cabinetPanel";
-import { extent, scaleOnA3, sheetSide, VIEW_TITLE } from "../model/cabinetSheet";
+import { extent, scaleOnA3, sheetSides, sideTitle, VIEW_TITLE } from "../model/cabinetSheet";
+import { bothViews, isSide, SIDES, withSides } from "../model/cabinetSides";
 import { rect } from "../model/cabinetSymbols";
 import type { Box, Point, Size } from "../model/geometry";
 import { libItemSize } from "../model/resolve";
 import { widthEm } from "../model/sheet";
-import type { CabinetGeometry, CabinetPictures, CabinetView, LayoutModel, Library } from "../model/types";
+import type { CabinetPictures, LayoutModel, Library } from "../model/types";
 import { drawnViews, type DrawnView } from "./cabinetPages";
 import { svgUrl } from "./embedSvg";
 import { painter, renderPlateBody } from "./toSvg";
@@ -28,7 +29,7 @@ export interface ScreenView extends DrawnView {
   reach: ReturnType<typeof extent>;
   /** The white area behind its lines. */
   ground: string;
-  /** The side that is not on the sheet. */
+  /** A side that is not on the sheet. */
   pale: boolean;
   /** What people can move in it. */
   movable: Movable[];
@@ -36,29 +37,16 @@ export interface ScreenView extends DrawnView {
   n: number;
 }
 
-const isSide = (v: CabinetView) => v === "left" || v === "right";
-
-/** The maker draws one side only, or both when they differ. The missing one is the mirror image. */
-function bothSides({ views, body: { depth_mm } }: CabinetGeometry, pictures: CabinetPictures): { views: CabinetGeometry["views"]; pictures: CabinetPictures } {
-  if (!!views.left === !!views.right) return { views, pictures };
-  const [own, other] = views.left ? ["left", "right"] as const : ["right", "left"] as const, box = views[own]!;
-  const lines = readLines(pictures[own] ?? "").map((l) => mirrorLine(l.d, depth_mm)).join("");
-  return {
-    views: { ...views, [other]: { ...box, x_mm: depth_mm - box.x_mm - box.width_mm } },
-    pictures: lines ? { ...pictures, [other]: lines } : pictures, // can't be read: a plain outline then
-  };
-}
-
 export function screenViews(layout: PlateIn, drawn: CabinetPictures, show: Show): ScreenView[] {
-  const chosen = withOptions(layout, drawn), { drawing } = chosen.model.cabinet, printed = sheetSide(drawing.geometry.views);
-  const { views, pictures } = bothSides(drawing.geometry, chosen.pictures), cabinet = { ...drawing, geometry: { ...drawing.geometry, views } };
+  const chosen = withOptions(layout, drawn), { drawing } = chosen.model.cabinet, { geometry } = drawing, printed = sheetSides(chosen.model.cabinet);
+  const views = bothViews(geometry), pictures = withSides(chosen.pictures, geometry, SIDES), cabinet = { ...drawing, geometry: { ...geometry, views } };
   const wanted = VIEWS.filter((v) => (v !== "door2" || views.door2) && (show === "all" || show === v || (show === "sides" && isSide(v))));
-  const n = scaleOnA3(drawing, layout.plate);
+  const n = scaleOnA3(chosen.model);
   return drawnViews(layout, pictures, chosen.inFront, { n, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
     const own = bodyIn(v.view, cabinet.geometry.body);
     return {
-      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, layout.plate), pale: isSide(v.view) && v.view !== printed,
-      title: VIEW_TITLE[v.view] + (isSide(v.view) ? `, ${v.view.toUpperCase()}` : ""),
+      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, layout.plate), pale: isSide(v.view) && !printed.includes(v.view),
+      title: isSide(v.view) ? sideTitle(v.view) : VIEW_TITLE[v.view],
       ground: areaOf(readLines(pictures[v.view] ?? "")) || rect(0, 0, own.width_mm, own.height_mm),
       movable: v.view === "front" ? chosen.movable : [],
     };
@@ -138,20 +126,21 @@ export function signs(views: readonly ScreenView[], { scale, places }: Arrangeme
     const mid = (a + b) / 2, above = at - 4 * q, text = String(+mm.toFixed(1)), em = SIZE_EM * q;
     texts.push(upright ? { x: above, y: mid, text, em, turn: -90 } : { x: mid, y: above, text, em });
   };
+  const depthAt = views.filter((v) => isSide(v.view) && !v.pale).map((v) => v.view).pop(); // on the last side that is printed
   views.forEach(({ view, own, reach, title, pale }, i) => {
     const x = places[i].x * now, y = places[i].y * now, mid = x + (own.w / 2) * now, foot = y + own.h * now, under = y + bottom * now;
     texts.push({ x: mid, y: under + TITLE_AT * q, text: title, em: TITLE_EM * q, bold: true, pale });
     if (pale) texts.push({ x: mid, y: under + NOTE_AT * q, text: "Not printed", em: NOTE_EM * q, pale });
     if (view === "front") size(own.h, y, foot, x, x + reach.left * now - HEIGHT_AT * q, true);
-    if (view === "front" || (isSide(view) && !pale)) size(own.w, x, x + own.w * now, foot, under + SIZE_AT * q);
+    if (view === "front" || view === depthAt) size(own.w, x, x + own.w * now, foot, under + SIZE_AT * q);
   });
   return { lines: parts.join(""), texts };
 }
 
-/** Where a thing comes to lie that somebody drags to `y`, at so many px per mm: in steps of 5 mm, on the door, and its usual
- *  place holds it. */
-export function dragTo({ usual, from, to }: Movable, y: number, pxPerMm: number): number {
-  if (Math.abs(y - usual) * pxPerMm < 6) return usual;
+/** Where a thing comes to lie that somebody drags to `y`, at so many px per mm: in steps of 5 mm, from `from` to `to`, and its usual
+ *  place holds it, if it has one there. */
+export function dragTo({ usual, from, to }: Pick<Movable, "from" | "to"> & { usual?: number }, y: number, pxPerMm: number): number {
+  if (usual !== undefined && usual >= from && usual <= to && Math.abs(y - usual) * pxPerMm < 6) return usual;
   return Math.min(Math.floor(to), Math.max(Math.ceil(from), Math.round(y / 5) * 5));
 }
 

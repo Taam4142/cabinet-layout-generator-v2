@@ -334,6 +334,7 @@
 .cabinet-drawing .ground { fill: #fff; }
 .cabinet-drawing .line, .cabinet-drawing .nut { fill: none; stroke: #111; stroke-width: 1px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cabinet-drawing .left .line, .cabinet-drawing .right .line { stroke-width: 0.75px; } /* far more lines than in the other views */
+.cabinet-drawing .piece .line { stroke-width: 1px; }
 .cabinet-drawing .nut { stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
 .cabinet-drawing .pale { opacity: 0.35; }
 .cabinet-drawing .size { fill: none; stroke: #333; stroke-width: 0.8px; }
@@ -346,7 +347,9 @@
 .cabinet-drawing .part.over .frame { stroke: #c00000; }
 .cabinet-drawing .part:hover .frame, .cabinet-drawing .part.selected .frame { stroke: #2f6fed; }
 .cabinet-drawing .part.selected .frame { stroke-width: 2.5px; }
+.cabinet-drawing .part.selected.over .frame { stroke: #c00000; }
 .cabinet-drawing .part .take { fill: transparent; pointer-events: all; cursor: move; }
+.cabinet-drawing .part.cover .take { cursor: ns-resize; }
 .cabinet-drawing .guide { fill: none; stroke: #e08600; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
 .cabinet-drawing .ground.red { fill: #fdecec; stroke: #c00000; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .cabinet-drawing text.red { fill: #c00000; }
@@ -393,8 +396,8 @@
 .options-form .prow select { width: 146px; box-sizing: border-box; }
 .options-form .sub { padding-left: 12px; }
 .options-form .pval > input[type="checkbox"] { flex: none; }
-.options-form .why { margin: -1px 0 5px; font-size: 12px; line-height: 1.4; color: #5b6470; }
-.options-form .missing { color: #b42318; }
+.options-form .why, .cover-form .why { margin: -1px 0 5px; font-size: 12px; line-height: 1.4; color: #5b6470; }
+.options-form .missing, .cover-form .missing { color: #b42318; }
 .options-form .back { text-align: right; }
 .panel .link { padding: 0; border: 0; background: none; font: inherit; color: #1d56c4; text-decoration: underline; cursor: pointer; }
 
@@ -413,6 +416,17 @@
 .pval select { max-width: 150px; font-size: 12px; }
 .door-form .pval select, .door-form .pval input[type="text"] { width: 168px; max-width: none; box-sizing: border-box; }
 .door-form .pval select { padding: 3px 2px; }
+/* fans and filters (CoverForm) */
+.cover-form .pval select { width: 168px; max-width: none; box-sizing: border-box; padding: 3px 2px; }
+.cover-form .prow input[type="number"] { width: 84px; }
+.cover-form .seg button { font-size: 12px; padding: 4px 12px; border: 0; border-radius: 0; background: #fff; }
+.cover-form .seg button + button { border-left: 1px solid #2f6fed; }
+.cover-form .seg button[aria-pressed="true"] { background: #2f6fed; }
+.cover-form .seg button:disabled { color: #9aa4b2; cursor: default; }
+.cover-box { margin: 8px 0; padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; background: #fafbfc; }
+.cover-box.chosen { border-color: #2f6fed; box-shadow: 0 0 0 1px #2f6fed; }
+.cover-name { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+.cover-name button { border: 0; background: none; padding: 2px 6px; font-size: 12px; color: #5b6470; cursor: pointer; }
 .refused { margin: -2px 0 6px; font-size: 12px; line-height: 1.4; text-align: right; color: #b42318; } /* why a number didn't count */
 .pval .ro { color: #111; }
 .cabinet-row { align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }

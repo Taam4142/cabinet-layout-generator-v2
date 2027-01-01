@@ -7,7 +7,6 @@
  */
 import { Plain } from "../lib/why";
 import { readLines } from "../model/cabinetLines";
-import { withOptions } from "../model/cabinetOptions";
 import { nutsBehind, type InCabinet } from "../model/cabinetPanel";
 import { unconfirmedKeys } from "../model/confirm";
 import type { Box } from "../model/geometry";
@@ -15,7 +14,7 @@ import type { RedBox } from "../model/marks";
 import { dimSize } from "../model/plateDims";
 import { sheetSpec } from "../model/sheet";
 import type { CabinetGeometry, CabinetPictures, CabinetView, Library } from "../model/types";
-import { doorsOnPaper, drawnViews, numbered, nutsOnPanel, panelScale, remarkOf, sheetOf } from "./cabinetPages";
+import { doorsOnPaper, drawnViews, numbered, nutsOnPanel, onSheet, panelScale, remarkOf, sheetOf } from "./cabinetPages";
 import { inOrder, overPanel } from "./doorDrawing";
 import { PAPER_MM } from "./page";
 import { contentHeight, contentLeft, contentWidth, NUT, unconfirmedNote } from "./toSvg";
@@ -46,7 +45,7 @@ export interface CabinetDxf {
     panel?: { x: number; y: number; nuts: string; covered: Box[] };
     /** In front of all that, one after the other. Each hides what is behind its area. */
     front: { area: Box; lines: string; name?: DxfText }[];
-    /** Then what is on the door, or beside the panel, and the texts for it. One of the library is a block, one that can't be drawn a red box. */
+    /** Then what is on the door, on the side, or beside the panel, and the texts for it. One of the library is a block, one that can't be drawn a red box. */
     door?: ({ area: Box; lines: string; lib_key?: string; red?: RedBox } | DxfText)[];
   }[];
   /** The sizes and the titles beside the views. */
@@ -72,7 +71,7 @@ function nutLines(nuts: CabinetGeometry["nuts"], n: number): string {
 }
 
 export function cabinetDxf(layout: InCabinet, library: Library, drawn: CabinetPictures): CabinetDxf {
-  const { model, pictures, inFront } = withOptions(layout, drawn), { plate, project } = model, { height_mm } = model.cabinet.drawing.geometry.body;
+  const { model, pictures, inFront } = onSheet(layout, drawn), { plate, project } = model, { height_mm } = model.cabinet.drawing.geometry.body;
   if (Object.values(pictures).some((p) => p && !readLines(p).length)) throw new Plain("The lines of this cabinet can't be read. Add it again from its DXF.");
   const { drawArea } = sheetSpec(PAPER_MM.A3.h, PAPER_MM.A3.w, project, "");
   const sheet = sheetOf(model, library, drawArea, 1), { n, box } = sheet, m = panelScale(model, library, drawArea);

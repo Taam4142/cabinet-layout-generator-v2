@@ -23,6 +23,11 @@ export const KIND_NAME: Record<DoorKind, string> = {
   hmi: "HMI", plate: "Name plate", lamp: "Pilot lamp", button: "Push button", selector: "Selector switch", meter: "Meter", own: "Part of the library",
 };
 
+/** Lamps and buttons are sold in these. Nobody has to choose one. */
+export const COLOURS: Partial<Record<DoorKind, readonly string[]>> = {
+  lamp: ["Red", "Yellow", "Green", "Blue", "White"], button: ["Red", "Yellow", "Green", "Blue", "White", "Black"],
+};
+
 /** Where people put it: a name plate on the front, all else on the second door if there is one, behind the glass. */
 export const usualDoor = (kind: DoorKind, { geometry: { views } }: Cabinet): Door => (kind !== "plate" && views.door2 ? "door2" : "front");
 

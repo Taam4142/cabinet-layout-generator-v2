@@ -3,6 +3,8 @@ import { validate, mistakes, unreadable } from "./validate";
 import { buildDemo } from "../demo";
 import { newModel } from "./factory";
 import { SEED_LIBRARY } from "./library";
+import { exampleCabinet } from "./cabinet.example";
+import { allPlaces, placesOf } from "./places";
 import type { LayoutModel } from "./types";
 
 function baseModel(): LayoutModel {
@@ -88,6 +90,24 @@ describe("validate", () => {
     const issues = validate(m, SEED_LIBRARY);
     expect(issues.some((i) => i.code === "DUPLICATE_ID")).toBe(true);
     expect(issues.some((i) => i.code === "BAD_ANCHOR")).toBe(true);
+  });
+});
+
+describe("fans and filters", () => {
+  const m = { ...newModel("T", "tall_floor", exampleCabinet()) }, areas = { left: { x: 2, y: 35, w: 223, h: 840 }, right: { x: 23, y: 35, w: 223, h: 840 } };
+  m.cabinet = { ...m.cabinet!, fans: [{ side: "right", inch: 4, y_mm: 225 }, { side: "right", inch: 4, y_mm: 300 }], filters: [{ side: "left", inch: 4, y_mm: 890 }] };
+
+  it("what is wrong is a warning that leads to one of them", () => {
+    expect(validate(m, SEED_LIBRARY, areas)).toEqual([
+      { level: "warning", code: "OVERLAP", ref: "fan2", message: "Fan 1 overlaps Fan 2 on the right side" },
+      { level: "warning", code: "OFF_SIDE", ref: "filter1", message: "Filter 1 extends beyond the left side. Its middle can be from 110 to 800 mm" },
+    ]);
+    expect(validate(m, SEED_LIBRARY).map((i) => i.code)).toEqual(["OVERLAP"]); // the drawing of the cabinet isn't there yet
+  });
+
+  it("the list can lead there, and they are no place of a part of the library", () => {
+    expect(allPlaces(m).filter((p) => p.kind === "side")).toEqual([["fan1", "Fan 1"], ["fan2", "Fan 2"], ["filter1", "Filter 1"]].map(([id, name]) => ({ id, kind: "side", name })));
+    expect(placesOf(m, "plc")).toEqual([]);
   });
 });
 

@@ -74,6 +74,11 @@ describe("where the locks are", () => {
 });
 
 describe("without a choice", () => {
+  it("fans and filters are no change of the cabinet: they come later, in front of it", () => {
+    const { model, pictures } = cabinet({}), more = { ...model, cabinet: { ...model.cabinet, fans: [{ side: "left" as const, inch: 4 as const, y_mm: 300 }] } }, done = withOptions(more, pictures);
+    expect([done.model === more, done.pictures === pictures]).toEqual([true, true]);
+  });
+
   it("nothing is touched, also not copied", () => {
     const c = cabinet({}), out = withOptions(c.model, c.pictures);
     expect(out.model).toBe(c.model);
@@ -421,7 +426,7 @@ describe("on the sheet", () => {
     expect([views.front!.x_mm, views.inner!.x_mm, views.door2!.x_mm, views.right!.x_mm]).toEqual([-30.5, -30.5, -30.5, -42]);
     expect(views.front!.width_mm).toBe(630.5);
     expect(c.model.cabinet.drawing.geometry.views.front).toEqual(flat); // the project itself isn't touched
-    const area = { x: 15, y: 15, w: 390, h: 243 }, tall = (m: InCabinet) => { const s = cabinetSheet(m.cabinet.drawing, m.plate, area, 1); return (s.views[0].x - s.texts.find((t) => t.text === "901")!.x) * s.n; };
+    const area = { x: 15, y: 15, w: 390, h: 243 }, tall = (m: InCabinet) => { const s = cabinetSheet(m.cabinet, m.plate, area, 1); return (s.views[0].x - s.texts.find((t) => t.text === "901")!.x) * s.n; };
     expect(tall(made(BOTH).model) - tall(c.model)).toBeCloseTo(30.5, 1);
   });
 
@@ -476,6 +481,8 @@ describe("in words", () => {
     expect([{}, HANDLE, RIGHT, { limit_switch: true, lamp: true } as const].map(text)).toEqual(["", "Handle", "Lock on the right", "Limit switch, LED T5"]);
     expect(text({ side: "left", lock: "handle", handle_y_mm: 500.26, master_key: 700, limit_switch: true, lamp: true })).toBe("Lock on the left, handle at 500.3 mm, master key lock at 700 mm, limit switch, LED T5");
     expect(text(BOTH)).toBe("Handle, master key lock");
+    const on = { side: "left", inch: 4, y_mm: 300 } as const, covers = (fans: number, filters: number) => optionsText({ ...cabinet(HANDLE).model.cabinet, fans: Array(fans).fill(on), filters: Array(filters).fill(on) });
+    expect([covers(1, 0), covers(2, 1), covers(0, 2)]).toEqual(["Handle, fan", "Handle, 2 fans, filter", "Handle, 2 filters"]);
   });
 
   it("what this project wants and its cabinet can't have: only what was chosen", () => {
@@ -496,10 +503,10 @@ describe("in words", () => {
     const { model } = cabinet({}), as = (more: object) => ({ ...model, cabinet: { ...model.cabinet, ...more } }) as LayoutModel;
     const found = (more: object) => validate(as(more), {}).filter((i) => i.code === "BAD_OPTION").map((i) => `${i.level}: ${i.message}`);
     const mistake = ["error: This app doesn't know one of the options of the cabinet. Choose again in the tab Cabinet"];
-    for (const bad of [{ lock: "padlock" }, { lock: 1 }, { lock: null }, { side: "top" }, { handle_y_mm: "100" }, { handle_y_mm: NaN }, { master_key: "left" }, { master_key: true }, { limit_switch: 2 }, { lamp: "T8" }]) {
+    for (const bad of [{ lock: "padlock" }, { lock: 1 }, { lock: null }, { side: "top" }, { handle_y_mm: "100" }, { handle_y_mm: NaN }, { master_key: "left" }, { master_key: true }, { limit_switch: 2 }, { lamp: "T8" }, { fans: [{ side: "left", inch: 8, y_mm: 1 }] }, { filters: [{ side: "left", inch: 4, y_mm: 1 }, { side: "roof", inch: 4, y_mm: 1 }] }]) {
       expect(found(bad), JSON.stringify(bad)).toEqual(mistake);
     }
-    for (const good of [{}, { ...RIGHT, ...HANDLE, handle_y_mm: 400, master_key: 600, limit_switch: true, lamp: true }, { limit_switch: false, lamp: false }, { master_key: "above" }]) expect(found(good)).toEqual([]);
+    for (const good of [{}, { fans: [{ side: "left", inch: 4, y_mm: 1 }], filters: [] }, { ...RIGHT, ...HANDLE, handle_y_mm: 400, master_key: 600, limit_switch: true, lamp: true }, { limit_switch: false, lamp: false }, { master_key: "above" }]) expect(found(good)).toEqual([]);
     expect(unreadable(as({ lock: "padlock" }))).toBeNull();
     expect(withOptions(as({ lock: "padlock" }) as InCabinet, PICTURES).pictures).toEqual(PICTURES);
   });

@@ -1081,3 +1081,26 @@ selected on it.
 - **Guard:** `doorParts`, `doorHoles`, `doorLetters`, `doorDrawing`, `cabinetPages`, `cabinetDxf`, `test_in_cabinet.py`; about 200 mistakes were planted on purpose, every one makes a
   test fail. By hand: 22 runs in a browser with a stand-in database, also with fingers and on a phone size.
 - **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-42. Fans and filters: what could go wrong — ✅ BUILT (2027-01-01)
+`LayoutCabinet.fans` and `.filters` keep the side, the size and the height of each, nothing else. Left and right it is in the middle of the side, and where that is comes from the
+drawing of the cabinet (`model/cabinetSides.ts`).
+- **One sits on the door, on the roof or beside the cabinet.** The app finds the free field in the lines of the maker: only the edges of a side and of its door are as high as the cabinet, and
+  the widest field between two of them is the side. That was right in all 28 real cabinets. If it is wrong in another drawing, there is a warning that isn't true. It locks nothing: every height can be
+  typed, and a size is only grey when the cabinet isn't deep enough for it.
+- **The side that the maker didn't draw** is the mirror image of the other one, with handle and master key lock: on the screen, on the sheet and in the DXF. If the maker drew both, each is its own.
+- **The sheet gets another scale** when a second side comes onto it. The letters under the parts on the doors and the room between two covers follow it.
+- **A file changes for projects without fans.** 466 drawings and 5 DXF files were compared with the version before, letter by letter: the same. "Panel only" and the page of the panel are the
+  same with and without them, byte by byte.
+- **Two on top of each other.** What the app places never lies on another one. What somebody types or drags stays where it is. Then both are red on the screen, and the list says it.
+- **Another cabinet.** They go to the same share of its height, and from there to where there is room. A size that is too large for it stays and is a warning: a smaller fan moves less air, so only
+  a person can decide that.
+- **The drawing of the cabinet comes late, or not at all.** Until it is there nobody knows where there is room: the buttons are grey, and only the ones on top of each other are in the list.
+- **Somebody takes the size of the cover for the hole.** The app says "4 inch, 150 mm" and "6 inch, 255 mm": what people see from outside. It doesn't know the hole.
+- **An older DXF service** puts them on another layer, or can't draw two sides. The web looks for the layer `SIDE_PARTS`: without it there is no file, and the message says why.
+- **A size or a side of a newer version** is a mistake in the list and isn't drawn. People can choose again, and nothing else of the project is lost.
+- **Slow with many lines.** The heaviest real cabinet with 500 parts on the panel and 20 on the doors: dragging a fan and a held arrow key take 17 ms a picture. The field is looked for once for
+  each cabinet (0.1 s for the heaviest one), and the lines of the sides are only worked out again when another side comes onto the sheet.
+- **Guard:** `covers`, `cabinetSides`, `cabinetSheet`, `cabinetPages`, `cabinetDxf`, `cabinetScreen`, `doorDrawing`, `test_in_cabinet.py`; 160 mistakes were planted on purpose, every one that
+  changes something makes a test fail. By hand: 21 runs in a browser with a stand-in database, also with a finger and on a phone size.
+- **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.

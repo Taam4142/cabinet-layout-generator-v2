@@ -1,9 +1,12 @@
 /**
- * How the parts on the doors look (pure), and what of the second door is seen through the glass of the front door. One
- * description for the sheet, the DXF and the screen, so they can't differ. All in mm from the top left corner of the cabinet.
+ * How the parts on the doors look (pure), and the fans and filters on the sides. And what of the second door is seen through the
+ * glass of the front door. One description for the sheet, the DXF and the screen, so they can't differ. All in mm from the top left
+ * corner of the cabinet.
  */
 import { moveLine, seenIn } from "../model/cabinetLines";
+import type { SideAreas } from "../model/cabinetSides";
 import { BUTTON, METER, METER_SIZE, PILOT, rect, roundRect, SELECTOR } from "../model/cabinetSymbols";
+import { coverBox, coverLetters, drawnCovers, type CoverKind } from "../model/covers";
 import type { Letters } from "../model/doorLetters";
 import { DOORS, doorBox, KIND_NAME, lettersOf } from "../model/doorParts";
 import type { Box, Point, Size } from "../model/geometry";
@@ -96,6 +99,20 @@ export function doorPieces(cabinet: LayoutCabinet, library: Library, glass: Box 
   }
   const seen = glass ? (out.door2 ?? []).flatMap((p) => through(p, glass)) : [];
   if (seen.length) out.front = [...seen, ...(out.front ?? [])];
+  return out;
+}
+
+/** From outside, around its middle: the cover of a fan is a plain square, that of a filter has slots (engineer's design, 2026-12-27). */
+const coverLines = (kind: CoverKind, mm: number): string => centred({ w: mm, h: mm }, 6)
+  + (kind === "filter" ? [-3, -2, -1, 0, 1, 2, 3].map((i) => `M${-0.4 * mm} ${0.12 * i * mm}L${0.4 * mm} ${0.12 * i * mm}`).join("") : "");
+
+/** The fans and filters in the view of each side. `areas` = where there is room on it, `mm` as above. */
+export function coverPieces(cabinet: LayoutCabinet, areas: SideAreas, mm: number): DoorPieces {
+  const letters = coverLetters(cabinet, areas, mm), out: DoorPieces = {};
+  for (const o of drawnCovers(cabinet)) {
+    const area = coverBox(o, areas), x = area.x + area.w / 2;
+    (out[o.side] ??= []).push({ id: o.id, area, lines: moveLine(coverLines(o.kind, o.mm), { x: -x, y: -o.y_mm }, 1), texts: [{ ...letters.get(o.id)!, x }] });
+  }
   return out;
 }
 

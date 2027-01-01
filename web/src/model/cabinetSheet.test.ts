@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bodyIn } from "./cabinet";
 import { exampleCabinet } from "./cabinet.example";
 import { ownPanel, type PanelSize } from "./cabinetPanel";
-import { cabinetSheet, sheetScale, type CabinetSheet } from "./cabinetSheet";
+import { cabinetSheet, coveredSides, scaleOnA3, sheetScale, sheetSides, sideRoom, type CabinetSheet } from "./cabinetSheet";
 import { sheetSpec, widthEm } from "./sheet";
-import type { Cabinet, CabinetGeometry, Rect } from "./types";
+import type { Cabinet, CabinetGeometry, Cover, LayoutCabinet, Rect } from "./types";
 
 const A3 = { area: sheetSpec(420, 297, { id: "", name: "", panel_tag: "", rev: "" }, "").drawArea, k: 1 };
 const A4 = { area: sheetSpec(297, 210, { id: "", name: "", panel_tag: "", rev: "" }, "").drawArea, k: 297 / 420 };
@@ -15,7 +15,7 @@ function cabinet(w: number, h: number, d: number, views: CabinetGeometry["views"
   const geometry = { body: { width_mm: w, height_mm: h, depth_mm: d }, views, panel: box(25, 25, w - 50, h - 50), nuts: [] };
   return { ...exampleCabinet(), width_mm: w, height_mm: h, depth_mm: d, geometry };
 }
-const plan = (c: Cabinet, { area, k } = A3, panel: PanelSize = ownPanel(c), note = "") => cabinetSheet(c, panel, area, k, note);
+const plan = (c: Cabinet, { area, k } = A3, panel: PanelSize = ownPanel(c), note = "") => cabinetSheet({ drawing: c }, panel, area, k, note);
 const texts = (s: CabinetSheet) => s.texts.map((t) => t.text);
 
 /** What each view covers on the paper: its picture, the cabinet, and for the inside the panel. From left to right. */
@@ -161,6 +161,50 @@ describe("which views", () => {
   it("a view that the maker didn't draw is there, too", () => {
     expect(shown({})).toEqual([["front", "inner", "right"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW"]]);
     expect(texts(plan(cabinet(800, 1200, 300, {})))).toEqual(expect.arrayContaining(["800", "1200", "300"]));
+  });
+});
+
+describe("fans and filters decide which sides are on the sheet", () => {
+  const c = cabinet(800, 1200, 300), all = c.geometry.views, on = (side: Cover["side"]): Cover => ({ side, inch: 4, y_mm: 300 });
+  const sheet = (covers: Partial<LayoutCabinet>, views = all) => { const drawing = cabinet(800, 1200, 300, views); return cabinetSheet({ drawing, ...covers }, ownPanel(drawing), A3.area, 1); };
+  const shown = (s: CabinetSheet) => s.views.map((v) => v.view), titles = (s: CabinetSheet) => s.texts.filter((t) => t.bold).map((t) => t.text);
+
+  it("without one it is the side that the maker drew, and it is called only side view", () => {
+    expect(titles(sheet({}))).toEqual(["FRONT VIEW", "PLATE VIEW", "SIDE VIEW"]);
+    expect([sheetSides({ drawing: c }), coveredSides({ drawing: c })]).toEqual([["right"], []]);
+  });
+
+  it("only a side that has one, and then its title says which side it is", () => {
+    const right = sheet({ fans: [on("right")], filters: [on("right")] }), left = sheet({ filters: [on("left")] });
+    expect([shown(right), titles(right)]).toEqual([["front", "inner", "right"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW, RIGHT"]]);
+    expect([shown(left), titles(left)]).toEqual([["front", "inner", "left"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW, LEFT"]]);
+    expect([right.n, left.n]).toEqual([sheet({}).n, sheet({}).n]);
+  });
+
+  it("both sides, the left one first, and the depth stands once, under the last one", () => {
+    const s = sheet({ fans: [on("right")], filters: [on("left")] }), right = s.views[3], depth = s.texts.filter((t) => t.text === "300");
+    expect([shown(s), titles(s)]).toEqual([["front", "inner", "left", "right"], ["FRONT VIEW", "PLATE VIEW", "SIDE VIEW, LEFT", "SIDE VIEW, RIGHT"]]);
+    expect([s.n, depth.length, depth[0].x]).toEqual([8, 1, expect.closeTo(right.x + 150 / 8, 6)]);
+    expect(s.lines).toHaveLength(15);
+  });
+
+  it("a side that the maker didn't draw has the room of its mirror image", () => {
+    const views = { ...all, right: box(-60, 0, 360, 1200) }, s = sheet({ fans: [on("left")] }, views), [, inner, left] = s.views;
+    expect(s.box.x + s.box.w).toBeCloseTo(left.x + 360 / s.n, 6); // the door is at the right there
+    expect(left.x).toBeGreaterThan(inner.x + 800 / s.n + 6);
+  });
+
+  it("the scale is the one of this sheet, also for the letters on the doors and the room between two covers", () => {
+    const wide = { drawing: cabinet(1400, 1200, 500), fans: [on("right"), on("left")] }, plate = { ...ownPanel(wide.drawing), origin: "top_left" as const };
+    const n = (c: LayoutCabinet) => scaleOnA3({ cabinet: c, plate });
+    expect([n({ drawing: wide.drawing }), n(wide), plan(wide.drawing).n]).toEqual([10, 15, 10]);
+    const areas = { left: { x: 0, y: 0, w: 600, h: 1200 }, right: { x: 0, y: 0, w: 600, h: 1200 } }, air = (cabinet: LayoutCabinet) => sideRoom({ cabinet, plate }, areas).air;
+    expect(air(wide) / air({ drawing: wide.drawing })).toBeCloseTo(1.5, 6);
+    expect(air(wide) / 15).toBeCloseTo(3.9, 1); // mm on the paper: a line of text with air above and below
+  });
+
+  it("one that this app doesn't know is on no side", () => {
+    expect(sheetSides({ drawing: c, fans: [{ side: "left", inch: 8, y_mm: 1 } as unknown as Cover] })).toEqual(["right"]);
   });
 });
 

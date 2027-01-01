@@ -4,7 +4,7 @@ import { readLines } from "./cabinetLines";
 import { withCabinet } from "./cabinetPanel";
 import { circle, rect } from "./cabinetSymbols";
 import {
-  addDoorPart, centreDoorParts, copyBeside, doorBox, doorIssues, doorOverlaps, doorPartName, doorSize, doorsOf, lettersOf, moveDoorParts, printedText,
+  addDoorPart, centreDoorParts, COLOURS, copyBeside, doorBox, doorIssues, doorOverlaps, doorPartName, doorSize, doorsOf, lettersOf, moveDoorParts, printedText,
   removeDoorParts, rowOf, snapDoorParts, updateDoorPart, usualDoor, withParts, type Around, type Door, type Dragged, type NewDoorPart,
 } from "./doorParts";
 import { newModel } from "./factory";
@@ -36,6 +36,12 @@ describe("a new part on a door", () => {
     expect([one("button").tag, one("selector").tag]).toEqual(["PB1", "S1"]);
     expect(one("lamp").unit).toBeUndefined();
     expect(one("lamp").brand).toBeUndefined();
+  });
+
+  it("has no colour until somebody chooses one. Only lamps and buttons are sold in colours", () => {
+    expect(adds(cabinet(), "front", [{ kind: "lamp" }, { kind: "button" }]).parts!.every((p) => !("colour" in p))).toBe(true);
+    expect(Object.keys(COLOURS)).toEqual(["lamp", "button"]);
+    for (const list of Object.values(COLOURS)) expect(list).toEqual(expect.arrayContaining(["Red", "Yellow", "Green", "Blue", "White"]));
   });
 
   it("gets the first tag that is free, also when it is a special one", () => {
@@ -130,7 +136,7 @@ describe("a new part on a door", () => {
 
 describe("one more beside it", () => {
   it("is the same with the next tag, and without its text", () => {
-    const lamp = part("lamp", 300, 325, { tag: "H1", text: "POWER" }), { cabinet: c, id } = copyBeside(cabinet(lamp), LIB, "H1", MM)!;
+    const lamp = part("lamp", 300, 325, { tag: "H1", text: "POWER", colour: "Green" }), { cabinet: c, id } = copyBeside(cabinet(lamp), LIB, "H1", MM)!;
     expect(c.parts).toEqual([lamp, { ...lamp, id, tag: "H2", text: "", x_mm: 375 }]);
     const plate = part("plate", 150, 100, { tag: "NP1", text: "A\nB", width_mm: 200, height_mm: 40 });
     expect(copyBeside(cabinet(plate), LIB, "NP1", MM)!.cabinet.parts![1]).toMatchObject({ tag: "NP2", text: "A\nB", x_mm: 370 });

@@ -1,5 +1,6 @@
 /** The parts in one view, as on the sheet (render/doorDrawing.ts), and over them what people can take. */
 import { useMemo } from "react";
+import { isCover } from "../model/covers";
 import type { Library } from "../model/types";
 import { boldAt, partPicture, type ScreenView } from "../render/cabinetScreen";
 import { inOrder, type DoorPiece } from "../render/doorDrawing";
@@ -18,7 +19,7 @@ export default function DoorLayer({ pieces, library, pxPerMm }: { pieces: readon
         if (!("area" in p)) return words(i, p.text, p.x, p.y, p.em, p.bold ? { fontWeight: 700 } : {});
         const { x, y, w, h } = p.area, own = pictures.get(p.lib_key ?? "");
         return (
-          <g key={i}>
+          <g key={i} className="piece">
             <rect className={p.red ? "ground red" : "ground"} x={x} y={y} width={w} height={h} />
             {p.lines && <path className="line" d={p.lines} />}
             {own && <image href={own.url} x={x + own.x} y={y + own.y} width={own.w} height={own.h} />}
@@ -30,19 +31,19 @@ export default function DoorLayer({ pieces, library, pxPerMm }: { pieces: readon
   );
 }
 
-/** So large is what people can take at least, and so far around a part is its frame, in px. */
-const GRIP = 22, AIR = 2.5;
+/** So large is what people can take at least, in px. */
+const GRIP = 22;
 
-/** Frames around what is chosen or lies on something else, and the lines that hold what the mouse has. */
-export function DoorGrips({ doors: { pieces, over, held }, view: { view, own }, pxPerMm, selected }: { doors: Doors; view: ScreenView; pxPerMm: number; selected: readonly string[] }) {
-  const air = AIR / pxPerMm, guide = held?.part.on === view ? held : null;
+/** Frames around what is chosen or can't stay where it is, and the lines that hold what the mouse has. A frame is right on the edge of a part: its text is near. */
+export function DoorGrips({ doors: { pieces, wrong, held }, view: { view, own }, pxPerMm, selected }: { doors: Doors; view: ScreenView; pxPerMm: number; selected: readonly string[] }) {
+  const guide = held?.on === view ? held : null;
   return (
     <>
       {pieces[view]?.map(({ id, area: { x, y, w, h }, behind }) => {
         const [dx, dy] = [w, h].map((size) => Math.max(0, GRIP / pxPerMm - size) / 2);
         return (
-          <g key={`${id}${behind ? " behind" : ""}`} className={`part${selected.includes(id) ? " selected" : ""}${over.has(id) ? " over" : ""}`}>
-            <rect className="frame" x={x - air} y={y - air} width={w + 2 * air} height={h + 2 * air} />
+          <g key={`${id}${behind ? " behind" : ""}`} className={`part${isCover(id) ? " cover" : ""}${selected.includes(id) ? " selected" : ""}${wrong.has(id) ? " over" : ""}`}>
+            <rect className="frame" x={x} y={y} width={w} height={h} />
             <rect className="take" data-part={id} x={x - dx} y={y - dy} width={w + 2 * dx} height={h + 2 * dy} />
           </g>
         );

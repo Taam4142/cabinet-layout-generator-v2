@@ -56,12 +56,12 @@ interface Props extends CabinetButtons {
   savePart: (libKey: string, fields: PartFields) => void;
   onInsertFor: (t: InsertTarget) => void;
   /** Show this part on a door: it is in the other tab. */
-  onDoorPart: (id: string) => void;
+  onCabinetPart: (id: string) => void;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onDoorPart, onCabinet, onOptions,
+  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinetPart, onCabinet, onOptions,
 }: Props) {
   const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
@@ -115,7 +115,7 @@ export default function PropertiesPanel({
 
   /** Select what an issue is about (null: the plate). Its fields are at the top. */
   function show(place: Place | null) {
-    if (place?.kind === "door") return onDoorPart(place.id);
+    if (place?.kind === "door" || place?.kind === "side") return onCabinetPart(place.id);
     setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
     panel.current?.scrollTo({ top: 0 });
   }

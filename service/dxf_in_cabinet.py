@@ -19,10 +19,12 @@ from ezdxf.enums import TextEntityAlignment
 from dxf_build import ARIAL_CAP_PER_EM, GREY, MONO, DxfAssembler
 
 BLOCKS = {"front": "CABINET_FRONT", "door2": "CABINET_INNER", "inner": "CABINET_PLATE", "left": "CABINET_SIDE", "right": "CABINET_SIDE"}
+BOTH_SIDES = {"left": "CABINET_LEFT", "right": "CABINET_RIGHT"}  # when a drawing has two of them
 CABINET, NUTS = "CABINET", "NUTS"
-DOOR = "DOOR_PARTS"  # web/src/service/dxfClient.ts looks for this name: a service from before these parts leaves them out
+# what is on the doors, and the fans and filters. web/src/service/dxfClient.ts looks for these names: a service from before leaves them out
+DOOR, SIDE = "DOOR_PARTS", "SIDE_PARTS"
 # How thick lines are on paper (1/100 mm), about as in the PDF: a side has thousands of them. For what has no other word.
-THIN = {CABINET: 13, NUTS: 13, DOOR: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
+THIN = {CABINET: 13, NUTS: 13, DOOR: 13, SIDE: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
 PAPER_W, PAPER_H = 420.0, 297.0
 
 
@@ -35,11 +37,17 @@ class InCabinet(DxfAssembler):
         self.size, self.dash, self.note = float(panel["size"]), float(panel["dash"]), str(panel["note"])
         self.doc.layers.add(CABINET, color=MONO)
         self.doc.layers.add(NUTS, color=GREY)
-        if any(view.get("door") for view in cabinet["views"]):
-            self.doc.layers.add(DOOR, color=MONO)
+        self.blocks = BLOCKS | (BOTH_SIDES if {"left", "right"} <= {view["view"] for view in cabinet["views"]} else {})
+        for layer in sorted({self._layer(view) for view in cabinet["views"] if view.get("door")}):
+            self.doc.layers.add(layer, color=MONO)
         for name, lineweight in THIN.items():
             if name in self.doc.layers:
                 self.doc.layers.get(name).dxf.lineweight = lineweight
+
+    @staticmethod
+    def _layer(view: dict[str, Any]) -> str:
+        """For the parts in this view."""
+        return SIDE if view["view"] in BOTH_SIDES else DOOR
 
     def _mono(self, block: Any, done: set[str]) -> None:
         super()._mono(block, done)
@@ -110,7 +118,7 @@ class InCabinet(DxfAssembler):
         self._insert("PANEL", float(panel["x"]), float(panel["y"]), height, "0")
 
     def _view(self, view: dict[str, Any]) -> None:
-        name, height = BLOCKS[view["view"]], float(view["height"])
+        name, height = self.blocks[view["view"]], float(view["height"])
         with self._in_block(name, height):
             self._lines(view["lines"], CABINET)
             if view.get("panel"):
@@ -124,17 +132,17 @@ class InCabinet(DxfAssembler):
                 if "text" in thing:
                     self._words(thing)
                 else:
-                    self._door_part(thing)
+                    self._part_in_front(thing, self._layer(view))
         self._insert(name, float(view["x"]), float(view["y"]), height, CABINET)
 
-    def _door_part(self, thing: dict[str, Any]) -> None:
-        """A lamp, an operator panel, a name plate: its lines, or for a part of the library its block."""
+    def _part_in_front(self, thing: dict[str, Any], layer: str) -> None:
+        """A lamp, an operator panel, a name plate, a fan: its lines, or for a part of the library its block."""
         if thing.get("red"):
             self._place_mark(thing["red"])
             return
         x, y, w, h = (float(thing["area"][k]) for k in ("x", "y", "w", "h"))
-        self._wipeout(x, y, w, h, DOOR)
-        self._lines(thing["lines"], DOOR)
+        self._wipeout(x, y, w, h, layer)
+        self._lines(thing["lines"], layer)
         if thing.get("lib_key"):
             self._place_element({"lib_key": thing["lib_key"], "x_mm": x, "y_mm": y})
 

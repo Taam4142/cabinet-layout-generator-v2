@@ -15,7 +15,6 @@ export const exampleCabinet = (): Cabinet => ({
     },
     panel: { x_mm: 25, y_mm: 50, width_mm: 550, height_mm: 800 },
     nuts: [[20, 13], [530, 13], [20, 787], [530, 787]].map(([x_mm, y_mm]) => ({ x_mm, y_mm, d_mm: 14 })),
-    side_area: { x_mm: 25, y_mm: 30, width_mm: 225, height_mm: 850 },
     drawn: [{ description: "FAN", qty: 1 }],
   },
 });

@@ -48,6 +48,8 @@ const PARTS: DoorPart[] = [
   on("own", "door2", "Q1", 470, 480, 14, 80, { lib_key: "relay" }), on("own", "door2", "X9", 300, 780, 60, 60, { lib_key: "gone" }),
   on("own", "inner", "", 60, 780, 60, 60, { lib_key: "box" }),
 ];
+/** One of each kind, on both sides. The maker drew only the right one. */
+const COVERS = { fans: [{ side: "right", inch: 4, y_mm: 225 }], filters: [{ side: "left", inch: 4, y_mm: 700 }, { side: "right", inch: 4, y_mm: 500 }] } satisfies Partial<InCabinet["cabinet"]>;
 /** The front door has a glass. */
 const GLASS: CabinetPictures = { ...PICTURES, front: `${PICTURES.front}${roundRect(80, 100, 440, 600, 40)}` };
 const dxf = (m = layout(), pictures = PICTURES) => cabinetDxf(m, LIB, pictures);
@@ -60,6 +62,7 @@ describe("the DXF of a panel in its cabinet", () => {
   const cases: [string, InCabinet, CabinetPictures][] = [
     ["with a second door", layout(), PICTURES], ["with every option", layout(ALL), PICTURES],
     ["with one door, and a smaller panel", layout({}, (c) => { delete c.geometry.views.door2; }, { width_mm: 400, height_mm: 460 }), PICTURES],
+    ["with fans and filters on both sides", layout({ ...ALL, ...COVERS }), PICTURES], ["with a fan on the side that the maker didn't draw", layout({ fans: [{ side: "left", inch: 4, y_mm: 300 }] }), PICTURES],
     ["with the left side only, and a panel that is too big", layout({}, (c) => { c.geometry.views.left = c.geometry.views.right; delete c.geometry.views.right; }, { width_mm: 700, height_mm: 1500 }), { ...PICTURES, left: PICTURES.right }],
   ];
   it.each(cases)("%s: everything is on its sheet where the PDF has it, at the same scale", (_name, m, pictures) => {
@@ -168,13 +171,32 @@ describe("the DXF of a panel in its cabinet", () => {
     }
   });
 
+  it("fans and filters have the places, the lines and the letters of the PDF; the side that the maker didn't draw is there, in the mirror", () => {
+    for (const options of [{}, ALL]) {
+      const m = layout({ ...options, ...COVERS }), { views } = dxf(m), [first] = composeCabinetPages(m, LIB, PICTURES, "A3").svgs, [left, right] = views.slice(-2);
+      expect(views.map((v) => v.view)).toEqual(["front", "door2", "inner", "left", "right"]);
+      expect(views.map((v) => v.door?.map((p) => ("text" in p ? p.text : "lines")))).toEqual([undefined, undefined, undefined, ["lines", "FILTER 4 in."], ["lines", "lines", "FAN 4 in.", "FILTER 4 in."]]);
+      const groups = first.split(/(?=<g transform="translate\([-\d. ]+\) scale)/).slice(-2);
+      [left, right].forEach((v, i) => {
+        expect(groups[i]).toContain(`<path d="${v.lines}"`);
+        for (const p of v.door!) {
+          if ("text" in p) expect(groups[i]).toContain(`<text x="${p.x}" y="${p.y}" font-size="${p.em}" text-anchor="middle" data-layer="TEXT">${p.text}</text>`);
+          else expect(groups[i]).toContain(`<rect x="${p.area.x}" y="${p.area.y}" width="150" height="150" fill="#fff"/><path d="${p.lines}"`);
+        }
+      });
+      expect(readLines(left.lines)[0].box).toEqual({ x: 0, y: 0, w: 250, h: 901 });
+    }
+    const symbols = dxf(layout({ ...ALL, ...COVERS })).views.slice(-2).map((v) => readLines(v.lines).map((l) => l.box)); // the handle is in front of the door, on both
+    expect(symbols.map((b) => [Math.min(...b.map((o) => o.x)), Math.max(...b.map((o) => o.x + o.w))])).toEqual([[0, 292], [-42, 250]]);
+  });
+
   it("without parts on the doors the request is as before: an older service understands it", () => {
     expect(JSON.stringify(dxf(layout(ALL)))).not.toContain('"door"');
     expect(dxf(layout({ ...ALL, parts: [PARTS[0]] })).views.map((v) => "door" in v)).toEqual([true, false, false, false]);
   });
 
   it("the service tests its DXF with this request, so both sides fit together", async () => {
-    const m = layout({ ...ALL, parts: PARTS }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
+    const m = layout({ ...ALL, ...COVERS, parts: PARTS }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
     await expect(`${JSON.stringify(request, null, 1)}\n`).toMatchFileSnapshot("./cabinetDxf.example.json");
   });
 });

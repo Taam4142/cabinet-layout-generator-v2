@@ -20,6 +20,8 @@ import { cabinetDamage, cabinetProblems } from "./cabinet";
 import { optionMistakes } from "./cabinetOptions";
 import { ownPanel, tooBig } from "./cabinetPanel";
 import { scaleOnA3 } from "./cabinetSheet";
+import type { SideAreas } from "./cabinetSides";
+import { coverIssues } from "./covers";
 import { doorIssues, doorPartName } from "./doorParts";
 import { isObject } from "./json";
 
@@ -67,7 +69,8 @@ export function unreadable(m: unknown): string | null {
 /** How many mistakes are in a list from `validate`. */
 export const mistakes = (issues: Issue[]): number => issues.filter((i) => i.level === "error").length;
 
-export function validate(model: LayoutModel, library: Library): Issue[] {
+/** `areas`: the free field on the sides of the cabinet (cabinetSides.ts). Only its pictures have it, and they can still be on their way. */
+export function validate(model: LayoutModel, library: Library, areas: SideAreas | null = null): Issue[] {
   const issues: Issue[] = [];
   const add = (level: IssueLevel, code: string, message: string, ref?: string) =>
     issues.push({ level, code, message: message[0].toUpperCase() + message.slice(1), ref });
@@ -84,15 +87,16 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
 
   // --- cabinet: sizes, and a panel that it isn't made for (warn-but-allow) ---
   if (model.cabinet) {
-    const { drawing } = model.cabinet, problems = cabinetProblems(drawing), own = ownPanel(drawing);
+    const { cabinet, plate } = model, { drawing } = cabinet, problems = cabinetProblems(drawing), own = ownPanel(drawing);
     for (const problem of problems) add("error", "BAD_CABINET", problem, "plate");
     if (!problems.length && tooBig(model.plate, drawing)) {
       add("warning", "PANEL_TOO_BIG", `the panel, ${mm(plateSize.w, plateSize.h)}, is bigger than the panel of this cabinet, ${mm(own.width_mm, own.height_mm)}`, "plate");
     }
-    for (const mistake of optionMistakes(model.cabinet)) add("error", "BAD_OPTION", mistake, "plate");
-    if (model.cabinet.parts?.length) {
-      for (const { level, code, message, ref } of doorIssues(model.cabinet, library, scaleOnA3(drawing, model.plate))) add(level, code, message, ref);
+    for (const mistake of optionMistakes(cabinet)) add("error", "BAD_OPTION", mistake, "plate");
+    if (cabinet.parts?.length) {
+      for (const { level, code, message, ref } of doorIssues(cabinet, library, scaleOnA3({ cabinet, plate }))) add(level, code, message, ref);
     }
+    for (const { code, message, refs } of coverIssues(cabinet, areas)) add("warning", code, message, refs[0]);
   }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---

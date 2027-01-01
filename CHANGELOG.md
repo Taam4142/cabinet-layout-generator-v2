@@ -10,12 +10,29 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — fans and filters on the sides of the cabinet (only admins see it for now)
+In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
+- **None, one or two of each.** Choose how many at the right side, or click or drag **Fan** and **Filter** from the left side. Each one has its side, its size and its height.
+- **4 inch (150 × 150 mm) or 6 inch (255 × 255 mm).** A size for which the cabinet isn't deep enough is grey. If the app finds too little room in the drawing, it only warns.
+- **They know where they belong.** The first fan goes to the top of the right side, the first filter to the bottom of the left side, a second one to the other side, and always to the
+  middle of the side. The app finds in the lines of the maker where the side begins behind the door.
+- **The mouse moves them up and down** in steps of 5 mm, and they stop at the roof and at the base. Or type the height, or use the arrow keys.
+- **Not on top of each other.** One that you put on a side goes below what is in its way. What you type stays as you typed it, and the list on the right side says what lies on
+  something else or beyond the side.
+- **The sheet shows every side that has one**, called SIDE VIEW, LEFT or SIDE VIEW, RIGHT. The side that the maker didn't draw is the mirror image. Above each one stands what it is, for
+  example FAN 6 in. Without fans and filters the sheet is as before.
+- **In the DXF** they have their own layer, `SIDE_PARTS`.
+- On another cabinet they stay at their share of the height, so a filter at the bottom stays at the bottom.
+- When the maker has drawn a fan or a filter already (it is in the list of the cabinet), the right side says so.
+- The parts list (BOM) doesn't count them yet.
+
 ### Added — parts on the doors of the cabinet (only admins see it for now)
 In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **HMI.** Choose brand and model, and the app knows the size: 41 panels of Samkoon, Siemens, Mitsubishi and IDEC, out of the makers' documents. For another one you
   type the size. The app also says how large the hole and how deep the panel is. Check the data sheet before you cut.
 - **Name plate** with up to three lines (it begins with the name of the project), **pilot lamp, push button, selector switch** of 22 mm, and **meter** of 96 × 96 mm.
 - **Your own parts:** any part of the library, a part from a DXF that you upload there, or a custom part. They can also go into the cabinet beside the panel.
+- **Lamps and push buttons can have a colour**, so that the parts list can keep them apart later. The drawing has no colours.
 - **Click to add, or drag it to its place.** Lamps and buttons go beside each other, and nothing new goes onto the handle or a lock. A part that you drag goes to the line of others, to the same distance, or to the
   middle of the door ("Align" in the top bar switches that off).
 - **A second door behind a glass:** parts on it are seen in the front view, too. Holes that the maker drew are found: an HMI, a meter or a lamp goes right into its hole.
@@ -23,7 +40,8 @@ In the tab Cabinet, at the left side. They are on the screen, on the first sheet
 - **Select row, Centre on the door, Copy beside** (with the next tag), arrow keys (Shift = 10 mm), Ctrl+A, Delete. Everything is one Undo step.
 - **Nothing gets lost.** On another cabinet the parts stay as far from the middle of the door. If that one has no second door, the list says so and they stay in the
   project. "Remove" for the cabinet asks first when something is on its doors.
-- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read.
+- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read. What lies on something else
+  has a red frame, also while it is chosen.
 - A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
 - The parts list (BOM) doesn't count what is on the doors yet.
 

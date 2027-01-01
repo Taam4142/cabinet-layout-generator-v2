@@ -1,17 +1,19 @@
-/** The parts on the doors: which of them are chosen, and what people do with them. Each of it is one Undo step. */
+/** The parts on the doors, and the fans and filters on the sides: what is chosen, and what people do with it. Each of it is one Undo step. */
 import { useMemo, useState } from "react";
 import { readLines } from "../model/cabinetLines";
 import { lockAreas, makersPictures } from "../model/cabinetOptions";
 import type { PlateIn } from "../model/cabinetPanel";
-import { scaleOnA3 } from "../model/cabinetSheet";
+import { scaleOnA3, sideRoom } from "../model/cabinetSheet";
+import { isSide, type SideAreas } from "../model/cabinetSides";
 import { newCustomPart } from "../model/confirm";
+import { addCover, countCovers, coversOf, isCover, moveCovers, noMore, removeCovers, type CoverKind } from "../model/covers";
 import { holeOf, holesIn } from "../model/doorHoles";
 import {
   addDoorPart, copyBeside, doorsOf, moveDoorParts, removeDoorParts, snapDoorParts, usualDoor, type Around, type Door, type Dragged, type NewDoorPart,
 } from "../model/doorParts";
 import type { Point } from "../model/geometry";
 import { panelTags } from "../model/tags";
-import type { LayoutModel, LibItem, Library } from "../model/types";
+import type { CabinetView, Cover, LayoutModel, LibItem, Library } from "../model/types";
 import type { Show } from "../render/cabinetScreen";
 import { knownPictures } from "../store/cabinetStore";
 import type { SetModel } from "./PropertiesPanel";
@@ -19,6 +21,8 @@ import type { SetModel } from "./PropertiesPanel";
 interface Editor {
   model: LayoutModel;
   library: Library;
+  /** Where there is room on the sides of the cabinet. null = its drawing is still on its way. */
+  areas: SideAreas | null;
   set: SetModel;
   /** `set`, together with a new part made for this layout: one Undo step. */
   setWithPart: (m: LayoutModel, item: LibItem) => void;
@@ -27,18 +31,27 @@ interface Editor {
   onShow: (show: Show) => void;
 }
 
-export function useDoorParts({ model, library, set, setWithPart, show, onShow }: Editor) {
-  const [chosen, select] = useState<string[]>([]);
+export function useDoorParts({ model, library, areas, set, setWithPart, show, onShow }: Editor) {
+  const [chosen, setChosen] = useState<string[]>([]);
   const [own, setOwn] = useState(""); // the part of the library that is chosen to be added
   const { cabinet } = model, parts = cabinet?.parts;
-  const selected = useMemo(() => chosen.filter((id) => parts?.some((p) => p.id === id)), [chosen, parts]); // Undo can take one away
-  const inSight = (on: Door) => show === "all" || show === on;
+  const selected = useMemo(() => { // Undo can take one away
+    const there = new Set([...(cabinet?.parts ?? []), ...coversOf(cabinet ?? {})].map((o) => o.id));
+    return chosen.filter((id) => there.has(id));
+  }, [chosen, cabinet]);
+  /** A fan or a filter is always chosen alone: it can only go up and down. */
+  function select(ids: string[]) {
+    const last = ids[ids.length - 1] ?? "";
+    setChosen(isCover(last) ? [last] : ids.filter((id) => !isCover(id)));
+  }
+  const inSight = (on: CabinetView) => show === "all" || show === on || (show === "sides" && isSide(on));
+  const room = cabinet && areas ? sideRoom({ cabinet, plate: model.plate }, areas) : null;
 
   /** What there is around a new part on this door. The drawing of the cabinet can still be on its way. */
   function around(on: Door, layout: PlateIn): Around {
     const pictures = knownPictures(layout.cabinet.drawing.id);
     return {
-      mm: scaleOnA3(layout.cabinet.drawing, layout.plate), near: selected[0], taken: panelTags(model),
+      mm: scaleOnA3(layout), near: selected[0], taken: panelTags(model),
       ...(pictures && { drawn: readLines(makersPictures(layout, pictures)[on] ?? ""), locks: on === "front" ? lockAreas(layout, pictures) : [] }),
     };
   }
@@ -72,9 +85,28 @@ export function useDoorParts({ model, library, set, setWithPart, show, onShow }:
     return true;
   }
 
-  const move = (ids: readonly string[], dx: number, dy: number, again = false) => set((m) => (m.cabinet ? { ...m, cabinet: moveDoorParts(m.cabinet, ids, dx, dy) } : m), again);
+  /** One more fan or filter. `at` = where somebody let it go, else where such a thing usually is. */
+  function addToSide(kind: CoverKind, at?: Pick<Cover, "side" | "y_mm">) {
+    if (!cabinet || !room || noMore(cabinet, kind, room)) return;
+    const done = addCover(cabinet, kind, room, at);
+    set({ ...model, cabinet: done.cabinet });
+    find(done.id, done.cabinet);
+  }
+  /** So many of them. */
+  function count(kind: CoverKind, n: number) {
+    if (!cabinet || !room) return;
+    const before = coversOf(cabinet).length, next = countCovers(cabinet, kind, n, room), last = coversOf(next).filter((o) => o.kind === kind).pop();
+    set({ ...model, cabinet: next });
+    if (last && coversOf(next).length > before) find(last.id, next); else select([]);
+  }
+
+  function move(ids: readonly string[], dx: number, dy: number, again = false) {
+    const cover = ids.some(isCover);
+    if (cover && !dy) return; // no Undo step for nothing
+    set((m) => (m.cabinet ? { ...m, cabinet: cover ? moveCovers(m.cabinet, ids, dy) : moveDoorParts(m.cabinet, ids, dx, dy) } : m), again);
+  }
   function remove() {
-    set((m) => (m.cabinet ? { ...m, cabinet: removeDoorParts(m.cabinet, selected) } : m));
+    set((m) => (m.cabinet ? { ...m, cabinet: removeCovers(removeDoorParts(m.cabinet, selected), selected) } : m));
     select([]);
   }
 
@@ -88,11 +120,11 @@ export function useDoorParts({ model, library, set, setWithPart, show, onShow }:
   }
 
   /** Choose it, and make sure that people see it. */
-  function find(id: string) {
+  function find(id: string, on = cabinet) {
     select([id]);
-    const on = parts?.find((p) => p.id === id)?.on;
-    if (on && !inSight(on)) onShow("all");
+    const view = on?.parts?.find((p) => p.id === id)?.on ?? coversOf(on ?? {}).find((o) => o.id === id)?.side;
+    if (view && !inSight(view)) onShow("all");
   }
 
-  return { selected, select, own, setOwn, add, copy, move, onKey, find };
+  return { selected, select, own, setOwn, add, copy, addToSide, count, room, move, onKey, find };
 }

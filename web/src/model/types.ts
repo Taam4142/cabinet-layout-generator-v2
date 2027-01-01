@@ -197,8 +197,6 @@ export interface CabinetGeometry {
   panel: Rect;
   /** Nuts and screws that hold it: the middle of each, from the top left corner of the panel. */
   nuts: { x_mm: number; y_mm: number; d_mm: number }[];
-  /** Where a fan or a filter can sit on a side, without door, roof and base; x counts from the front. */
-  side_area?: Rect;
   /** What the maker has drawn already, a fan for example: to be counted, not drawn again. */
   drawn?: { description: string; qty: number }[];
 }
@@ -242,13 +240,25 @@ export interface DoorPart {
   model?: string;
   /** What a meter shows: V, A, Hz … */
   unit?: string;
+  /** Of a lamp or a button, for the parts list. The drawing has no colours. */
+  colour?: string;
   /** Which part of the library ("own"). */
   lib_key?: string;
+}
+/** A fan or a filter on a side of the cabinet. What people see of it from outside is its cover (covers.ts). */
+export interface Cover {
+  side: "left" | "right";
+  inch: 4 | 6;
+  /** Its middle, mm from the top of the cabinet. Left and right it is always in the middle of the side. */
+  y_mm: number;
 }
 export interface LayoutCabinet extends CabinetOptions {
   drawing: Cabinet;
   /** On its doors, in the order in which they are drawn. */
   parts?: DoorPart[];
+  /** On its sides, up to two of each. */
+  fans?: Cover[];
+  filters?: Cover[];
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */

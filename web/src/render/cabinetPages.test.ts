@@ -109,6 +109,18 @@ describe("the two sheets", () => {
     expect(first).toMatch(/transform="rotate\(-90 [\d.]+ [\d.]+\)">901</);
   });
 
+  it("fans and filters are only on the first one, and nothing else of it changes", () => {
+    const m = layout((c) => { c.geometry.body.depth_mm = 600; }); // so deep that the longer title needs no more room
+    const on = (options: Partial<InCabinet["cabinet"]>) => pages({ ...m, cabinet: { ...m.cabinet, ...options } });
+    const plain = on({}), fan = on({ fans: [{ side: "right", inch: 4, y_mm: 225 }] }), both = on({ fans: [{ side: "right", inch: 4, y_mm: 225 }], filters: [{ side: "left", inch: 4, y_mm: 700 }] });
+    expect([fan.svgs[1], both.svgs[1]]).toEqual([plain.svgs[1], plain.svgs[1]]);
+    expect([fan, both].map((p) => texts(p.svgs[0]).filter((t) => / in\.|SIDE/.test(t)).sort())).toEqual([["FAN 4 in.", "SIDE VIEW, RIGHT"], ["FAN 4 in.", "FILTER 4 in.", "SIDE VIEW, LEFT", "SIDE VIEW, RIGHT"]]);
+    const added = fan.svgs[0].replace(/<rect [^>]*width="150" height="150" fill="#fff"\/><path [^>]*\/><text [^>]*>FAN 4 in\.<\/text>/, "").replace("SIDE VIEW, RIGHT", "SIDE VIEW");
+    expect(added).toBe(plain.svgs[0]);
+    const line = /width="150" height="150" fill="#fff"\/><path [^>]*stroke-width="([\d.]+)"/.exec(fan.svgs[0])![1];
+    expect(Number(line)).toBeCloseTo(0.16 * fan.scales[0], 3); // as strong as the lines of the front, not as thin as those of a side
+  });
+
   it("panel only is as ever: no nuts, no cabinet", () => {
     const m = layout(), { cabinet: _, ...without } = m;
     expect(composePageSvg(m, LIB, "A3")).toEqual(composePageSvg(without, LIB, "A3"));

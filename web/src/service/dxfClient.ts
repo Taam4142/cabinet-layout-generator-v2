@@ -7,6 +7,7 @@
  * slow — callers surface a "waking service…" state.
  */
 import type { CabinetDrawing } from "../model/cabinetFinder";
+import { isSide } from "../model/cabinetSides";
 import type { LayoutModel, Library } from "../model/types";
 import { accessToken } from "../lib/supabaseClient";
 import { buildBom, itemNo } from "../model/bom";
@@ -134,7 +135,9 @@ export async function exportDxf(model: LayoutModel, library: Library, scale: Dxf
   }).catch((e: Plain) => { throw new Plain(withPartName(e.message, library)); });
   const blob = await res.blob();
   // an older service draws only what it knows, and says nothing about the rest. The names are those in service/dxf_in_cabinet.py
-  const file = cabinet ? await blob.text() : "", missing = !cabinet ? "" : !file.includes("CABINET_FRONT") ? "the cabinet" : cabinet.views.some((v) => v.door) && !file.includes("DOOR_PARTS") ? "the parts on the doors" : "";
+  const file = cabinet ? await blob.text() : "", has = (side: boolean) => !!cabinet?.views.some((v) => v.door && isSide(v.view) === side);
+  const missing = ([[!!cabinet, "CABINET_FRONT", "the cabinet"], [has(false), "DOOR_PARTS", "the parts on the doors"], [has(true), "SIDE_PARTS", "the fans and filters"]] as const)
+    .find(([there, name]) => there && !file.includes(name))?.[2];
   if (missing) throw new Plain(`The DXF service can't draw ${missing} yet: its new version is still starting. Try again in a few minutes.`);
   triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);
 }

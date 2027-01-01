@@ -87,7 +87,9 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
   mouse moves handle and master key lock (admins, RISK_REVIEW R6-40). Since 2027-01-01 the options of step 5c stand there, too, instead of in a window.
 - ✅ **Step 9, parts on the doors** — DONE (2027-01-01), before step 8: HMI, name plate, lamps, buttons, selectors, meters and parts of the library on the front door, on a
   second door behind its glass, or beside the panel; on the screen, on paper and in the DXF (admins, RISK_REVIEW R6-41). The parts list doesn't count them yet (step 11).
-- Next: fans and filters (step 8). Each step can go live alone.
+- ✅ **Step 8, fans and filters** — DONE (2027-01-01): none, one or two of each on the sides of the cabinet, 4 or 6 inch, moved with the mouse or typed; on the screen, on paper and
+  in the DXF (admins, RISK_REVIEW R6-42). The parts list doesn't count them yet (step 11).
+- Next: the lines of text on the sheet (step 10), then the parts list with the cabinet (step 11). Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 
