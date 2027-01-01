@@ -22,8 +22,9 @@ const TOUCH = 0.05;
 /**
  * As long as nobody typed it: so far behind the door such a part usually reaches. Estimates, and they are called so wherever they
  * count. Lamps and switches of 22 mm: IDEC YW 42 to 46 mm with up to three contacts (66 with four), TEND TS2 45, LA38 about 53.
+ * A digital power meter of 96 × 96: Schneider PM2230 61.6.
  */
-export const USUAL_DEPTH: Partial<Record<DoorKind, number>> = { hmi: 60, lamp: 60, button: 60, selector: 60, meter: 100 };
+export const USUAL_DEPTH: Partial<Record<DoorKind, number>> = { hmi: 60, lamp: 60, button: 60, selector: 60, meter: 62 };
 /** The same for what is behind the cover of a fan or filter: so wide and high, and so far into the cabinet. Fans of 120 × 120 × 38 and
  *  172 × 150 × 51 mm are the usual ones; filters have holes of 124 and 224 mm. */
 export const COVER_BODY: Record<CoverKind, Record<Cover["inch"], { size: number; depth: number }>> = {

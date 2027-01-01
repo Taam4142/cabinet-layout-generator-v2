@@ -40,8 +40,12 @@ const ring = circle(0, 0, RING / 2);
 export const PILOT = `${ring}M-10.25 -10.25L10.25 10.25M10.25 -10.25L-10.25 10.25`;
 export const BUTTON = ring + circle(0, 0, 9.5);
 export const SELECTOR = `${ring}M-10.41 -8.58L-4.51 -12.71L10.41 8.58L4.51 12.71Z`;
-/** A meter of 96 × 96: its scale, the needle and the line below it. The letter goes at the lower left. */
-export const METER = "M-34 2A46 46 0 0 1 0 -13.02A46 46 0 0 1 34 2M8 30L22 -18M-40 34L40 34", METER_SIZE = 96;
+/** A digit with all its bars, like an 8. */
+const digit = (x: number, y: number, w: number, h: number): string => `M${x} ${y + h / 2}L${x} ${y}L${x + w} ${y}L${x + w} ${y + h}L${x} ${y + h}L${x} ${y + h / 2}L${x + w} ${y + h / 2}`;
+/** A digital power meter of 96 × 96 (the engineer, 2027-01-01: a scale with a needle looked like an analog one): a display with two rows of
+ *  digits, and four buttons below it. Its unit goes into the display, right of the digits: around there, and so wide can it be. */
+export const METER = rect(-38, -38, 76, 56) + [-31, -6].flatMap((y) => [-31, -15, 1].map((x) => digit(x, y, 10, 17))).join("") + [-36, -16, 4, 24].map((x) => rect(x, 28, 12, 7)).join("");
+export const METER_SIZE = 96, METER_UNIT = { x: 25, y: -10, w: 22 };
 
 export interface Lamp { name: string; length: number; high: number; watt: number }
 /** T8 with 8 W is the 600 mm size: 588.5 to 603 mm, with its holders 600. It has to lie in the cabinet, so not below 630 mm.

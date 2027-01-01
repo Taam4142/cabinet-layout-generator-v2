@@ -158,8 +158,8 @@ describe("the DXF of a panel in its cabinet", () => {
     for (const options of [{}, ALL]) {
       const m = layout({ ...options, parts: PARTS }), { views, sheets: [{ n }] } = dxf(m, GLASS), [first] = composeCabinetPages(m, LIB, GLASS, "A3").svgs;
       const groups = first.split(/(?=<g transform="translate\([-\d. ]+\) scale)/).slice(1);
-      // front: plate, lamp and their 3 lines, and behind the glass all but the red box, with 6 texts. The V of the meter is beside the glass
-      expect(views.map((v) => v.door?.length ?? 0)).toEqual([5 + 5 + 6, 6 + 7, 1, 0]);
+      // front: plate, lamp and their 3 lines, and behind the glass all but the red box, with 7 texts
+      expect(views.map((v) => v.door?.length ?? 0)).toEqual([5 + 5 + 7, 6 + 7, 1, 0]);
       views.forEach((v, i) => {
         for (const p of v.door ?? []) {
           if ("text" in p) expect(groups[i]).toMatch(new RegExp(`<text x="${p.x}" y="${p.y}" font-size="${p.em}" text-anchor="middle"${p.bold ? ' font-weight="bold"' : ""} data-layer="TEXT">${p.text}</text>`));

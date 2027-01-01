@@ -35,7 +35,7 @@ export const usualDoor = (kind: DoorKind, { geometry: { views } }: Cabinet): Doo
 const NEW: Record<DoorKind, { tag: string; size: Size; at: number }> = {
   hmi: { tag: "HMI01", size: HMIS[0].front, at: 0.3 }, plate: { tag: "NP1", size: { w: 200, h: 40 }, at: 0.134 },
   lamp: { tag: "H1", size: { w: RING, h: RING }, at: 0.36 }, button: { tag: "PB1", size: { w: RING, h: RING }, at: 0.45 },
-  selector: { tag: "S1", size: { w: RING, h: RING }, at: 0.45 }, meter: { tag: "V1", size: { w: METER_SIZE, h: METER_SIZE }, at: 0.25 },
+  selector: { tag: "S1", size: { w: RING, h: RING }, at: 0.45 }, meter: { tag: "DPM01", size: { w: METER_SIZE, h: METER_SIZE }, at: 0.25 },
   own: { tag: "", size: { w: 60, h: 60 }, at: 0.3 },
 };
 
@@ -136,7 +136,7 @@ export function addDoorPart(c: LayoutCabinet, library: Library, on: Door, what: 
   const like = alike.find((p) => p.id === near) ?? alike[alike.length - 1];
   const part: DoorPart = {
     id, on, x_mm: rounded(wide / 2), y_mm: Math.round((at * high) / 5) * 5, width_mm: usual.w, height_mm: usual.h, text: "",
-    ...(what.kind === "hmi" && { brand: HMIS[0].brand, model: HMIS[0].model }), ...(what.kind === "meter" && { unit: "V" }), ...what,
+    ...(what.kind === "hmi" && { brand: HMIS[0].brand, model: HMIS[0].model }), ...what,
     tag: freeTag(what.tag ?? tag, [...taken, ...partsOf(c).map((p) => p.tag)]),
   };
   if (part.kind === "own") { const { w, h } = doorSize(part, library); Object.assign(part, { width_mm: w, height_mm: h }); }

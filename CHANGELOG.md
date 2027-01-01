@@ -10,6 +10,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Changed — the meter on a door looks like a digital one (only admins see it for now)
+- A display with two rows of digits and four buttons below it, in place of a scale with a needle. On the screen, in PDF, PNG, SVG and DXF, also in projects that have a meter already.
+- Its unit stands in the display. A new one starts without a unit, because a power meter shows many.
+- A new one gets the tag DPM01 (digital power meter), the next one DPM02. Meters that are there keep theirs.
+- In the depth check a meter starts with 62 mm behind the door (an estimate after a usual power meter of 96 × 96 mm), no longer with 100.
+
 ### Added — is there room between the doors and the plate? (needs one re-run of `supabase/schema.sql`)
 - **A part of the library has a depth:** how far it stands out from the plate, with its rail. Type it when you upload a part, or later with ✎. Empty means: nobody knows it yet.
 - **In the tab Cabinet** (only admins see it for now) **the side views show every part as a simple box:** parts and wire ducts on the plate, parts on the doors, fans and filters. Green

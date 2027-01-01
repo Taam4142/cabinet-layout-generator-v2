@@ -56,7 +56,7 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
       {item?.source === "rect" && item.custom && <CustomPartFields item={item} editPart={editPart} />}
       <Field label="Tag" value={p.tag} onChange={(v) => patch(p.id, { tag: v })} />
       {!plate && <Field label="Text under it" value={p.text} placeholder={p.tag} onChange={(v) => patch(p.id, { text: v })} />}
-      {p.kind === "meter" && <Field label="Unit" value={p.unit ?? ""} onChange={(v) => patch(p.id, { unit: v })} />}
+      {p.kind === "meter" && <Field label="Unit" value={p.unit ?? ""} placeholder="none" onChange={(v) => patch(p.id, { unit: v })} />}
       {colours && (
         <Row label="Colour">
           <select aria-label="Colour" title="For the parts list. The drawing has no colours" value={p.colour ?? ""} onChange={(e) => patch(p.id, { colour: e.target.value || undefined })}>
