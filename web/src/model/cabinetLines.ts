@@ -2,7 +2,7 @@
  * The lines of a cabinet drawing (pure). One line is SVG path data as the DXF service writes it (service/dxf_cabinet.py):
  * M, L, Z and A, absolute, y down. An A is a part of a circle and never more than a quarter of it.
  */
-import type { Box, Point } from "./geometry";
+import type { Box, Point, Size } from "./geometry";
 
 export interface Line {
   d: string;
@@ -98,6 +98,19 @@ export function mirrorLine(d: string, width: number): string {
 
 /** The lines of a picture. None of one that this app didn't write: it can't be read. */
 export const readLines = (picture: string): Line[] => (/^[MLAZ\d\s.-]*$/.test(picture) ? picture.match(/M[^M]+/g) ?? [] : []).map(readLine);
+
+/** An upright line at x = `at`, or a flat one at y = `at`. */
+export interface Edge { at: number; from: number; to: number }
+/** The straight parts of lines, longer than this: upright and flat ones. */
+export function straight(lines: readonly Line[], long: Size): { upright: Edge[]; flat: Edge[] } {
+  const upright: Edge[] = [], flat: Edge[] = [];
+  for (const { points } of lines) for (const [i, b] of points.slice(1).entries()) {
+    const a = points[i];
+    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) > long.h) upright.push({ at: a.x, from: Math.min(a.y, b.y), to: Math.max(a.y, b.y) });
+    if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > long.w) flat.push({ at: a.y, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x) });
+  }
+  return { upright, flat };
+}
 
 /**
  * What a drawing covers, as one area: in every row from its first line to its last one. The ends of a row are measured at its top

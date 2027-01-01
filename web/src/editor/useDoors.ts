@@ -1,20 +1,23 @@
 /**
- * The parts on the doors in the drawing: what is where, and how people choose and move it with mouse, pen or finger. A click
- * chooses a part, with Shift or Ctrl one more; a click beside them chooses nothing. What is dragged goes with the mouse, and other
- * parts, holes and the middle of the door hold it. A finger has to choose a part first: else it moves the drawing.
+ * The parts on the doors in the drawing, and the fans and filters on the sides: what is where, and how people choose and move it with
+ * mouse, pen or finger. A click chooses a part, with Shift or Ctrl one more; a click beside them chooses nothing. What is dragged goes
+ * with the mouse, and other parts, holes and the middle of the door hold it. A fan goes only up and down. A finger has to choose a
+ * part first: else it moves the drawing.
  */
 import { useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { readLines } from "../model/cabinetLines";
 import { makersPictures } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
+import { isSide, type SideAreas } from "../model/cabinetSides";
+import { coverBox, coverIssues, coverRange, drawnCovers, moveCovers, type CoverKind } from "../model/covers";
 import { glassOf, holeOf, holesIn } from "../model/doorHoles";
 import { doorBox, doorOverlaps, DOORS, doorsOf, KIND_NAME, moveDoorParts, snapDoorParts, type Door, type Dragged, type DoorSnap, type NewDoorPart } from "../model/doorParts";
-import type { Point } from "../model/geometry";
-import type { CabinetPictures, Library } from "../model/types";
-import type { ScreenView } from "../render/cabinetScreen";
-import { doorPieces } from "../render/doorDrawing";
+import type { Box, Point } from "../model/geometry";
+import type { CabinetPictures, CabinetView, Cover, Library } from "../model/types";
+import { dragTo, type ScreenView } from "../render/cabinetScreen";
+import { coverPieces, doorPieces } from "../render/doorDrawing";
 
-/** What a part at the left side has with it when somebody drags it: a NewDoorPart as JSON. */
+/** What a part at the left side has with it when somebody drags it: a NewDoorPart as JSON, or `{ kind }` of a fan or a filter. */
 export const DOOR_PART = "text/door-part";
 
 /** What people can do with the parts. */
@@ -24,6 +27,8 @@ export interface DoorEditing {
   onMove: (ids: readonly string[], dx: number, dy: number) => void;
   /** Something from the left side was let go there. */
   onDrop: (what: NewDoorPart, on: Door, at: Point, near: Pick<Dragged, "reach" | "step">) => void;
+  /** The same for a fan or a filter. */
+  onDropCover: (kind: CoverKind, at: Pick<Cover, "side" | "y_mm">) => void;
   /** Other things hold a part that comes near. */
   align: boolean;
 }
@@ -34,6 +39,8 @@ interface Around {
   views: readonly ScreenView[];
   /** The cabinet as it is stored. */
   pictures: CabinetPictures;
+  /** Where there is room on its sides. */
+  areas: SideAreas;
   /** Where each view is, in mm. */
   places: readonly Point[];
   /** null = people can only look at the parts. */
@@ -45,17 +52,29 @@ interface Around {
 
 interface Press { id: number; mm: Point; px: Point; part: string | null; more: boolean; moves: boolean; far: boolean }
 
-export function useDoors({ model: { cabinet, plate }, library, views, pictures, places, edit, pxPerMm, at }: Around) {
+/** What the mouse has: in which view and where it is now, the same in words, and the lines that hold it. */
+export interface Held extends Pick<DoorSnap, "x" | "y"> { on: CabinetView; box: Box; says: string }
+
+const number = (mm: number): number => +mm.toFixed(1);
+
+export function useDoors({ model: { cabinet, plate }, library, views, pictures, areas, places, edit, pxPerMm, at }: Around) {
   const press = useRef<Press | null>(null);
   const [drag, setDrag] = useState<(Pick<Dragged, "ids" | "held" | "holes"> & DoorSnap) | null>(null);
   const near = { reach: edit?.align ? 6 / pxPerMm : 0, step: pxPerMm >= 2 ? 1 : 5 }; // 6 px; finer steps where people see them
 
   // what is dragged is drawn where it is now
-  const now = drag ? moveDoorParts(cabinet, drag.ids, drag.dx, drag.dy) : cabinet, n = views[0]?.n ?? 1;
+  const now = drag ? moveCovers(moveDoorParts(cabinet, drag.ids, drag.dx, drag.dy), drag.ids, drag.dy) : cabinet, n = views[0]?.n ?? 1;
   const front = views.find((v) => v.view === "front")?.lines ?? "", { body } = cabinet.drawing.geometry, glass = useMemo(() => glassOf(readLines(front), body), [front, body]);
-  const pieces = useMemo(() => doorPieces(now, library, glass, n), [now, library, glass, n]);
-  const over = useMemo(() => doorOverlaps(now, library), [now, library]);
-  const held = drag && now.parts?.find((p) => p.id === drag.held);
+  const pieces = useMemo(() => ({ ...doorPieces(now, library, glass, n), ...coverPieces(now, areas, n) }), [now, library, glass, areas, n]);
+  const wrong = useMemo(() => new Set([...doorOverlaps(now, library), ...coverIssues(now, areas).flatMap((i) => i.refs)]), [now, library, areas]);
+
+  function holds(): Held | null {
+    const part = drag && now.parts?.find((p) => p.id === drag.held), cover = drag && drawnCovers(now).find((o) => o.id === drag.held);
+    if (cover) return { on: cover.side, box: coverBox(cover, areas), says: `${number(cover.y_mm)} mm from the top` };
+    if (!part || !DOORS.includes(part.on)) return null;
+    const box = doorBox(part, library), { x, y } = part.kind === "plate" ? box : { x: part.x_mm, y: part.y_mm }; // people know a name plate by its corner
+    return { on: part.on, box, says: `X ${number(x)}, Y ${number(y)}`, x: drag.x, y: drag.y };
+  }
 
   const cancel = () => { press.current = null; setDrag(null); };
   /** true = it is about a part: the drawing stays where it is. */
@@ -74,7 +93,13 @@ export function useDoors({ model: { cabinet, plate }, library, views, pictures, 
     const { mm, px } = at(e);
     if (!p.far && Math.hypot(px.x - p.px.x, px.y - p.px.y) < (e.pointerType === "touch" ? 8 : 3)) return p.moves;
     p.far = true;
-    const part = p.moves ? cabinet.parts?.find((o) => o.id === p.part) : undefined;
+    const part = p.moves ? cabinet.parts?.find((o) => o.id === p.part) : undefined, cover = p.moves ? drawnCovers(cabinet).find((o) => o.id === p.part) : undefined;
+    if (cover) {
+      // one on the other side that is about as high holds it
+      const range = coverRange(cover.mm, areas[cover.side]), to = cover.y_mm + mm.y - p.mm.y, far = (y: number) => Math.abs(y - to);
+      const like = edit.align ? drawnCovers(cabinet).filter((o) => o.side !== cover.side).map((o) => o.y_mm).sort((a, b) => far(a) - far(b))[0] : undefined;
+      setDrag({ ids: [cover.id], held: cover.id, holes: [], dx: 0, dy: range ? dragTo({ ...range, usual: like }, to, pxPerMm) - cover.y_mm : 0 });
+    }
     if (!part) return p.moves;
     const { ids, holes } = drag ?? { ids: edit.selected.includes(part.id) ? edit.selected : [part.id], holes: edit.align ? holesIn(readLines(makersPictures({ cabinet, plate }, pictures)[part.on] ?? ""), holeOf(part)) : [] };
     setDrag({ ids, held: part.id, holes, ...snapDoorParts(cabinet, library, { ids, held: part.id, holes, ...near }, mm.x - p.mm.x, mm.y - p.mm.y) });
@@ -95,19 +120,20 @@ export function useDoors({ model: { cabinet, plate }, library, views, pictures, 
   function onDrop(e: DragEvent) {
     if (!edit || !brings(e)) return;
     e.preventDefault();
-    const { kind, lib_key } = JSON.parse(e.dataTransfer.getData(DOOR_PART)) as NewDoorPart, { mm } = at(e);
-    if (!(kind in KIND_NAME)) return; // it can come from any other page
+    const { kind, lib_key } = JSON.parse(e.dataTransfer.getData(DOOR_PART)) as NewDoorPart | { kind: CoverKind; lib_key?: undefined }, { mm } = at(e);
     views.forEach(({ view, own: { w, h } }, i) => {
-      const x = mm.x - places[i].x, y = mm.y - places[i].y, on = doorsOf(kind, cabinet.drawing).find((d) => d === view);
-      if (on && x >= 0 && y >= 0 && x <= w && y <= h) edit.onDrop({ kind, ...(lib_key && { lib_key: String(lib_key) }) }, on, { x, y }, near);
+      const x = mm.x - places[i].x, y = mm.y - places[i].y;
+      if (x < 0 || y < 0 || x > w || y > h) return;
+      if (kind === "fan" || kind === "filter") { if (isSide(view)) edit.onDropCover(kind, { side: view, y_mm: y }); return; }
+      const on = kind in KIND_NAME && doorsOf(kind, cabinet.drawing).find((d) => d === view); // it can come from any other page
+      if (on) edit.onDrop({ kind, ...(lib_key && { lib_key: String(lib_key) }) }, on, { x, y }, near);
     });
   }
 
   return {
-    /** What is on each door, one in front of the other, and what lies on something else. */
-    pieces, over,
-    /** What the mouse has: the part, where it is now, and the lines that hold it. */
-    held: held && DOORS.includes(held.on) ? { part: held, box: doorBox(held, library), x: drag.x, y: drag.y } : null,
+    /** What is on each door and each side, one in front of the other, and what lies on something else or beside its side. */
+    pieces, wrong,
+    held: holds(),
     down, move, up, cancel, onDragOver, onDrop,
   };
 }

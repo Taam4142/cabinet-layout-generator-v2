@@ -3,10 +3,13 @@
  * only what this says, so the scale and the places can't differ between two files.
  */
 import { VIEWS, bodyIn } from "./cabinet";
-import { panelPlace, type PanelSize } from "./cabinetPanel";
+import { panelPlace, type PanelSize, type PlateIn } from "./cabinetPanel";
+import { bothViews, isSide, SIDES, type Side, type SideAreas } from "./cabinetSides";
+import { drawnCovers, type SideRoom } from "./covers";
+import { lettersHigh } from "./doorLetters";
 import type { Box } from "./geometry";
 import { A3_AREA, widthEm, type SheetLine, type SheetText } from "./sheet";
-import type { Cabinet, CabinetGeometry, CabinetView } from "./types";
+import type { Cabinet, CabinetView, LayoutCabinet } from "./types";
 
 /** 1:n, only these (engineer, 2026-12-28)… */
 const SCALES = [2, 5, 8, 10, 15, 20];
@@ -22,8 +25,15 @@ export const VIEW_TITLE: Record<CabinetView, string> = {
   front: "FRONT VIEW", door2: "INNER VIEW", inner: "PLATE VIEW", left: "SIDE VIEW", right: "SIDE VIEW",
 };
 
-/** The one side that is on the sheet: the maker draws the other one as its mirror image. */
-export const sheetSide = ({ left, right }: CabinetGeometry["views"]): "left" | "right" => (left && !right ? "left" : "right");
+/** The sides that have a fan or a filter. */
+export const coveredSides = (c: LayoutCabinet): Side[] => SIDES.filter((s) => drawnCovers(c).some((o) => o.side === s));
+/** The sides on the sheet: those, or one empty side, as the maker drew it. */
+export function sheetSides(c: LayoutCabinet): Side[] {
+  const sides = coveredSides(c), { left, right } = c.drawing.geometry.views;
+  return sides.length ? sides : [left && !right ? "left" : "right"];
+}
+/** …and then people have to know which side it is. */
+export const sideTitle = (side: Side): string => `${VIEW_TITLE[side]}, ${side.toUpperCase()}`;
 
 /** How far a view reaches, from the top left corner of the cabinet itself: that, what the maker drew, and inside the panel of the layout. */
 export function extent(view: CabinetView, cabinet: Cabinet, panel: PanelSize): { left: number; right: number; top: number; bottom: number } {
@@ -55,18 +65,19 @@ export interface CabinetSheet {
 
 /**
  * `area` = the room for it on the paper, `k` = how large the paper is compared with A3, `note` = a line under the inside.
- * Front, second door if there is one, inside, and one side. A view that the maker didn't draw is a plain outline.
+ * Front, second door if there is one, inside, and the sides. A view that the maker didn't draw is a plain outline.
  */
-export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: number, note = ""): CabinetSheet {
-  const { views, body } = cabinet.geometry, side = sheetSide(views);
-  const shown = VIEWS.filter((v) => v === "front" || v === "inner" || v === side || (v === "door2" && views.door2))
-    .map((view) => ({ view, own: bodyIn(view, body), ...extent(view, cabinet, panel) }));
+export function cabinetSheet(layout: LayoutCabinet, panel: PanelSize, area: Box, k: number, note = ""): CabinetSheet {
+  const { geometry } = layout.drawing, { body } = geometry, views = bothViews(geometry), cabinet = { ...layout.drawing, geometry: { ...geometry, views } };
+  const sides = sheetSides(layout), named = coveredSides(layout).length > 0, last = sides[sides.length - 1];
+  const shown = VIEWS.filter((v) => v === "front" || v === "inner" || (v === "door2" && views.door2) || (isSide(v) && sides.includes(v)))
+    .map((view) => ({ view, title: isSide(view) && named ? sideTitle(view) : VIEW_TITLE[view], own: bodyIn(view, body), ...extent(view, cabinet, panel) }));
   const top = Math.min(...shown.map((s) => s.top)), bottom = Math.max(...shown.map((s) => s.bottom)), gaps = shown.length - 1;
 
   /** From the middle of the cabinet to both ends of a view, on the paper. Its title can be wider than the view. */
-  const reach = ({ view, own, left, right }: (typeof shown)[number], n: number) => {
-    const mid = own.width_mm / 2, title = (widthEm(VIEW_TITLE[view]) * TITLE_EM * k) / 2;
-    return { left: Math.max((mid - left) / n + (view === "front" ? LEFT * k : 0), title), right: Math.max((right - mid) / n, title) };
+  const reach = ({ view, title, own, left, right }: (typeof shown)[number], n: number) => {
+    const mid = own.width_mm / 2, half = (widthEm(title) * TITLE_EM * k) / 2;
+    return { left: Math.max((mid - left) / n + (view === "front" ? LEFT * k : 0), half), right: Math.max((right - mid) / n, half) };
   };
   const wide = (n: number) => shown.map((s) => reach(s, n)).reduce((sum, r) => sum + r.left + r.right, 0);
   const n = sheetScale((m) => wide(m) + gaps * SMALLEST_GAP * k <= area.w && (bottom - top) / m + BELOW * k <= area.h);
@@ -95,9 +106,9 @@ export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: n
   for (const s of shown) {
     const r = reach(s, n), mid = end + r.left, x = mid - s.own.width_mm / 2 / n, right = x + s.own.width_mm / n, foot = y + body.height_mm / n;
     sheet.views.push({ view: s.view, x, y });
-    sheet.texts.push({ x: mid, y: under + TITLE_AT * k, text: VIEW_TITLE[s.view], h: TITLE_EM * k, anchor: "middle", bold: true });
+    sheet.texts.push({ x: mid, y: under + TITLE_AT * k, text: s.title, h: TITLE_EM * k, anchor: "middle", bold: true });
     if (s.view === "front") size(body.height_mm, y, foot, x, x + s.left / n - SIZE_AT * k, true);
-    if (s.view === "front" || s.view === side) size(s.own.width_mm, x, right, foot, under + SIZE_AT * k);
+    if (s.view === "front" || s.view === last) size(s.own.width_mm, x, right, foot, under + SIZE_AT * k);
     if (s.view === "inner" && note) {
       const room = r.left + r.right + 2 * (gap - 2 * k);
       sheet.texts.push({ x: mid, y: under + NOTE_AT * k, text: note, h: Math.min(NOTE_EM * k, room / widthEm(note)), anchor: "middle" });
@@ -108,4 +119,6 @@ export function cabinetSheet(cabinet: Cabinet, panel: PanelSize, area: Box, k: n
 }
 
 /** 1:n on A3. Letters that belong to the drawing are as large as they have to be there. */
-export const scaleOnA3 = (cabinet: Cabinet, panel: PanelSize): number => cabinetSheet(cabinet, panel, A3_AREA, 1).n;
+export const scaleOnA3 = ({ cabinet, plate }: PlateIn): number => cabinetSheet(cabinet, plate, A3_AREA, 1).n;
+/** What a fan or a filter needs to find its place. */
+export const sideRoom = (layout: PlateIn, areas: SideAreas): SideRoom => ({ areas, air: lettersHigh(scaleOnA3(layout)) });

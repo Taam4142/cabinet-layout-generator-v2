@@ -10,6 +10,21 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — fans and filters on the sides of the cabinet (only admins see it for now)
+In the tab Cabinet. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
+- **None, one or two of each.** Choose how many at the right side, or click or drag **Fan** and **Filter** from the left side. Each one has its side, its size and its height.
+- **4 inch (150 × 150 mm) or 6 inch (255 × 255 mm).** A size that doesn't fit behind the door is grey. A cabinet whose sides are too narrow for both says so.
+- **They know where they belong.** The first fan goes to the top of the right side, the first filter to the bottom of the left side, a second one to the other side, and always to the
+  middle of the side. The app finds in the lines of the maker where the side begins behind the door.
+- **The mouse moves them up and down** in steps of 5 mm, and they stop at the roof and at the base. Or type the height, or use the arrow keys.
+- **Not on top of each other.** One that you put on a side goes below what is in its way. What you type stays as you typed it, and the list on the right side says what lies on
+  something else or beyond the side.
+- **The sheet shows every side that has one**, called SIDE VIEW, LEFT or SIDE VIEW, RIGHT. The side that the maker didn't draw is the mirror image. Above each one stands what it is, for
+  example FAN 6 in. Without fans and filters the sheet is as before.
+- **In the DXF** they have their own layer, `SIDE_PARTS`.
+- On another cabinet they stay at their share of the height, so a filter at the bottom stays at the bottom.
+- The parts list (BOM) doesn't count them yet.
+
 ### Added — parts on the doors of the cabinet (only admins see it for now)
 In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
 - **HMI.** Choose brand and model, and the app knows the size: 41 panels of Samkoon, Siemens, Mitsubishi and IDEC, out of the makers' documents. For another one you

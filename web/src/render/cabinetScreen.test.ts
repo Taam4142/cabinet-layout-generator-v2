@@ -62,6 +62,15 @@ describe("the views on the screen", () => {
     expect(views("sides", layout(), { ...PICTURES, right: "M0 0H250V901H0Z" }).map((v) => v.lines)).toEqual([rect(0, 0, 250, 901), "M0 0H250V901H0Z"]);
   });
 
+  it("a side with a fan or a filter is on the sheet, so it isn't pale", () => {
+    const on = (side: "left" | "right") => ({ side, inch: 4 as const, y_mm: 300 }), pale = (options: Omit<InCabinet["cabinet"], "drawing">) => views("sides", layout(options)).map((v) => v.pale);
+    expect([pale({}), pale({ fans: [on("right")] }), pale({ filters: [on("left")] }), pale({ fans: [on("left")], filters: [on("right")] })]).toEqual([[true, false], [true, false], [false, true], [false, false]]);
+    const both = views("all", layout({ fans: [on("left"), on("right")] })), { texts } = signs(both, arrange(both, DESK), 1);
+    expect(texts.map((t) => t.text).filter((t) => /SIDE|250|Not/.test(t))).toEqual(["SIDE VIEW, LEFT", "SIDE VIEW, RIGHT", "250"]); // the depth once, as on the sheet
+    const left = views("all", layout({ fans: [on("left")] }));
+    expect(signs(left, arrange(left, DESK), 1).texts.map((t) => t.text).filter((t) => /SIDE|250|Not/.test(t))).toEqual(["SIDE VIEW, LEFT", "250", "SIDE VIEW, RIGHT", "Not printed"]);
+  });
+
   it("white is what the lines go around, also a roof that sticks out", () => {
     const [front] = views("front");
     expect(boxOf(front.ground)).toEqual([-10, -20, 620, 921]);
@@ -220,6 +229,8 @@ describe("a thing that is moved", () => {
     expect([445, 455].map((y) => dragTo({ ...thing, usual: 452 }, y, 1))).toEqual([445, 452]);
     expect([435, 468].map((y) => dragTo({ ...thing, usual: 452 }, y, 0.3))).toEqual([452, 452]);
     expect(dragTo({ ...thing, usual: 452 }, 455, 4)).toBe(455);
+    expect([451, 454].map((y) => dragTo({ from: 27.5, to: 797 }, y, 1))).toEqual([450, 455]); // without one only the steps count
+    expect([dragTo({ ...thing, usual: 20 }, 18, 1), dragTo({ ...thing, usual: 800 }, 802, 1)], "a place where it can't be holds nothing").toEqual([28, 797]);
   });
 });
 

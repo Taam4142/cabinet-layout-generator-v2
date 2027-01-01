@@ -43,6 +43,10 @@ const below = ({ box }: Labelled): number => box.y + box.h;
 /** So much room do so many lines need under a part. */
 export const lettersHigh = (mm: number, lines = 1): number => (lines ? (2 * AIR + EM * (ARIAL_CAP_PER_EM + (lines - 1) * NEXT_LINE)) * mm : 0);
 
+/** One line above or below something, as large as the others. */
+export const lettersAbove = (text: string, box: Box, mm: number): Letters => ({ text, em: EM * mm, y: box.y - AIR * mm });
+export const lettersBelow = (text: string, box: Box, mm: number): Letters => ({ text, em: EM * mm, y: box.y + box.h + (AIR + EM * ARIAL_CAP_PER_EM) * mm });
+
 /** So wide can the text under a part be: less when the others are near. */
 function roomFor(me: Labelled, all: readonly Labelled[], width: number, mm: number): number {
   const middle = me.box.x + me.box.w / 2, top = below(me), foot = top + lettersHigh(mm) - AIR * mm; // of the first line

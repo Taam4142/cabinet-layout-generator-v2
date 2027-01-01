@@ -2,15 +2,16 @@
  * The drawing area of the tab "Cabinet": the cabinet from the front, its second door, the inside with the panel, and both sides.
  * The panel is changed in its own tab, here it is one picture. The lines are path data that readPictures has checked, so
  * nothing out of a file can run here. Wheel, mouse and fingers move and zoom it as on a shared page (share/usePanZoom). The
- * mouse can also move the handle and the master key lock, and the parts on the doors (useDoors.ts).
+ * mouse can also move the handle and the master key lock, the parts on the doors, and fans and filters (useDoors.ts).
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { VIEW_NAME } from "../model/cabinet";
 import type { Movable } from "../model/cabinetOptions";
 import { inCabinet, nutsBehind, type InCabinet } from "../model/cabinetPanel";
+import type { SideAreas } from "../model/cabinetSides";
 import type { Box, Point, Size } from "../model/geometry";
-import type { CabinetPictures, LayoutCabinet, LayoutModel, Library } from "../model/types";
+import type { CabinetPictures, Cover, LayoutCabinet, LayoutModel, Library } from "../model/types";
 import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Show } from "../render/cabinetScreen";
 import { overPanel } from "../render/doorDrawing";
 import { usePanZoom } from "../share/usePanZoom";
@@ -30,20 +31,22 @@ interface Common {
   onZoom: (pxPerMm: number) => void;
   /** Somebody moved it there. null = only for admins. */
   onMove: ((what: Movable, y_mm: number) => void) | null;
-  /** The parts on the doors. null = only for admins. */
+  /** The parts on the doors, and the fans and filters. null = only for admins. */
   door: DoorEditing | null;
   ref: Ref<StageZoom>;
 }
 
 interface Props extends Common {
   model: LayoutModel;
+  /** Where there is room on the sides of the cabinet. null = its drawing is still on its way. */
+  areas: SideAreas | null;
   /** false = the other tab is in front. Then nothing is worked out, and the view stays as it is. */
   active: boolean;
   /** Choose a cabinet. null = only for admins. */
   onChoose: (() => void) | null;
 }
 
-export default function CabinetStage({ model, library, active, onChoose, ...rest }: Props) {
+export default function CabinetStage({ model, library, areas, active, onChoose, ...rest }: Props) {
   const [now, setNow] = useState({ model, library });
   if (active && (now.model !== model || now.library !== library)) setNow({ model, library });
   const [pictures, load] = usePictures(now.model.cabinet?.drawing.id);
@@ -56,8 +59,8 @@ export default function CabinetStage({ model, library, active, onChoose, ...rest
           <p>Choose one to see this panel inside its cabinet: front, inside and side.</p>
           {onChoose && <button type="button" onClick={onChoose}>Choose a cabinet…</button>}
         </div>
-      ) : pictures ? (
-        <Drawing key={now.model.cabinet.drawing.id} {...rest} model={now.model} library={now.library} pictures={pictures} />
+      ) : pictures && areas ? (
+        <Drawing key={now.model.cabinet.drawing.id} {...rest} model={now.model} library={now.library} pictures={pictures} areas={areas} />
       ) : (
         <div className="stage-says">
           {pictures === undefined ? <p>Loading the drawing of the cabinet…</p> : <NoAnswer onRetry={load}>The drawing of the cabinet didn't load.</NoAnswer>}
@@ -67,16 +70,18 @@ export default function CabinetStage({ model, library, active, onChoose, ...rest
   );
 }
 
-/** The cabinet without its door parts. It is the same one until something about the cabinet itself changes: its lines are many. */
-function useBare({ drawing, parts: _, ...chosen }: LayoutCabinet): LayoutCabinet {
-  const options = JSON.stringify(chosen);
+/** The cabinet without its door parts, and without the heights of its fans and filters. It is the same one until something about the
+ *  cabinet itself changes, or which sides are on the sheet: its lines are many. */
+function useBare({ drawing, parts: _, fans, filters, ...chosen }: LayoutCabinet): LayoutCabinet {
+  const flat = (covers?: Cover[]) => covers?.map((o) => ({ ...o, y_mm: 0 }));
+  const options = JSON.stringify({ ...chosen, fans: flat(fans), filters: flat(filters) });
   return useMemo(() => ({ drawing, ...JSON.parse(options) as object }), [drawing, options]);
 }
 
 /** What is near the mouse while it moves something: where that is now. `x`, `y` in px. */
 const Tip = ({ x, y, children }: Point & { children: ReactNode }) => <div className="tip" style={{ left: x + 10, top: y, transform: "translateY(-50%)" }}>{children}</div>;
 
-function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: Common & { model: InCabinet; pictures: CabinetPictures }) {
+function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, ref }: Common & { model: InCabinet; pictures: CabinetPictures; areas: SideAreas }) {
   const { plate } = model, cabinet = useBare(model.cabinet);
   const views = useMemo(() => screenViews({ cabinet, plate }, pictures, show), [cabinet, plate, pictures, show]);
   const nuts = useMemo(() => nutsBehind({ cabinet, plate }), [cabinet, plate]);
@@ -89,7 +94,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: 
   useImperativeHandle(ref, () => ({ zoomBy, fitAll }));
 
   const doors = useDoors({
-    model, library, views, pictures, places: content.places, edit: view && door, pxPerMm: now || 1,
+    model, library, views, pictures, areas, places: content.places, edit: view && door, pxPerMm: now || 1,
     at: (e) => { const px = at(e); return { px, mm: { x: (px.x - (view?.x ?? 0)) / now, y: (px.y - (view?.y ?? 0)) / now } }; },
   }), { held } = doors;
 
@@ -121,7 +126,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: 
   }
   /** Where a place in a view is in the window. */
   const inWindow = (i: number, x: number, y: number): Point => ({ x: view!.x + (content.places[i].x + x) * now, y: view!.y + (content.places[i].y + y) * now });
-  const heldIn = held ? views.findIndex((v) => v.view === held.part.on) : -1, corner = held?.part.kind === "plate"; // people know a name plate by its corner
+  const heldIn = held ? views.findIndex((v) => v.view === held.on) : -1;
 
   return (
     <div ref={box} tabIndex={0} className={`cabinet-drawing${zoom.dragging ? " moving" : ""}`}
@@ -177,9 +182,7 @@ function Drawing({ model, library, pictures, show, onZoom, onMove, door, ref }: 
         </Tip>
       )}
       {view && held && heldIn >= 0 && (
-        <Tip {...inWindow(heldIn, held.box.x + held.box.w, held.part.y_mm)}>
-          X {+(corner ? held.box.x : held.part.x_mm).toFixed(1)}, Y {+(corner ? held.box.y : held.part.y_mm).toFixed(1)}
-        </Tip>
+        <Tip {...inWindow(heldIn, held.box.x + held.box.w, held.box.y + held.box.h / 2)}>{held.says}</Tip>
       )}
     </div>
   );

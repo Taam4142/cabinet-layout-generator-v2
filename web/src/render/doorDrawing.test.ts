@@ -4,7 +4,7 @@ import { around, readLines } from "../model/cabinetLines";
 import { doorBox } from "../model/doorParts";
 import type { Box } from "../model/geometry";
 import type { DoorKind, DoorPart, LayoutCabinet, Library } from "../model/types";
-import { doorPieces, inOrder, overPanel, type DoorPiece } from "./doorDrawing";
+import { coverPieces, doorPieces, inOrder, overPanel, type DoorPiece } from "./doorDrawing";
 
 const LIB: Library = {
   socket: { lib_key: "socket", source: "rect", name: "Socket", width_mm: 70, height_mm: 90, band: 8 },
@@ -74,6 +74,33 @@ describe("a part on a door", () => {
     expect(red(part("own", 300, 400))[0]).toEqual(["PART", "MISSING"]);
     expect(red(part("meter", 300, 400, { width_mm: -3 }))).toEqual([["PART", "SIZE -3 X 29"], { x: 280, y: 380, w: 40, h: 40 }]);
     expect(red(part("horn" as DoorKind, 300, 400, { tag: "Z" }))[0]).toEqual(["Z", "PART", "UNKNOWN"]);
+  });
+});
+
+describe("fans and filters", () => {
+  const areas = { left: { x: 2, y: 35, w: 223, h: 840 }, right: { x: 23, y: 35, w: 223, h: 840 } };
+  const sides = (c: Partial<LayoutCabinet>, mm = 8) => coverPieces({ drawing: exampleCabinet(), ...c }, areas, mm);
+
+  it("a fan is a plain square, a filter has seven slots; both in the middle of their side", () => {
+    const { left, right, front } = sides({ fans: [{ side: "right", inch: 4, y_mm: 225 }], filters: [{ side: "left", inch: 4, y_mm: 700 }] }), [fan] = right!, [filter] = left!;
+    expect(front).toBeUndefined();
+    expect([fan.id, fan.area, filter.id, filter.area]).toEqual(["fan1", { x: 59.5, y: 150, w: 150, h: 150 }, "filter1", { x: 38.5, y: 625, w: 150, h: 150 }]);
+    expect(boxes(fan.lines)).toEqual([near(fan.area)]);
+    const [cover, ...slots] = boxes(filter.lines);
+    expect(cover).toEqual(near(filter.area));
+    expect(slots.map((s) => s.y)).toEqual([-3, -2, -1, 0, 1, 2, 3].map((i) => expect.closeTo(700 + i * 18, 1)));
+    for (const s of slots) expect(s).toEqual(near({ ...s, x: 53.5, w: 120, h: 0 }));
+    for (const p of [fan, filter]) expect(p.lines).toMatch(/^[MLAZ\d\s.-]+$/); // the DXF service can read it
+  });
+
+  it("the text says what it is, in the middle above it", () => {
+    const [fan] = sides({ fans: [{ side: "right", inch: 4, y_mm: 225 }] }).right!;
+    expect(fan.texts).toEqual([{ text: "FAN 4 in.", x: 134.5, y: expect.closeTo(142.5, 1), em: expect.closeTo(22.4, 5) }]);
+  });
+
+  it("two on one side: both are there, in the order of the list. Without any there is nothing", () => {
+    expect(sides({ fans: [{ side: "left", inch: 4, y_mm: 700 }, { side: "left", inch: 4, y_mm: 300 }] }).left!.map((p) => p.id)).toEqual(["fan1", "fan2"]);
+    expect([sides({}), sides({ fans: [] })]).toEqual([{}, {}]);
   });
 });
 

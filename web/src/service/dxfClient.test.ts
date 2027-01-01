@@ -95,6 +95,14 @@ describe("what the DXF service answers, in words for people", () => {
       await exportDxf(layout, {}, "1:1", doors);
       expect(now.link.click).toHaveBeenCalledTimes(1);
     });
+    it("the same for fans and filters", async () => {
+      const sides = { ...cabinet, views: [{ view: "front" }, { view: "left", door: [] }] } as unknown as CabinetDxf, { link } = service("BLOCK\nCABINET_FRONT\nDOOR_PARTS\n");
+      await expect(exportDxf(layout, {}, "1:1", sides)).rejects.toThrow("The DXF service can't draw the fans and filters yet: its new version is still starting. Try again in a few minutes.");
+      expect(link.click).not.toHaveBeenCalled();
+      const now = service("BLOCK\nCABINET_FRONT\nSIDE_PARTS\n");
+      await exportDxf(layout, {}, "1:1", sides);
+      expect(now.link.click).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("a problem of the service: what to do, and its words for the admin", () => {

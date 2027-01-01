@@ -7,7 +7,8 @@ import { bodyIn } from "../model/cabinet";
 import { cutOut, linesOutside, readLines } from "../model/cabinetLines";
 import { withOptions, type WithOptions } from "../model/cabinetOptions";
 import { nutsBehind, panelPlace, type InCabinet, type PlateIn } from "../model/cabinetPanel";
-import { cabinetSheet, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
+import { cabinetSheet, coveredSides, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
+import { isSide, sideAreas, withSides } from "../model/cabinetSides";
 import { rect } from "../model/cabinetSymbols";
 import { sizeUnconfirmed } from "../model/confirm";
 import { glassOf } from "../model/doorHoles";
@@ -16,12 +17,12 @@ import { usedKeys } from "../model/resolve";
 import { sheetSpec } from "../model/sheet";
 import type { CabinetPictures, CabinetView, LayoutModel, Library, ProjectMeta } from "../model/types";
 import { esc } from "../model/xml";
-import { doorPieces, inOrder, overPanel, type DoorPiece, type DoorPieces, type DoorText } from "./doorDrawing";
+import { coverPieces, doorPieces, inOrder, overPanel, type DoorPiece, type DoorPieces, type DoorText } from "./doorDrawing";
 import { frameSvg, PAPER_MM, svgOpen, type Paper } from "./page";
 import { paperTags } from "./paperTags";
 import { contentHeight, contentLeft, contentWidth, painter, renderPlateBody, renderToSvg, unconfirmedNote } from "./toSvg";
 
-/** mm on the paper. A side has far more lines than the other views. */
+/** mm on the paper. What the maker drew on a side are far more lines than in the other views. */
 const CABINET_LINE = 0.16, SIDE_LINE = 0.12;
 
 export interface CabinetPages {
@@ -38,8 +39,14 @@ export const numbered = (p: ProjectMeta, text: string): ProjectMeta => (p.sheet_
 
 export const remarkOf = ({ cabinet: { drawing: { brand, model } } }: InCabinet): string => `CABINET DRAWING: ${[brand.toUpperCase(), model].filter(Boolean).join(" ")}`;
 
+/** The cabinet as this project has it, with the sides that its sheet needs: a fan can be on the one that the maker didn't draw. */
+export function onSheet(layout: InCabinet, drawn: CabinetPictures): WithOptions {
+  const done = withOptions(layout, drawn), { cabinet } = done.model;
+  return { ...done, pictures: withSides(done.pictures, cabinet.drawing.geometry, coveredSides(cabinet)) };
+}
+
 export const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): CabinetSheet =>
-  cabinetSheet(model.cabinet.drawing, model.plate, area, k, [...usedKeys(model)].some((key) => sizeUnconfirmed(library[key])) ? unconfirmedNote(nutsBehind(model)) : "");
+  cabinetSheet(model.cabinet, model.plate, area, k, [...usedKeys(model)].some((key) => sizeUnconfirmed(library[key])) ? unconfirmedNote(nutsBehind(model)) : "");
 
 /** The nuts that are behind this panel. Outside of it is no place for them when the panel is drawn alone. */
 export const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)
@@ -80,21 +87,22 @@ export function drawnViews(model: PlateIn, pictures: CabinetPictures, inFront: W
   });
 }
 
-/** What is on the doors. Without parts nobody looks for a glass. */
-export const doorsOnPaper = ({ cabinet }: PlateIn, library: Library, { front = "" }: CabinetPictures, mm: number): DoorPieces =>
-  (cabinet.parts ? doorPieces(cabinet, library, glassOf(readLines(front), cabinet.drawing.geometry.body), mm) : {});
+/** What is on the doors and on the sides. Without it nobody looks for a glass, or for the room on a side. */
+export const doorsOnPaper = ({ cabinet }: PlateIn, library: Library, pictures: CabinetPictures, mm: number): DoorPieces => ({
+  ...(cabinet.parts && doorPieces(cabinet, library, glassOf(readLines(pictures.front ?? ""), cabinet.drawing.geometry.body), mm)),
+  ...(coveredSides(cabinet).length && coverPieces(cabinet, sideAreas(cabinet.drawing.geometry, pictures), mm)),
+});
 
 /** The views of the cabinet, with their sizes and titles. `k` = how large the paper is compared with A3. */
 function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictures, inFront: WithOptions["inFront"], sheet: CabinetSheet, k: number): string {
   const { n } = sheet, door = doorsOnPaper(model, library, pictures, n * k), paint = painter(library, "door", { n });
   const views = drawnViews(model, pictures, inFront, sheet).map(({ view, x, y, lines, panel, front }) => {
-    const line = view === "left" || view === "right" ? SIDE_LINE : CABINET_LINE;
-    const draw = (d: string) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${+(line * n).toFixed(3)}" stroke-linejoin="round"/>`;
+    const draw = (d: string, line = CABINET_LINE) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${+(line * n).toFixed(3)}" stroke-linejoin="round"/>`;
     const hide = (a: Box) => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#fff"/>`;
     const words = (t: DoorText) => `<text x="${t.x}" y="${+t.y.toFixed(2)}" font-size="${+t.em.toFixed(2)}" text-anchor="middle"${t.bold ? ` font-weight="bold"` : ""} data-layer="TEXT">${esc(t.text)}</text>`;
     const piece = ({ area, lines: d, lib_key, red }: DoorPiece) => (red ? paint.red(red) : hide(area) + (d && draw(d)) + (lib_key ? paint.part(lib_key, area) : ""));
     return `<g transform="translate(${x} ${y}) scale(${1 / n})">`
-      + draw(lines)
+      + draw(lines, isSide(view) ? SIDE_LINE : CABINET_LINE)
       + (panel ? `<g transform="translate(${panel.x} ${panel.y})">${renderPlateBody(model, library, { tags: false, margins: false, n, nuts: nutsBehind(model), covered: [...panel.covered, ...overPanel(door, panel)] })}</g>` : "")
       + front.map(({ area, lines: d, name: t }) => hide(area) + draw(d)
         + (t ? `<text x="${t.x}" y="${t.y}" font-size="${t.em}" text-anchor="middle" data-layer="TEXT">${t.text}</text>` : "")).join("")
@@ -106,7 +114,7 @@ function cabinetBody(model: InCabinet, library: Library, pictures: CabinetPictur
 
 /** Both sheets, with frame and title block. */
 export function composeCabinetPages(layout: InCabinet, library: Library, drawn: CabinetPictures, paper: Paper): CabinetPages {
-  const { model, pictures, inFront } = withOptions(layout, drawn);
+  const { model, pictures, inFront } = onSheet(layout, drawn);
   const { h: pageW, w: pageH } = PAPER_MM[paper]; // landscape, house style
   const { project } = model;
   const { drawArea } = sheetSpec(pageW, pageH, project, "");
@@ -131,7 +139,7 @@ export function composeCabinetPages(layout: InCabinet, library: Library, drawn: 
 
 /** The same two drawings in real mm, without frame and title block. Their texts are as large as on the A3 sheets. */
 export function cabinetSvgs(layout: InCabinet, library: Library, drawn: CabinetPictures): [string, string] {
-  const { model, pictures, inFront } = withOptions(layout, drawn);
+  const { model, pictures, inFront } = onSheet(layout, drawn);
   const { drawArea } = sheetSpec(PAPER_MM.A3.h, PAPER_MM.A3.w, model.project, "");
   const sheet = sheetOf(model, library, drawArea, 1), { n, box } = sheet, edge = 2;
   const w = +((box.w + 2 * edge) * n).toFixed(2), h = +((box.h + 2 * edge) * n).toFixed(2);

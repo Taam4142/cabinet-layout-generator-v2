@@ -9,6 +9,9 @@ import { newModel } from "./model/factory";
 import { newCustomPart } from "./model/confirm";
 import { choose, moved } from "./model/cabinetOptions";
 import { inCabinet, withCabinet, type PanelSize } from "./model/cabinetPanel";
+import { sideRoom } from "./model/cabinetSheet";
+import { sideAreas } from "./model/cabinetSides";
+import { coversOf, settleCovers } from "./model/covers";
 import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
 import { cloudEnabled } from "./lib/supabaseClient";
@@ -19,9 +22,10 @@ import { useCloudProjects, type Status } from "./store/useCloudProjects";
 import { useBackupHealth } from "./store/backupStatus";
 import RevisionsModal from "./editor/RevisionsModal";
 import { downloadLayout, pickLayoutFile } from "./store/localFile";
-import { picturesOf, rememberPictures } from "./store/cabinetStore";
+import { knownPictures, picturesOf, rememberPictures } from "./store/cabinetStore";
 import { useDraft } from "./store/useDraft";
 import { useLastOpen } from "./store/useLastOpen";
+import { usePictures } from "./store/usePictures";
 import { useSharedParts } from "./store/useSharedParts";
 import { addLibraryItem, updateLibraryItem, deleteLibraryItem, layoutsUsing, type PartFields } from "./store/libraryStore";
 import { findOverlaps, tightClearances } from "./model/overlap";
@@ -120,7 +124,10 @@ export default function App() {
   const onCabinet = stage.tab === "cabinet";
   const show = stage.show === "door2" && !model.cabinet?.drawing.geometry.views.door2 ? "all" : stage.show; // another cabinet, without a second door
   const onShow = (to: Show) => setStage((s) => ({ ...s, show: to }));
-  const doors = useDoorParts({ model, library, set, setWithPart, show, onShow });
+  // the free field on the sides of the cabinet. Only its pictures have it, and they are big: they come when somebody needs them
+  const drawing = model.cabinet?.drawing, [pictures] = usePictures(drawing && (stage.seen || coversOf(model.cabinet!).length) ? drawing.id : undefined);
+  const areas = useMemo(() => (drawing && pictures ? sideAreas(drawing.geometry, pictures) : null), [drawing, pictures]);
+  const doors = useDoorParts({ model, library, areas, set, setWithPart, show, onShow });
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
   const [paper, setPaper] = useState<Paper>("A3");
   const [upload, setUpload] = useState<Upload>(NO_UPLOAD);
@@ -253,7 +260,7 @@ export default function App() {
   const onPanel = usePanel(model);
   const overlapIds = useMemo(() => findOverlaps(onPanel, library).ids, [onPanel, library]);
   const tightIds = useMemo(() => new Set(tightClearances(onPanel, library).map((b) => b.id)), [onPanel, library]);
-  const issues = useMemo(() => validate(model, library), [model, library]);
+  const issues = useMemo(() => validate(model, library, areas), [model, library, areas]);
   const selectedIds = useMemo(() => selections.map((s) => s.id), [selections]);
 
   /** Click on an entity: additive (Shift) toggles it; otherwise selects just it. */
@@ -301,9 +308,14 @@ export default function App() {
     else putPlate((m) => resizePlate(m, size), cabinet);
   }
   function putPlate(resize: (m: LayoutModel) => LayoutModel, cabinet?: Cabinet) {
-    set((m) => (cabinet ? withCabinet(resize(m), cabinet) : resize(m)));
+    set((m) => (cabinet ? inNew(withCabinet(resize(m), cabinet)) : resize(m)));
     setPlateAsk(null);
     if (cabinet) setCabinetWindow(null);
+  }
+  /** In another cabinet, fans and filters go to where there is room for them on its sides. The window where people chose it has shown its drawing. */
+  function inNew(m: LayoutModel): LayoutModel {
+    const drawn = m.cabinet && coversOf(m.cabinet).length && knownPictures(m.cabinet.drawing.id);
+    return inCabinet(m) && drawn ? { ...m, cabinet: settleCovers(m.cabinet, sideRoom(m, sideAreas(m.cabinet.drawing.geometry, drawn))) } : m;
   }
   function dropPart(libKey: string, x: number, y: number) {
     const { model: m2, id } = addElement(model, libKey, library, x, y);
@@ -558,7 +570,7 @@ export default function App() {
 
   /** What a line of the validation list is about: go there and select it. null: the plate. */
   function showPlace(place: Place | null) {
-    if (place?.kind === "door") { openTab("cabinet"); doors.find(place.id); return; }
+    if (place?.kind === "door" || place?.kind === "side") { openTab("cabinet"); doors.find(place.id); return; }
     openTab("panel");
     setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
   }
@@ -603,7 +615,7 @@ export default function App() {
           parts: <p className="muted small">{openCabinets ? "Choose a cabinet first. Then its doors can get an HMI, lamps, buttons and a name plate." : "Only an admin can change the doors of a cabinet."}</p>,
         } : {
           title: "Cabinet parts", upload: "⬆ Upload a part for a door (or drop its DXF here)",
-          parts: <DoorLibrary library={library} cabinet={model.cabinet.drawing} own={doors.own} onOwn={doors.setOwn} onAdd={(what) => { doors.add(what); setPane("drawing"); }} />,
+          parts: <DoorLibrary library={library} cabinet={model.cabinet} own={doors.own} onOwn={doors.setOwn} onAdd={(what) => { doors.add(what); setPane("drawing"); }} room={doors.room} onAddCover={(kind) => { doors.addToSide(kind); setPane("drawing"); }} />,
         }}
       />
 
@@ -630,16 +642,16 @@ export default function App() {
             onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
           />
           {stage.seen && (
-            <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} show={show}
+            <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} show={show}
               onZoom={setCabinetZoom} onChoose={chooseCabinet}
               onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m)))}
-              door={openCabinets && { selected: doors.selected, onSelect: doors.select, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), align: alignEnabled }} />
+              door={openCabinets && { selected: doors.selected, onSelect: doors.select, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
           )}
         </div>
       </main>
 
       {onCabinet ? (
-        <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select} onCopy={doors.copy}
+        <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select} onCopy={doors.copy} onCount={doors.count} room={doors.room}
           onProblem={(message) => setStatus({ kind: "error", message, edit: true })} onCabinet={chooseCabinet}
           onPanel={() => { openTab("panel"); setPane("drawing"); }} onShow={showPlace} />
       ) : (
@@ -648,7 +660,7 @@ export default function App() {
           selections={selections} setSelections={setSelections}
           rowMode={rowMode} setRowMode={setRowMode} onRowHeight={doRowHeight} onPlateSize={resizeThePlate}
           deleteSelected={deleteSelected} sharedKeys={sharedKeys} isAdmin={isAdmin} savePart={savePartFields}
-          onInsertFor={setInsertFor} onDoorPart={(id) => { openTab("cabinet"); doors.find(id); }} onCabinet={chooseCabinet} onOptions={openCabinets && (() => openTab("cabinet"))}
+          onInsertFor={setInsertFor} onCabinetPart={(id) => { openTab("cabinet"); doors.find(id); }} onCabinet={chooseCabinet} onOptions={openCabinets && (() => openTab("cabinet"))}
         />
       )}
 

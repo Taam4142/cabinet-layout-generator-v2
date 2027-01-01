@@ -90,4 +90,12 @@ describe("choose, change and remove", () => {
     expect("cabinet" in withCabinet(changed, null)).toBe(false); // a layout without one is as before there were cabinets
     expect(chosen.ducts).toBe(m.ducts);
   });
+
+  it("parts on the doors and fans go along: as far from the middle, and at their share of the height", () => {
+    const lamp = { id: "h1", kind: "lamp", on: "front", x_mm: 100, y_mm: 200, width_mm: 29, height_mm: 29, tag: "H1", text: "" } as const, body = { width_mm: 800, height_mm: 1802, depth_mm: 300 };
+    const m = withCabinet(newModel("T"), cabinet), before = { ...m, cabinet: { ...m.cabinet!, lamp: true as const, parts: [lamp], fans: [{ side: "right" as const, inch: 6 as const, y_mm: 225 }] } };
+    const large = { ...cabinet, geometry: { ...cabinet.geometry, body } }, after = withCabinet(before, large);
+    expect(after.cabinet).toEqual({ drawing: large, lamp: true, parts: [{ ...lamp, x_mm: 200 }], fans: [{ side: "right", inch: 6, y_mm: 450 }] });
+    expect("cabinet" in withCabinet(after, null)).toBe(false);
+  });
 });

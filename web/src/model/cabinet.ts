@@ -22,19 +22,22 @@ const each = (v: unknown, good: (item: unknown) => boolean): boolean => Array.is
 const doorPart = (p: unknown): boolean => isObject(p) && ["id", "kind", "on", "tag", "text"].every((k) => typeof p[k] === "string")
   && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string");
 
+/** The same for a fan or a filter. */
+const cover = (o: unknown): boolean => isObject(o) && typeof o.side === "string" && hasNumbers(o, ["inch", "y_mm"]);
+
 /** What is missing in the `cabinet` of a layout, or null. Only damage: a cabinet with a wrong size is none. */
 export function cabinetDamage(c: unknown): string | null {
   const d = isObject(c) ? c.drawing : null;
   if (!isObject(d) || !isObject(d.geometry) || !["brand", "series", "model"].every((k) => typeof d[k] === "string")
     || !UUID.test(String(d.id)) || !TYPES.includes(String(d.type))) return "cabinet";
-  const { body, views, panel, nuts, side_area, drawn } = d.geometry;
+  const { body, views, panel, nuts, drawn } = d.geometry;
   if (!hasNumbers(d, SIZE) || !hasNumbers(body, SIZE)) return "cabinet size";
   if (!isObject(views) || !Object.values(views).every((v) => hasNumbers(v, RECT))) return "cabinet views";
   if (!hasNumbers(panel, RECT)) return "cabinet panel";
   if (!each(nuts, (n) => hasNumbers(n, ["x_mm", "y_mm", "d_mm"]))) return "cabinet nuts";
-  if (side_area !== undefined && !hasNumbers(side_area, RECT)) return "cabinet side";
   if (drawn !== undefined && !each(drawn, (p) => hasNumbers(p, ["qty"]) && isObject(p) && typeof p.description === "string")) return "cabinet parts";
   if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
+  if (isObject(c) && ![c.fans, c.filters].every((list) => list === undefined || each(list, cover))) return "fans and filters";
   return null;
 }
 
