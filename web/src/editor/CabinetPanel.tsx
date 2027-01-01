@@ -2,6 +2,7 @@
  * The right side of the tab "Cabinet": the cabinet, its options, its fans and filters, or what is chosen on its doors. The panel
  * is only shown there, so what it needs is one press away.
  */
+import type { ComponentProps } from "react";
 import { choose, optionFacts } from "../model/cabinetOptions";
 import { ownPanel } from "../model/cabinetPanel";
 import { isCover, type CoverKind, type SideRoom } from "../model/covers";
@@ -13,6 +14,7 @@ import CabinetOptionsForm from "./CabinetOptionsForm";
 import CabinetSection from "./CabinetSection";
 import CoverForm from "./CoverForm";
 import type { EditPart } from "./CustomPartFields";
+import DepthForm from "./DepthForm";
 import DoorPartPanel from "./DoorPartPanel";
 import IssueList from "./IssueList";
 import type { SetModel } from "./PropertiesPanel";
@@ -31,6 +33,12 @@ interface Props {
   onCount: (kind: CoverKind, n: number) => void;
   /** What they need to find a place. null = the drawing of the cabinet is still on its way. */
   room: SideRoom | null;
+  /** How deep things are (DepthForm). */
+  depth: ComponentProps<typeof DepthForm>["depth"];
+  depthShown: boolean;
+  onDepthShown: (shown: boolean) => void;
+  /** Open this part of the library. */
+  onEditPart: (libKey: string) => void;
   onProblem: (message: string) => void;
   /** Choose the cabinet, or another one. null = only for admins: then nothing about it can be changed. */
   onCabinet: (() => void) | null;
@@ -40,7 +48,7 @@ interface Props {
   onShow: (place: Place | null) => void;
 }
 
-export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onCopy, onCount, room, onProblem, onCabinet, onPanel, onShow }: Props) {
+export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onCopy, onCount, room, depth, depthShown, onDepthShown, onEditPart, onProblem, onCabinet, onPanel, onShow }: Props) {
   const { cabinet, plate } = model, own = cabinet && ownPanel(cabinet.drawing);
   const [pictures] = usePictures(cabinet?.drawing.id);
   const facts = cabinet && pictures && optionFacts(cabinet, pictures), there = (what: "lock" | "master_key") => !!cabinet?.[what] && !!facts && !facts.problems[what];
@@ -61,6 +69,7 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
           <CabinetOptionsForm key={cabinet.drawing.id} cabinet={cabinet} pictures={pictures} onChoose={(what, again) => change((c) => choose(c, what), again)} />
           {movable && <p className="muted small">The mouse can move {movable} up and down.</p>}
           <CoverForm cabinet={cabinet} room={room} selected={selected} onSelect={onSelect} onCount={onCount} onChange={change} />
+          <DepthForm key={`depth ${cabinet.drawing.id}`} cabinet={cabinet} library={library} depth={depth} shown={depthShown} onShown={onDepthShown} onChange={change} onEditPart={onEditPart} />
         </>
       )}
 

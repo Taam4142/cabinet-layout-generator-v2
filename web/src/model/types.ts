@@ -61,7 +61,8 @@ export interface Duct {
   length_mm: number;
   /** Drawn thickness across the run; snaps to standard sizes. Affects layout. */
   width_mm: number;
-  /** LABEL-ONLY second number ("40x60") — never affects geometry. (brief §7 Req5) */
+  /** Second number of "40x60": how high it stands above the plate. Only for the label and the depth check
+   *  (depth.ts), it never affects the layout. (brief §7 Req5) */
   label_h_mm: number;
   rot_deg: RotDeg;
 }
@@ -199,6 +200,9 @@ export interface CabinetGeometry {
   nuts: { x_mm: number; y_mm: number; d_mm: number }[];
   /** What the maker has drawn already, a fan for example: to be counted, not drawn again. */
   drawn?: { description: string; qty: number }[];
+  /** The mounting plate, so far behind the front of the body. Only where somebody typed it: else the app looks for it in the side
+   *  view (cabinetDepth.ts). */
+  plate_at_mm?: number;
 }
 
 /** What a project chooses for its cabinet (cabinetOptions.ts). Not there = as the maker drew it. */
@@ -244,6 +248,8 @@ export interface DoorPart {
   colour?: string;
   /** Which part of the library ("own"). */
   lib_key?: string;
+  /** So far it reaches behind the door, if somebody typed it. Else as usual (depth.ts). */
+  depth_mm?: number;
 }
 /** A fan or a filter on a side of the cabinet. What people see of it from outside is its cover (covers.ts). */
 export interface Cover {
@@ -251,6 +257,8 @@ export interface Cover {
   inch: 4 | 6;
   /** Its middle, mm from the top of the cabinet. Left and right it is always in the middle of the side. */
   y_mm: number;
+  /** So far it reaches into the cabinet, if somebody typed it. Else as usual (depth.ts). */
+  depth_mm?: number;
 }
 export interface LayoutCabinet extends CabinetOptions {
   drawing: Cabinet;
@@ -259,6 +267,10 @@ export interface LayoutCabinet extends CabinetOptions {
   /** On its sides, up to two of each. */
   fans?: Cover[];
   filters?: Cover[];
+  /** So far behind the front of the cabinet are the mounting plate and the second door in this project, if somebody typed it: the
+   *  drawing doesn't always show them (cabinetDepth.ts). */
+  plate_at_mm?: number;
+  door2_at_mm?: number;
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */
@@ -289,6 +301,9 @@ interface LibItemBase {
    * centre (height/2). Used by the editor's rail-snap alignment. (brief §7 / DIN)
    */
   rail_offset_mm?: number;
+  /** So far it stands out from the plate, with its rail; on a door: so far behind it. Out of a data sheet, never guessed: not there
+   *  = nobody typed it yet, and then the depth check leaves the part out (depth.ts). */
+  depth_mm?: number;
 }
 
 /** Uploaded DXF: the ezdxf service holds block + SVG + measured size. */

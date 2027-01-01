@@ -51,6 +51,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetStage.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
 | Parts on the doors (`render/doorDrawing.ts`, `model/doorLetters.ts`, `editor/DoorLayer.tsx`) | lines as those of the maker · letters under a part 2.8 em on the paper, the next line 1.2 em below · name plate: capitals 0.34 of its height, or 0.245 + 0.175, or 0.2 + 0.15 + 0.15, the first line bold · on the screen: chosen `#2f6fed` @ 2.5, lies on another one `#c00000`, guide lines `#e08600` |
 | Fans and filters (`render/doorDrawing.ts`, `model/covers.ts`) | the cover from outside: 4 inch 150 × 150 mm, 6 inch 255 × 255 mm, corners of 6 mm; a filter has 7 slots, 0.8 of its width, 0.12 apart · the text above it, 2.8 em on the paper · colours as on the doors |
+| Depth check, only on the screen (`render/depthDrawing.ts`, `model/depth.ts`) | 30 mm or more `#1a7f37` · less `#a86a00`, frame `#d99a00` · overlap `#c00000` · the plate `#2f6fed` · an estimate is dashed 5-3. Estimates: HMI, lamp, button and selector 60 mm behind the door, meter 100; fan 4 inch 120 × 120 × 38, 6 inch 172 × 172 × 51; filter 4 inch 124 × 124 × 24, 6 inch 224 × 224 × 25 |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
 | Marquee | L→R window: solid `#2f6fed`, fill `rgba(47,111,237,.08)` · R→L crossing: dashed `#1a7f37`, fill `rgba(26,127,55,.08)` |
@@ -131,11 +132,13 @@ cabinet-layout-generator-v2/
 │     │   cabinetOptions (side of the lock, handle, master key lock, limit switch, lamp) · cabinetSymbols (their lines) ·
 │     │   cabinetSheet (the sheet with the cabinet: views, exact scale, places on the paper) ·
 │     │   cabinetSides (the mirror image of a side, and where there is room on it) · covers (fans and filters: how many, where, what is wrong) ·
+│     │   cabinetDepth (where the doors and the plate are in the side view) · depth (every part as a box: what faces what, how much air is between) ·
 │     │   doorParts (HMI, lamps … on its doors: add, move, snap, what is wrong) · doorHoles (holes and glass that the maker drew) ·
 │     │   doorLetters (on a name plate, under a part) · hmi (operator panels and their sizes) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
 │     │                            what is drawn where) · doorDrawing.ts (how parts on the doors, fans and filters look, for all of them) ·
+│     │                            depthDrawing.ts (the boxes of the depth check, only for the screen) ·
 │     │                            cabinetScreen.ts (the same views and both sides for the tab, arranged for the window) ·
 │     │                            paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
@@ -152,6 +155,7 @@ cabinet-layout-generator-v2/
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
 │     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
 │     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsForm (its options, in CabinetPanel) · CoverForm (its fans and filters, below) ·
+│     │                            DepthForm (the depth check, below that) · DepthField (how deep a part is, where it is uploaded or edited) ·
 │     │                            ExportModal (panel only, or in its cabinet)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the

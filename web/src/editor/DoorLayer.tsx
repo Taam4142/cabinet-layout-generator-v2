@@ -1,8 +1,10 @@
 /** The parts in one view, as on the sheet (render/doorDrawing.ts), and over them what people can take. */
 import { useMemo } from "react";
 import { isCover } from "../model/covers";
+import type { Room } from "../model/depth";
 import type { Library } from "../model/types";
 import { boldAt, partPicture, type ScreenView } from "../render/cabinetScreen";
+import type { DepthBox, DepthPicture } from "../render/depthDrawing";
 import { inOrder, type DoorPiece } from "../render/doorDrawing";
 import type { Doors } from "./useDoors";
 
@@ -31,18 +33,39 @@ export default function DoorLayer({ pieces, library, pxPerMm }: { pieces: readon
   );
 }
 
+/** The depth check: parts as simple boxes (render/depthDrawing.ts). */
+export const DepthBoxes = ({ boxes }: { boxes: readonly DepthBox[] }) => boxes.map((b, i) => (
+  <rect key={i} className={`depth ${b.room}${b.guess ? " guess" : ""}`} x={b.x} y={b.y} width={b.w} height={b.h}><title>{b.says}</title></rect>
+));
+/** …in the view of a side, with the plate and the air between the nearest ones. */
+export function DepthLayer({ picture: { boxes, lines, plate }, pxPerMm }: { picture: DepthPicture; pxPerMm: number }) {
+  const px = 1 / pxPerMm;
+  return (
+    <>
+      {plate && <rect className="depth-plate" x={plate.x} y={plate.y} width={plate.w} height={plate.h} />}
+      <DepthBoxes boxes={boxes} />
+      {lines.map(({ y, x1, x2, text, room }, i) => (
+        <g key={i} className={`depth-line ${room}`}>
+          <path d={`M${x1} ${y}H${x2}M${x1} ${y - 5 * px}V${y + 5 * px}M${x2} ${y - 5 * px}V${y + 5 * px}`} />
+          <text x={(x1 + x2) / 2} y={y - 7 * px} fontSize={12 * px} textAnchor="middle">{text}</text>
+        </g>
+      ))}
+    </>
+  );
+}
+
 /** So large is what people can take at least, in px. */
 const GRIP = 22;
 
 /** Frames around what is chosen or can't stay where it is, and the lines that hold what the mouse has. A frame is right on the edge of a part: its text is near. */
-export function DoorGrips({ doors: { pieces, wrong, held }, view: { view, own }, pxPerMm, selected }: { doors: Doors; view: ScreenView; pxPerMm: number; selected: readonly string[] }) {
+export function DoorGrips({ doors: { pieces, wrong, held }, view: { view, own }, pxPerMm, selected, rooms }: { doors: Doors; view: ScreenView; pxPerMm: number; selected: readonly string[]; rooms: ReadonlyMap<string, Room> | null }) {
   const guide = held?.on === view ? held : null;
   return (
     <>
       {pieces[view]?.map(({ id, area: { x, y, w, h }, behind }) => {
         const [dx, dy] = [w, h].map((size) => Math.max(0, GRIP / pxPerMm - size) / 2);
         return (
-          <g key={`${id}${behind ? " behind" : ""}`} className={`part${isCover(id) ? " cover" : ""}${selected.includes(id) ? " selected" : ""}${wrong.has(id) ? " over" : ""}`}>
+          <g key={`${id}${behind ? " behind" : ""}`} className={`part${isCover(id) ? " cover" : ""}${selected.includes(id) ? " selected" : ""}${wrong.has(id) || rooms?.get(id) === "hit" ? " over" : rooms?.get(id) === "tight" ? " tight" : ""}`}>
             <rect className="frame" x={x} y={y} width={w} height={h} />
             <rect className="take" data-part={id} x={x - dx} y={y - dy} width={w + 2 * dx} height={h + 2 * dy} />
           </g>

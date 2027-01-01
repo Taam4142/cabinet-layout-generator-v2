@@ -84,7 +84,7 @@ function heightFor(me: PlacedCover, others: readonly PlacedCover[], { areas, air
 /** `f` changes one of them, null takes it away. An empty list is none: nothing of it is left in the project. */
 function edit(c: LayoutCabinet, f: (o: PlacedCover) => Cover | null): LayoutCabinet {
   const { fans: _, filters: __, ...rest } = c, all = coversOf(c);
-  const lists = COVER_KINDS.map((kind) => [LIST[kind], all.filter((o) => o.kind === kind).flatMap((o) => f(o) ?? []).map(({ side, inch, y_mm }) => ({ side, inch, y_mm }))] as const);
+  const lists = COVER_KINDS.map((kind) => [LIST[kind], all.filter((o) => o.kind === kind).flatMap((o) => f(o) ?? []).map(({ side, inch, y_mm, depth_mm }) => ({ side, inch, y_mm, ...(depth_mm !== undefined && { depth_mm }) }))] as const);
   return { ...rest, ...Object.fromEntries(lists.filter(([, list]) => list.length)) };
 }
 /** This one at the height that is right for it. */
@@ -106,9 +106,11 @@ export function countCovers(c: LayoutCabinet, kind: CoverKind, n: number, room: 
   return now.length < n ? countCovers(addCover(c, kind, room).cabinet, kind, n, room) : removeCovers(c, now.slice(n).map((o) => o.id));
 }
 
-/** Another side or another size. It stays as high as it is, if it can. */
+/** Another side or another size. It stays as high as it is, if it can. A depth that somebody typed was that of the other size. */
 export const changeCover = (c: LayoutCabinet, id: string, change: Partial<Pick<Cover, "side" | "inch">>, room: SideRoom): LayoutCabinet =>
-  settle(edit(c, (o) => (o.id === id ? { ...o, ...change } : o)), id, room);
+  settle(edit(c, (o) => (o.id === id ? { ...o, ...(change.inch && { depth_mm: undefined }), ...change } : o)), id, room);
+/** So far it reaches into the cabinet. */
+export const deepCover = (c: LayoutCabinet, id: string, depth_mm: number): LayoutCabinet => edit(c, (o) => (o.id === id ? { ...o, depth_mm } : o));
 
 /** What somebody types or moves stays as it is. If it can't be there, the list of mistakes says so. */
 export const moveCovers = (c: LayoutCabinet, ids: readonly string[], dy: number): LayoutCabinet =>

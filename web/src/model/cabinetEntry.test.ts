@@ -131,5 +131,12 @@ describe("a cabinet of the list is opened again", () => {
     expect([cabinet.height_mm, again.form.size]).toEqual([850, { h: 850 }]);
   });
 
+  it("where the plate is goes along only if somebody typed it", () => {
+    const { cabinet, pictures } = make(wall(), {}, { ...done, plateAt: 236.4 })!, again = reopen({ id: "x", ...cabinet }, pictures)!;
+    expect([cabinet.geometry.plate_at_mm, again.form.plateAt]).toEqual([236.4, 236.4]);
+    expect(make(again.drawing, again.marks, again.form)).toEqual({ cabinet, pictures });
+    expect("plate_at_mm" in make(wall())!.cabinet.geometry).toBe(false);
+  });
+
   it("pictures that somebody made with other lines can't be opened", () => expect(reopen(exampleCabinet(), examplePictures())).toBeNull());
 });

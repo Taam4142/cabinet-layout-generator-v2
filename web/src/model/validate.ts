@@ -18,10 +18,12 @@ import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
 import { cabinetDamage, cabinetProblems } from "./cabinet";
 import { optionMistakes } from "./cabinetOptions";
+import type { Inside } from "./cabinetDepth";
 import { ownPanel, tooBig } from "./cabinetPanel";
 import { scaleOnA3 } from "./cabinetSheet";
 import type { SideAreas } from "./cabinetSides";
 import { coverIssues } from "./covers";
+import { depthIssues, depthOf } from "./depth";
 import { doorIssues, doorPartName } from "./doorParts";
 import { isObject } from "./json";
 
@@ -69,8 +71,9 @@ export function unreadable(m: unknown): string | null {
 /** How many mistakes are in a list from `validate`. */
 export const mistakes = (issues: Issue[]): number => issues.filter((i) => i.level === "error").length;
 
-/** `areas`: the free field on the sides of the cabinet (cabinetSides.ts). Only its pictures have it, and they can still be on their way. */
-export function validate(model: LayoutModel, library: Library, areas: SideAreas | null = null): Issue[] {
+/** `areas`: the free field on the sides of the cabinet (cabinetSides.ts). `inside`: where its doors and its plate are, seen from the side
+ *  (cabinetDepth.ts). Only its pictures have both, and they can still be on their way. */
+export function validate(model: LayoutModel, library: Library, areas: SideAreas | null = null, inside: Inside | null = null): Issue[] {
   const issues: Issue[] = [];
   const add = (level: IssueLevel, code: string, message: string, ref?: string) =>
     issues.push({ level, code, message: message[0].toUpperCase() + message.slice(1), ref });
@@ -97,6 +100,7 @@ export function validate(model: LayoutModel, library: Library, areas: SideAreas 
       for (const { level, code, message, ref } of doorIssues(cabinet, library, scaleOnA3({ cabinet, plate }))) add(level, code, message, ref);
     }
     for (const { code, message, refs } of coverIssues(cabinet, areas)) add("warning", code, message, refs[0]);
+    if (inside) for (const { level, code, message, ref } of depthIssues(depthOf(model, library, inside, areas))) add(level, code, message, ref);
   }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---

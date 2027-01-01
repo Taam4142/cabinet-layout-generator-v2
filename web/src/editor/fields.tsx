@@ -11,12 +11,12 @@ export function Field({ label, value, placeholder, onChange }: { label: string; 
   return <Row label={label}><TextInput aria-label={label} value={value} placeholder={placeholder} onCommit={onChange} /></Row>;
 }
 export function Num({ label, value, step = 1, lazy, title, onChange, ...rule }: NumberRule & {
-  label: string; value: number; step?: number; lazy?: boolean; title?: string; onChange: (v: number, again: boolean) => void;
+  label: string; value: number | null; step?: number; lazy?: boolean; title?: string; onChange: (v: number, again: boolean) => void;
 }) {
   const [refused, setRefused] = useState<string | null>(null);
   const use = (v: number, again: boolean) => {
     const why = refusal(v, rule);
-    setRefused(why && `${why} It stays ${value}.`);
+    setRefused(why && (value === null ? why : `${why} It stays ${value}.`));
     if (!why) onChange(v, again);
   };
   return (

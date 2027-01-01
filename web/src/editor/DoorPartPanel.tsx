@@ -2,6 +2,7 @@
 import {
   centreDoorParts, COLOURS, DOOR_NAME, doorBox, doorsOf, KIND_NAME, moveDoorParts, removeDoorParts, rowOf, updateDoorPart, type Door,
 } from "../model/doorParts";
+import { doorDepth, USUAL_DEPTH } from "../model/depth";
 import { hmiBrands, hmiOf, HMIS, type Hmi } from "../model/hmi";
 import type { DoorPart, LayoutCabinet, LayoutModel, Library } from "../model/types";
 import BadPart from "./BadPart";
@@ -73,6 +74,7 @@ export default function DoorPartPanel({ model, library, selected, onSelect, set,
           </select>
         </Row>
       )}
+      <DepthRow part={p} library={library} patch={(c, again) => patch(p.id, c, again)} />
       <Num label="X (mm)" value={number(x)} onChange={(v, again) => change((c) => moveDoorParts(c, [p.id], v - x, 0), again)} />
       <Num label="Y (mm)" value={number(y)} onChange={(v, again) => change((c) => moveDoorParts(c, [p.id], 0, v - y), again)} />
       <p className="muted small">
@@ -101,11 +103,26 @@ function SizeFields({ part: p, patch }: { part: DoorPart; patch: Patch }) {
   );
 }
 
+/** How far it reaches behind the door. A name plate doesn't, and a part of the library has the number there. */
+function DepthRow({ part: p, library, patch }: { part: DoorPart; library: Library; patch: Patch }) {
+  const depth = doorDepth(p, library), item = library[p.lib_key ?? ""];
+  if (p.kind === "own") return p.on === "inner" || !item || (item.source === "rect" && item.custom) ? null : (
+    <p className="muted small">{depth ? `${depth.mm} mm deep.` : "Nobody knows how deep it is yet: edit the part in the library, then the depth check counts it."}</p>
+  );
+  if (!USUAL_DEPTH[p.kind]) return null;
+  return (
+    <>
+      <Num label="Behind the door (mm)" title="How far it reaches into the cabinet" above={0} value={depth?.mm ?? null} onChange={(v, again) => patch({ depth_mm: v }, again)} />
+      {depth?.guess && <p className="muted small">{depth.mm} mm is only an estimate. The data sheet has the right number.</p>}
+    </>
+  );
+}
+
 const OTHER = "other";
 
 /** Brand and model decide the size. One that isn't in the list is typed. */
 function HmiFields({ part: p, patch }: { part: DoorPart; patch: Patch }) {
-  const known = hmiOf(p.brand, p.model), use = ({ brand, model, front }: Hmi) => patch({ brand, model, width_mm: front.w, height_mm: front.h });
+  const known = hmiOf(p.brand, p.model), use = ({ brand, model, front }: Hmi) => patch({ brand, model, width_mm: front.w, height_mm: front.h, depth_mm: undefined });
   const size = ({ w, h }: Hmi["front"]) => `${w} × ${h} mm`;
   return (
     <>

@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { BANDS } from "../model/library";
 import type { LibItem } from "../model/types";
+import DepthField from "./DepthField";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
 
@@ -18,6 +19,8 @@ export interface PartEdit {
   model: string;
   description: string;
   railOffsetMm: number;
+  /** null = nobody knows it */
+  depthMm: number | null;
 }
 
 interface Props {
@@ -37,11 +40,12 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
   const [model, setModel] = useState(item.model ?? "");
   const [description, setDescription] = useState(item.description ?? "");
   const [railOffset, setRailOffset] = useState<number>(item.rail_offset_mm ?? item.height_mm / 2);
+  const [depth, setDepth] = useState<number | null>(item.depth_mm ?? null);
 
   const save = () => {
     if (name.trim()) onSave({
       name: name.trim(), band, manufacturer: manufacturer.trim(), model: model.trim(),
-      description: description.trim(), railOffsetMm: railOffset,
+      description: description.trim(), railOffsetMm: railOffset, depthMm: depth,
     });
   };
 
@@ -81,6 +85,8 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
           Distance from the top edge down to the DIN-rail line — devices in a row align on this so their
           hooks match. Set it to the part's centre ({(item.height_mm / 2).toFixed(1)} mm) for centre alignment.
         </p>
+
+        <DepthField value={depth} onChange={setDepth} />
 
         <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
         <label className="prow">

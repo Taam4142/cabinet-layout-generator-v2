@@ -133,6 +133,8 @@ export function useDoors({ model: { cabinet, plate }, library, views, pictures, 
   return {
     /** What is on each door and each side, one in front of the other, and what lies on something else or beside its side. */
     pieces, wrong,
+    /** The cabinet with what is dragged where it is at this moment. */
+    now,
     held: holds(),
     down, move, up, cancel, onDragOver, onDrop,
   };

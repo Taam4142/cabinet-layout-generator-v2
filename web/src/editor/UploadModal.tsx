@@ -13,6 +13,7 @@ import type { UploadResult } from "../service/dxfClient";
 import { partSvg, svgUrl } from "../render/embedSvg";
 import { why } from "../lib/why";
 import { DRAWN_IN, sizeIn, type Upload } from "./partFiles";
+import DepthField from "./DepthField";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
 
@@ -29,6 +30,8 @@ export interface PartForm {
   band: number;
   meta: BomMeta;
   railOffsetMm: number;
+  /** null = not known */
+  depthMm: number | null;
   /** how many mm one unit of the drawing is */
   toMm: number;
 }
@@ -62,6 +65,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
   // rail datum: prefer the DXF origin (from the service); else default to the centre
   const railIn = (mm: number) => +((result.rail_offset_mm ?? result.height_mm / 2) * mm).toFixed(3);
   const [railOffset, setRailOffset] = useState<number>(railIn(1));
+  const [depth, setDepth] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const ready = !!name.trim() && toMm !== null && !busy;
@@ -71,7 +75,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
     setProblem("");
     try {
       await onConfirm({
-        name: name.trim(), shared: canShare && shared, band, railOffsetMm: railOffset, toMm,
+        name: name.trim(), shared: canShare && shared, band, railOffsetMm: railOffset, depthMm: depth, toMm,
         meta: { manufacturer: manufacturer.trim(), model: model.trim(), description: description.trim() },
       });
     } catch (e) {
@@ -118,6 +122,8 @@ export default function UploadModal({ result, defaultName, position, waiting, li
           ? "From the DXF origin (0,0) — the DIN-rail datum. Devices in a row align on this line so their rail hooks match."
           : "Default: the part's centre (the DXF 0,0 wasn't inside the outline). Set this to the rail line so devices align by the rail."}
       </p>
+
+      <DepthField value={depth} onChange={setDepth} />
 
       <label className="prow">
         <span className="plabel">Name</span>

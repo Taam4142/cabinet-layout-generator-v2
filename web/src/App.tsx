@@ -11,6 +11,8 @@ import { choose, moved } from "./model/cabinetOptions";
 import { inCabinet, withCabinet, type PanelSize } from "./model/cabinetPanel";
 import { sideRoom } from "./model/cabinetSheet";
 import { sideAreas } from "./model/cabinetSides";
+import { findInside, insideOf } from "./model/cabinetDepth";
+import { depthOf } from "./model/depth";
 import { coversOf, settleCovers } from "./model/covers";
 import type { Cabinet, Library, LibItem, DxfLibItem, LayoutDoc, LayoutModel } from "./model/types";
 import { useAuth } from "./auth/AuthContext";
@@ -124,9 +126,14 @@ export default function App() {
   const onCabinet = stage.tab === "cabinet";
   const show = stage.show === "door2" && !model.cabinet?.drawing.geometry.views.door2 ? "all" : stage.show; // another cabinet, without a second door
   const onShow = (to: Show) => setStage((s) => ({ ...s, show: to }));
-  // the free field on the sides of the cabinet. Only its pictures have it, and they are big: they come when somebody needs them
-  const drawing = model.cabinet?.drawing, [pictures] = usePictures(drawing && (stage.seen || coversOf(model.cabinet!).length) ? drawing.id : undefined);
+  // the free field on the sides of the cabinet, and where its doors and its plate are. Only its pictures have that, and they are big: they come when somebody needs them
+  const drawing = model.cabinet?.drawing, known = useMemo(() => [...usedKeys(model)].some((k) => library[k]?.depth_mm), [model, library]);
+  const [pictures] = usePictures(drawing && (stage.seen || known || model.cabinet!.parts || coversOf(model.cabinet!).length) ? drawing.id : undefined);
   const areas = useMemo(() => (drawing && pictures ? sideAreas(drawing.geometry, pictures) : null), [drawing, pictures]);
+  const found = useMemo(() => (drawing && pictures ? findInside(drawing.geometry, pictures) : null), [drawing, pictures]);
+  const inside = useMemo(() => (model.cabinet && found ? insideOf(model.cabinet, found) : null), [model.cabinet, found]);
+  const depth = useMemo(() => (onCabinet && inside && found ? { check: depthOf(model, library, inside, areas), inside, found } : null), [onCabinet, model, library, inside, found, areas]);
+  const [depthShown, setDepthShown] = useState(true);
   const doors = useDoorParts({ model, library, areas, set, setWithPart, show, onShow });
   const [dxfScale, setDxfScale] = useState<DxfScale>("1:100");
   const [paper, setPaper] = useState<Paper>("A3");
@@ -260,7 +267,7 @@ export default function App() {
   const onPanel = usePanel(model);
   const overlapIds = useMemo(() => findOverlaps(onPanel, library).ids, [onPanel, library]);
   const tightIds = useMemo(() => new Set(tightClearances(onPanel, library).map((b) => b.id)), [onPanel, library]);
-  const issues = useMemo(() => validate(model, library, areas), [model, library, areas]);
+  const issues = useMemo(() => validate(model, library, areas, inside), [model, library, areas, inside]);
   const selectedIds = useMemo(() => selections.map((s) => s.id), [selections]);
 
   /** Click on an entity: additive (Shift) toggles it; otherwise selects just it. */
@@ -444,6 +451,7 @@ export default function App() {
       name: patch.name, band: patch.band,
       manufacturer: patch.manufacturer, model: patch.model, description: patch.description,
       rail_offset_mm: patch.railOffsetMm,
+      ...(patch.depthMm !== (library[libKey]?.depth_mm ?? null) && { depth_mm: patch.depthMm }), // only a new one: an older database has no place for it
     });
   }
 
@@ -451,8 +459,9 @@ export default function App() {
    *  catalog, for everyone and at once, so Undo can't take it back. Only admins get here with one. */
   async function savePartFields(libKey: string, fields: PartFields) {
     const old = sharedLib[libKey];
-    if (!old) { editPart(libKey, (i) => ({ ...i, ...fields })); return; }
-    const show = (f: PartFields) => catalog.store.change((s) => (s[libKey] ? { ...s, [libKey]: { ...s[libKey], ...f } } : s));
+    const withFields = (i: LibItem, { depth_mm, ...f }: PartFields): LibItem => ({ ...i, ...f, ...("depth_mm" in fields && { depth_mm: depth_mm ?? undefined }) });
+    if (!old) { editPart(libKey, (i) => withFields(i, fields)); return; }
+    const show = (f: PartFields) => catalog.store.change((s) => (s[libKey] ? { ...s, [libKey]: withFields(s[libKey], f) } : s));
     show(fields);
     if (await updateLibraryItem(libKey, fields)) { setStatus({ kind: "done", label: "Changed for everyone" }); return; }
     show(Object.fromEntries(Object.keys(fields).map((k) => [k, old[k as keyof PartFields]])));
@@ -539,7 +548,7 @@ export default function App() {
         : stop(u, why(e)))));
   }, [partNow]);
 
-  async function confirmUpload({ name, shared, band, meta, railOffsetMm, toMm }: PartForm) {
+  async function confirmUpload({ name, shared, band, meta, railOffsetMm, depthMm, toMm }: PartForm) {
     if (!partNow?.result) return;
     const part = toMm === 1 ? partNow.result : await uploadDxf(partNow.file, toMm);
     if (partOpen.current !== partNow) return; // the window was closed meanwhile
@@ -547,6 +556,7 @@ export default function App() {
     const item: DxfLibItem = {
       lib_key: key, name, source: "dxf", band,
       rail_offset_mm: railOffsetMm, // DIN-rail datum (from the DXF origin, or the user's value)
+      ...(depthMm ? { depth_mm: depthMm } : {}),
       ...(meta.manufacturer ? { manufacturer: meta.manufacturer } : {}),
       ...(meta.model ? { model: meta.model } : {}),
       ...(meta.description ? { description: meta.description } : {}),
@@ -642,7 +652,7 @@ export default function App() {
             onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
           />
           {stage.seen && (
-            <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} show={show}
+            <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} inside={depthShown ? found : null} show={show}
               onZoom={setCabinetZoom} onChoose={chooseCabinet}
               onMove={openCabinets && ((what, y) => set((m) => (m.cabinet ? { ...m, cabinet: choose(m.cabinet, moved(what, y)) } : m)))}
               door={openCabinets && { selected: doors.selected, onSelect: doors.select, onMove: doors.move, onDrop: (what, on, to, near) => doors.add(what, { on, to, near }), onDropCover: doors.addToSide, align: alignEnabled }} />
@@ -652,6 +662,7 @@ export default function App() {
 
       {onCabinet ? (
         <CabinetPanel model={model} library={library} issues={issues} set={set} editPart={editPart} selected={doors.selected} onSelect={doors.select} onCopy={doors.copy} onCount={doors.count} room={doors.room}
+          depth={depth} depthShown={depthShown} onDepthShown={setDepthShown} onEditPart={setEditKey}
           onProblem={(message) => setStatus({ kind: "error", message, edit: true })} onCabinet={chooseCabinet}
           onPanel={() => { openTab("panel"); setPane("drawing"); }} onShow={showPlace} />
       ) : (

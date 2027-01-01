@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import {
   entryOf, listSize, missing, namesake, panelBox, panelMm, type CabinetForm,
 } from "../model/cabinetEntry";
-import { findCabinet, type CabinetDrawing, type FoundSize, type Marks } from "../model/cabinetFinder";
+import { findInside } from "../model/cabinetDepth";
+import { drawnCabinet, findCabinet, type CabinetDrawing, type FoundSize, type Marks } from "../model/cabinetFinder";
 import { readLine } from "../model/cabinetLines";
 import { mark, toMark, turnSides, without, type Tool } from "../model/cabinetMarks";
 import type { Box, Point } from "../model/geometry";
@@ -93,6 +94,8 @@ export default function CheckCabinetModal({ title, note, drawing, start, marking
     setPanelTyped(box ? {} : all);
     if (box) commit((m) => ({ ...m, panel: box }), again);
   };
+
+  const plateAt = useMemo(() => { const drawn = drawnCabinet(found); return drawn && findInside(drawn.geometry, drawn.pictures).plate; }, [found]);
 
   /* saving */
   const [busy, setBusy] = useState(false);
@@ -215,6 +218,10 @@ export default function CheckCabinetModal({ title, note, drawing, start, marking
           <h4>Panel (mm)</h4>
           {pair("Width, height", ["width_mm", "Panel width"], ["height_mm", "Panel height"])}
           {pair("From left, from top", ["x_mm", "Panel from the left"], ["y_mm", "Panel from the top"])}
+
+          <div className="prow"><span className="plabel">Behind the front</span>
+            <NumberInput min={0} step={0.5} aria-label="Plate behind the front (mm)" placeholder="not known" value={form.plateAt ?? mm(plateAt)} onCommit={(v) => change({ plateAt: v > 0 && v !== mm(plateAt) ? v : undefined })} /></div>
+          <p className="rail-note">{form.plateAt ? "You typed how far the plate is behind the front of the cabinet." : plateAt ? "The plate is so far behind the front: the app found it in the side view." : "The side view doesn't show the plate. Type how far it is behind the front of the cabinet, if you know it: for the depth check."}</p>
 
           {sides.length === 1 && (
             <label className="prow"><span className="plabel">Side view shows</span>

@@ -1104,3 +1104,22 @@ drawing of the cabinet (`model/cabinetSides.ts`).
 - **Guard:** `covers`, `cabinetSides`, `cabinetSheet`, `cabinetPages`, `cabinetDxf`, `cabinetScreen`, `doorDrawing`, `test_in_cabinet.py`; 160 mistakes were planted on purpose, every one that
   changes something makes a test fail. By hand: 21 runs in a browser with a stand-in database, also with a finger and on a phone size.
 - **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-43. The depth check: what could go wrong — ✅ BUILT (2027-01-01)
+Every part is a box: its place from the front, and its depth. `model/cabinetDepth.ts` finds the doors and the plate in the side view, `model/depth.ts` says what faces what.
+- **People trust a green box, and the number behind it is wrong.** The worst case. So nothing is filled in silently: a part of the library without a depth isn't checked, the right side names it, and as
+  long as one is missing it says "enough room so far". What is only usual (lamps, buttons, meters, fans) is dashed and called an estimate, also in the list.
+- **The plate is taken from a wrong line.** It has to be as high as in the plate view, at the same height and in the back half; of several the best one counts. Right in all 19 real cabinets
+  whose drawing shows it, and none was found in the 9 others: there somebody types it. The same for the second door: right in all 9. Both numbers stand at the right side and can be typed over.
+- **Another cabinet** forgets the numbers that were typed for the one before.
+- **A wrong alarm** makes people stop reading. Side by side counts as free, whole mm are compared (29.6 is 30), a fan only counts when it is in the way, and each thing on a door has one line, however
+  many parts it meets. Of a wire duct only the piece in the way is coloured.
+- **Not checked:** a door while it swings, what stands out in front of the second door (the heads of buttons), locks, lamp and limit switch, frames of doors, bundles of wires. The depth of most HMIs in the
+  list is with the front frame, so it is some mm too careful.
+- **A database without the new column.** The parts are read with `*`, so the library is there all the same, and the number is only sent when somebody typed one. Then the app says that it was not saved.
+- **A file changes.** The boxes are only on the screen. 578 drawings and DXF plans were compared with the version before, letter by letter: the same.
+- **The pictures of a cabinet are big** (0.1 to 1.4 MB). They are only loaded for the check when a part has a depth, or something is on a door or a side.
+- **Slow with many lines.** The heaviest real cabinet, 500 parts on the panel and 20 on the doors: dragging a part on a door takes 17 to 20 ms a picture.
+- **Guard:** `cabinetDepth`, `depth`, `depthDrawing`, `covers`, `cabinet`, `cabinetPanel`, `cabinetEntry`, `validate`, `libraryStore`; 132 mistakes were planted on purpose, every one that changes
+  something makes a test fail. By hand: 16 runs in a browser with a stand-in database, also on a phone size.
+- **Not tested:** Safari and Firefox, a real phone or tablet, the real database.

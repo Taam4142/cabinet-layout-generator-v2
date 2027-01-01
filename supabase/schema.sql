@@ -159,6 +159,7 @@ create table if not exists public.library_items (
   manufacturer   text,                         -- BOM: orderable identity (human-entered)
   model          text,                         -- BOM: manufacturer model / part number
   description    text,                         -- BOM: long spec line (falls back to name)
+  depth_mm       double precision,             -- how far it stands out from the plate; null = not known
   created_by     uuid references public.profiles (id),
   created_at     timestamptz not null default now()
 );
@@ -167,6 +168,7 @@ alter table public.library_items add column if not exists band int;
 alter table public.library_items add column if not exists manufacturer text;
 alter table public.library_items add column if not exists model text;
 alter table public.library_items add column if not exists description text;
+alter table public.library_items add column if not exists depth_mm double precision;
 
 alter table public.library_items enable row level security;
 

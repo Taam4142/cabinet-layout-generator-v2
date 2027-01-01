@@ -19,6 +19,8 @@ export interface CabinetForm {
   size: Partial<Record<keyof FoundSize, number>>;
   /** What the maker has drawn already. It goes into the list of materials, and is never drawn a second time. */
   drawn: { description: string; qty: number }[];
+  /** The mounting plate, so many mm behind the front. Only what somebody typed: the app finds it in most side views (cabinetDepth.ts). */
+  plateAt?: number;
 }
 
 /** The parts that somebody can count in the drawing. */
@@ -104,7 +106,7 @@ export function entryOf(found: FoundCabinet, marks: Marks, form: CabinetForm): {
   return {
     cabinet: {
       brand: brand.trim(), series: series.trim(), model: model.trim(), type, width_mm: w, height_mm: h, depth_mm: d,
-      geometry: { ...drawn.geometry, ...(parts.length && { drawn: parts.map((p) => ({ ...p, description: p.description.trim() })) }) },
+      geometry: { ...drawn.geometry, ...(parts.length && { drawn: parts.map((p) => ({ ...p, description: p.description.trim() })) }), ...(form.plateAt && { plate_at_mm: form.plateAt }) },
     },
     pictures: drawn.pictures,
   };
@@ -113,7 +115,7 @@ export function entryOf(found: FoundCabinet, marks: Marks, form: CabinetForm): {
 /** A cabinet of the list as a drawing again: its views side by side, in mm, with everything marked the way it was saved.
  *  null = its pictures are made of something else than the lines that the DXF service writes. */
 export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: CabinetDrawing; marks: Marks; form: CabinetForm } | null {
-  const { body, views, panel, nuts, drawn } = cabinet.geometry;
+  const { body, views, panel, nuts, drawn, plate_at_mm } = cabinet.geometry;
   if (!Object.values(pictures).every((d) => /^[MLAZ\d\s.-]*$/.test(d))) return null;
   const boxes: Partial<Record<CabinetView, Box | null>> = {}, bodies: Partial<Record<CabinetView, Box>> = {}, lines: string[] = [];
   let x = 0;
@@ -139,7 +141,7 @@ export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: 
       views: boxes, bodies: Object.values(bodies), panel: box, nuts: nuts.map((n) => ({ x: box.x + n.x_mm, y: box.y + n.y_mm, d: n.d_mm })),
       lines: new Map(lines.map((l) => [l, true])), real,
     },
-    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: Object.fromEntries(typed.map((k) => [k, listed[k]])), drawn: counted(drawn) },
+    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: Object.fromEntries(typed.map((k) => [k, listed[k]])), drawn: counted(drawn), ...(plate_at_mm && { plateAt: plate_at_mm }) },
   };
 }
 const moved = (r: Rect, by: { x: number; y: number }): Box => ({ x: r.x_mm + by.x, y: r.y_mm + by.y, w: r.width_mm, h: r.height_mm });
