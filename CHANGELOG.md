@@ -10,6 +10,8 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+## [1.1.1] — 2027-01-01 — safer, and what a test of real use found
+
 ### Fixed — what a test of real use found in 1.1.0
 - **The depth check says "not checked" when it can't check.** If nobody knows where the plate is, the boxes are grey and the list says so. They were green. A part that is deeper than the cabinet itself is red, wherever the plate is.
 - **A fan that reaches into a wire duct:** **Divide the duct and move it away** cuts the side duct at the row ducts beside the fan, and that piece stands 5 mm away from it. One Undo takes it back.
@@ -1000,7 +1002,8 @@ plus PDF/PNG/SVG, all rendered from one JSON model.
 - Library dimensions marked `confirm:true` are estimates pending datasheet/DXF measurement; the IDEC
   FC6A-D16 was measured from its DXF at 70.19 × 103.29 mm.
 
-[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.5.0...v0.6.0
