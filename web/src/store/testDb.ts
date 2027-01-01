@@ -1,7 +1,7 @@
 /** A small Supabase for the tests of the stores: tables in memory, as far as the stores use them.
  *  Use: vi.mock("../lib/supabaseClient", async () => (await import("./testDb")).supabaseClientMock); */
 type Row = Record<string, unknown>;
-type Op = "select" | "insert" | "update" | "delete";
+type Op = "select" | "insert" | "update" | "delete" | "upsert";
 
 export const db = {
   tables: {} as Record<string, Row[]>,
@@ -33,7 +33,7 @@ const NO_ANSWER = { data: null, error: { message: "Failed to fetch" } };
 
 function query(table: string) {
   const tests: ((r: Row) => boolean)[] = [];
-  let op: Op = "select", body: Row = {}, returns = false, first = 0, max = 1000; // the server gives no more in one answer
+  let op: Op = "select", body: Row = {}, keys: string[] = [], returns = false, first = 0, max = 1000; // the server gives no more in one answer
   let count: number | null = null, counts = false;
   const sorts: ((a: Row, b: Row) => number)[] = [];
 
@@ -44,6 +44,13 @@ function query(table: string) {
     if (op === "insert") {
       const row = { id: `new-${all.length}`, ...body };
       all.push(row);
+      return db.lost(table, op) ? null : [row];
+    }
+    if (op === "upsert") { // "insert … on conflict (keys) do update"
+      const old = all.find((r) => keys.every((k) => r[k] === body[k]));
+      if (!db.may(table, op, old ?? body)) return null; // here the server says no
+      const row = old ? Object.assign(old, body) : { id: `new-${all.length}`, ...body };
+      if (!old) all.push(row);
       return db.lost(table, op) ? null : [row];
     }
     // a change that the access rules refuse is no error: the row is just not touched
@@ -65,6 +72,7 @@ function query(table: string) {
     select: (_?: string, o?: { count: "exact" }) => { returns = true; counts = !!o; return q; },
     insert: (b: Row) => change("insert", b),
     update: (b: Row) => change("update", b),
+    upsert: (b: Row, { onConflict }: { onConflict: string }) => { keys = onConflict.split(","); return change("upsert", b); },
     delete: () => change("delete"),
     eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q; },
     is: (k: string, v: null) => { tests.push((r) => (r[k] ?? null) === v); return q; },
@@ -91,7 +99,7 @@ export const supabaseClientMock = {
     // like the real client: every request from one table object starts with no filters
     from: (table: string) => ({
       select: (c?: string, o?: { count: "exact" }) => query(table).select(c, o), insert: (b: Row) => query(table).insert(b),
-      update: (b: Row) => query(table).update(b), delete: () => query(table).delete(),
+      update: (b: Row) => query(table).update(b), delete: () => query(table).delete(), upsert: (b: Row, o: { onConflict: string }) => query(table).upsert(b, o),
     }),
     rpc: async (name: string, args: Row) => (db.down(name, "select") ? NO_ANSWER : { data: db.rpc[name](args), error: null }),
     auth: { getSession: async () => ({ data: { session: { user: { id: db.user } } } }) },

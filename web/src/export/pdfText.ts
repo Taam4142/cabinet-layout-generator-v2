@@ -11,6 +11,8 @@
  * which is not the font that gets printed.
  */
 
+import { THAI_FONT } from "../model/sheet";
+
 /** The face name registered with jsPDF. */
 export const PDF_FONT = "Sarabun";
 
@@ -119,7 +121,7 @@ const BOLD_BY = 0.03;
 export function setInPdfFont(svg: string, font: PdfFont): string {
   return svg.replace(TEXT_EL, (whole, attrs: string, content: string) => {
     const raw = unesc(content);
-    if (BUILT_IN.test(raw)) return whole;
+    if (BUILT_IN.test(raw) && !attrs.includes(`"${THAI_FONT}"`)) return whole; // one that stands beside Thai lines looks like them
     // a sign the font doesn't have prints as "?": jsPDF would drop it without a word
     const known = [...raw.trim().replace(/\s+/g, " ")]
       .map((c) => SAME_SIGN[c] ?? c)

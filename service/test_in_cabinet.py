@@ -138,11 +138,13 @@ for e in rings:
 assert close(inserts["NUTS"].dxf.insert.vec2, (0, 0))
 print("OK: the nuts are rings of short lines")
 
-# 8) sizes and titles: large enough on the paper, bold where the PDF is bold
+# 8) sizes, titles and spec lines: large enough on the paper, bold where the PDF is bold, and the spec lines all in one font
 for t in CABINET["texts"]:
     e = next(e for e in msp.query("TEXT") if e.dxf.text == t["text"] and close(e.get_placement()[1].vec2, (t["x"], PLATE_H - t["y"])))
     assert abs(e.dxf.height - t["em"] * CAP) < 1e-6 and round(e.dxf.rotation) % 360 == -(t.get("turn") or 0) % 360
-    assert e.dxf.style == ("ARIAL_BOLD" if t.get("bold") else "ARIAL") and e.dxf.halign == 1
+    assert e.dxf.style == ("THAI" if t.get("thai") else "ARIAL_BOLD" if t.get("bold") else "ARIAL") and e.dxf.halign == (1 if t["anchor"] == "middle" else 0)
+SPEC = {t["text"] for t in CABINET["texts"] if t.get("thai")}
+assert SPEC == {"- สี RAL 7032", "- Electro Galvanized Coated", "- เหล็กหนา 1.4 mm.", "- ขนาด 600 × 900 × 250 mm."}
 assert doc.styles.get("ARIAL_BOLD").dxf.font == "arialbd.ttf"
 sizes = [e for e in msp.query("LINE") if e.dxf.start.x < -100 or e.dxf.end.x < -100]
 assert len(sizes) == CABINET["lines"].count("M") == 15 and {e.dxf.layer for e in sizes} == {"TEXT"}
@@ -172,7 +174,7 @@ print("OK: both sheets show their drawing, at the scale and the place of the PDF
 for layout in doc.layouts:
     for e in layout.query("TEXT"):
         thai = any("\u0e00" <= c <= "\u0e7f" for c in e.dxf.text)
-        assert (e.dxf.style == "THAI") == thai, (layout.name, e.dxf.text, e.dxf.style)
+        assert (e.dxf.style == "THAI") == (thai or e.dxf.text in SPEC), (layout.name, e.dxf.text, e.dxf.style)  # one that stands beside Thai lines looks like them
 assert "ตู้ควบคุม 7" in [e.dxf.text for e in doc.layouts.get("CABINET").query("TEXT")] and doc.styles.get("THAI").dxf.font == "tahoma.ttf"
 print("OK: Thai names are in Tahoma")
 

@@ -203,6 +203,8 @@ export interface CabinetGeometry {
   /** The mounting plate, so far behind the front of the body. Only where somebody typed it: else the app looks for it in the side
    *  view (cabinetDepth.ts). */
   plate_at_mm?: number;
+  /** How thick its steel is. The maker writes it into the title block, or somebody typed it. */
+  steel_mm?: number;
 }
 
 /** What a project chooses for its cabinet (cabinetOptions.ts). Not there = as the maker drew it. */
@@ -271,6 +273,8 @@ export interface LayoutCabinet extends CabinetOptions {
    *  drawing doesn't always show them (cabinetDepth.ts). */
   plate_at_mm?: number;
   door2_at_mm?: number;
+  /** Text at the bottom right of its sheet (specLines.ts), as somebody typed it: 1 to 5 are the left column, 6 to 10 the right one. "" = nothing there. */
+  lines?: string[];
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */

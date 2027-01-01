@@ -21,6 +21,8 @@ export interface CabinetForm {
   drawn: { description: string; qty: number }[];
   /** The mounting plate, so many mm behind the front. Only what somebody typed: the app finds it in most side views (cabinetDepth.ts). */
   plateAt?: number;
+  /** How thick its steel is, in mm. */
+  steel?: number;
 }
 
 /** The parts that somebody can count in the drawing. */
@@ -28,12 +30,18 @@ const DRAWN = ["FAN", "FILTER", "LED", "LIMIT SWITCH"];
 const counted = (drawn: CabinetForm["drawn"] = []): CabinetForm["drawn"] =>
   [...DRAWN.filter((name) => !drawn.some((p) => p.description === name)).map((description) => ({ description, qty: 0 })), ...drawn];
 
+/** How thick the steel is, as a maker writes it into the title block: "PLATE-1.4 mm.t". Two different numbers: nobody knows which one. */
+export function steelIn(texts: CabinetDrawing["texts"]): number | undefined {
+  const found = new Set(texts.flatMap(({ text }) => [...text.matchAll(/(?<![\d.,])(\d(?:\.\d+)?)\s*mm\.?\s*t\b/gi)].map((m) => Number(m[1]))).filter((mm) => mm > 0));
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
 /** What is known before anybody types: the file has the name of the cabinet ("EX-13.dxf"), and a series is of one brand
- *  and one type. `list` has the newest first. */
-export function formFor(file: string, list: readonly Cabinet[]): CabinetForm {
+ *  and one type. `list` has the newest first, `texts` are those of the drawing. */
+export function formFor(file: string, list: readonly Cabinet[], texts: CabinetDrawing["texts"] = []): CabinetForm {
   const model = file.replace(/\.dxf$/i, "").trim(), series = /^(\D*?)[\s_-]*\d/.exec(model)?.[1] ?? "";
-  const like = list.find((c) => same(c.series, series));
-  return { brand: (like ?? list[0])?.brand ?? "", series, model, type: like?.type ?? "", size: {}, drawn: counted() };
+  const like = list.find((c) => same(c.series, series)), steel = steelIn(texts);
+  return { brand: (like ?? list[0])?.brand ?? "", series, model, type: like?.type ?? "", size: {}, drawn: counted(), ...(steel && { steel }) };
 }
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -106,7 +114,7 @@ export function entryOf(found: FoundCabinet, marks: Marks, form: CabinetForm): {
   return {
     cabinet: {
       brand: brand.trim(), series: series.trim(), model: model.trim(), type, width_mm: w, height_mm: h, depth_mm: d,
-      geometry: { ...drawn.geometry, ...(parts.length && { drawn: parts.map((p) => ({ ...p, description: p.description.trim() })) }), ...(form.plateAt && { plate_at_mm: form.plateAt }) },
+      geometry: { ...drawn.geometry, ...(parts.length && { drawn: parts.map((p) => ({ ...p, description: p.description.trim() })) }), ...(form.plateAt && { plate_at_mm: form.plateAt }), ...(form.steel && { steel_mm: form.steel }) },
     },
     pictures: drawn.pictures,
   };
@@ -115,7 +123,7 @@ export function entryOf(found: FoundCabinet, marks: Marks, form: CabinetForm): {
 /** A cabinet of the list as a drawing again: its views side by side, in mm, with everything marked the way it was saved.
  *  null = its pictures are made of something else than the lines that the DXF service writes. */
 export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: CabinetDrawing; marks: Marks; form: CabinetForm } | null {
-  const { body, views, panel, nuts, drawn, plate_at_mm } = cabinet.geometry;
+  const { body, views, panel, nuts, drawn, plate_at_mm, steel_mm } = cabinet.geometry;
   if (!Object.values(pictures).every((d) => /^[MLAZ\d\s.-]*$/.test(d))) return null;
   const boxes: Partial<Record<CabinetView, Box | null>> = {}, bodies: Partial<Record<CabinetView, Box>> = {}, lines: string[] = [];
   let x = 0;
@@ -141,7 +149,7 @@ export function reopen(cabinet: Cabinet, pictures: CabinetPictures): { drawing: 
       views: boxes, bodies: Object.values(bodies), panel: box, nuts: nuts.map((n) => ({ x: box.x + n.x_mm, y: box.y + n.y_mm, d: n.d_mm })),
       lines: new Map(lines.map((l) => [l, true])), real,
     },
-    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: Object.fromEntries(typed.map((k) => [k, listed[k]])), drawn: counted(drawn), ...(plate_at_mm && { plateAt: plate_at_mm }) },
+    form: { brand: cabinet.brand, series: cabinet.series, model: cabinet.model, type: cabinet.type, size: Object.fromEntries(typed.map((k) => [k, listed[k]])), drawn: counted(drawn), ...(plate_at_mm && { plateAt: plate_at_mm }), ...(steel_mm && { steel: steel_mm }) },
   };
 }
 const moved = (r: Rect, by: { x: number; y: number }): Box => ({ x: r.x_mm + by.x, y: r.y_mm + by.y, w: r.width_mm, h: r.height_mm });

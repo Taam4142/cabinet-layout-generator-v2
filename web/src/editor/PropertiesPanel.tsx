@@ -115,7 +115,7 @@ export default function PropertiesPanel({
 
   /** Select what an issue is about (null: the plate). Its fields are at the top. */
   function show(place: Place | null) {
-    if (place?.kind === "door" || place?.kind === "side") return onCabinetPart(place.id);
+    if (place?.kind === "door" || place?.kind === "side" || place?.kind === "lines") return onCabinetPart(place.id);
     setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
     panel.current?.scrollTo({ top: 0 });
   }

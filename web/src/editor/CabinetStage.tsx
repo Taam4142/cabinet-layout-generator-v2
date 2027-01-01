@@ -7,19 +7,22 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
 import NoAnswer from "../lib/NoAnswer";
 import { VIEW_NAME } from "../model/cabinet";
-import type { Movable } from "../model/cabinetOptions";
+import { withOptions, type Movable } from "../model/cabinetOptions";
 import { inCabinet, nutsBehind, type InCabinet } from "../model/cabinetPanel";
+import { scaleOnA3 } from "../model/cabinetSheet";
 import { insideOf, type Inside } from "../model/cabinetDepth";
 import { isSide, type SideAreas } from "../model/cabinetSides";
 import { depthOf } from "../model/depth";
 import type { Box, Point, Size } from "../model/geometry";
+import { SPEC_LINES } from "../model/specLines";
 import type { CabinetPictures, Cover, LayoutCabinet, LayoutModel, Library } from "../model/types";
-import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Show } from "../render/cabinetScreen";
+import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, specOnScreen, type Show } from "../render/cabinetScreen";
 import { depthPicture, nearOnPlate } from "../render/depthDrawing";
 import { overPanel } from "../render/doorDrawing";
 import { usePanZoom } from "../share/usePanZoom";
 import { usePictures } from "../store/usePictures";
 import DoorLayer, { DepthBoxes, DepthLayer, DoorGrips } from "./DoorLayer";
+import SpecLayer from "./SpecLayer";
 import { useDoors, type DoorEditing } from "./useDoors";
 import { usePanel } from "./usePanel";
 import { READABLE_PX } from "./zoom";
@@ -75,9 +78,9 @@ export default function CabinetStage({ model, library, areas, active, onChoose, 
   );
 }
 
-/** The cabinet without its door parts, and without the heights of its fans and filters. It is the same one until something about the
- *  cabinet itself changes, or which sides are on the sheet: its lines are many. */
-function useBare({ drawing, parts: _, fans, filters, ...chosen }: LayoutCabinet): LayoutCabinet {
+/** The cabinet without its door parts and its spec lines, and without the heights of its fans and filters. It is the same one until
+ *  something about the cabinet itself changes, or which sides are on the sheet: its lines are many. */
+function useBare({ drawing, parts: _, lines: __, fans, filters, ...chosen }: LayoutCabinet): LayoutCabinet {
   const flat = (covers?: Cover[]) => covers?.map((o) => ({ ...o, y_mm: 0 }));
   const options = JSON.stringify({ ...chosen, fans: flat(fans), filters: flat(filters) });
   return useMemo(() => ({ drawing, ...JSON.parse(options) as object }), [drawing, options]);
@@ -87,10 +90,13 @@ function useBare({ drawing, parts: _, fans, filters, ...chosen }: LayoutCabinet)
 const Tip = ({ x, y, children }: Point & { children: ReactNode }) => <div className="tip" style={{ left: x + 10, top: y, transform: "translateY(-50%)" }}>{children}</div>;
 
 function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, inside: found, ref }: Common & { model: InCabinet; pictures: CabinetPictures; areas: SideAreas }) {
-  const { plate } = model, cabinet = useBare(model.cabinet);
-  const views = useMemo(() => screenViews({ cabinet, plate }, pictures, show), [cabinet, plate, pictures, show]);
+  const { plate, cabinet: { lines: specLines } } = model, cabinet = useBare(model.cabinet), canEdit = !!door;
+  const chosen = useMemo(() => withOptions({ cabinet, plate }, pictures), [cabinet, plate, pictures]);
+  const n = scaleOnA3({ cabinet: { ...chosen.model.cabinet, lines: specLines }, plate }); // they can need room on the sheet
+  const views = useMemo(() => screenViews(chosen, show, n), [chosen, show, n]);
   const nuts = useMemo(() => nutsBehind({ cabinet, plate }), [cabinet, plate]);
-  const zoom = usePanZoom(useCallback((room: Size) => arrange(views, room), [views]), { arrows: !door?.selected.length });
+  const zoom = usePanZoom(useCallback((room: Size) => arrange(views, room, show === "all" ? specOnScreen({ lines: specLines }, room.w, canEdit) : null), [views, show, specLines, canEdit]),
+    { arrows: !door?.selected.length });
   const { box, content, view, at, fitAll, zoomBy } = zoom, now = view?.scale ?? 0;
 
   const shown = useRef(show); // another view: all of it in sight, wherever somebody had moved the one before
@@ -188,6 +194,7 @@ function Drawing({ model, library, pictures, areas, show, onZoom, onMove, door, 
               <text key={i} className={t.pale ? "off" : undefined} x={t.x} y={t.y} fontSize={t.em} fontWeight={t.bold ? 700 : undefined} textAnchor="middle"
                 transform={t.turn ? `rotate(${t.turn} ${t.x} ${t.y})` : undefined}>{t.text}</text>
             ))}
+            {content.spec && <SpecLayer spec={content.spec} pxPerMm={now} scale={content.scale} canEdit={canEdit} selected={door?.selected[0] === SPEC_LINES} />}
           </g>
         </svg>
       )}

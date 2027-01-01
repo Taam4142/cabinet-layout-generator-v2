@@ -228,6 +228,69 @@ describe("what doesn't fit together", () => {
   });
 });
 
+describe("the spec lines", () => {
+  const USUAL = ["สี RAL 7032", "Electro Galvanized Coated", "เหล็กหนา 1.4 mm."], TEN = Array.from({ length: 10 }, (_, i) => `Electro Galvanized Coated ${i}`);
+  const sheet = (c: Cabinet, lines: string[] | undefined, { area, k } = A3, more: Partial<LayoutCabinet> = {}) => cabinetSheet({ drawing: c, ...more, ...(lines && { lines }) }, ownPanel(c), area, k);
+  const spec = (s: CabinetSheet) => s.texts.filter((t) => t.anchor === "start"), rest = ({ texts: all, lines, views, n }: CabinetSheet) => ({ n, views, lines, texts: all.filter((t) => t.anchor === "middle") });
+  /** What their letters cover. */
+  const block = (s: CabinetSheet) => ({
+    left: Math.min(...spec(s).map((t) => t.x)), right: Math.max(...spec(s).map((t) => t.x + widthEm(t.text) * t.h)), top: Math.min(...spec(s).map((t) => t.y - 0.96 * t.h)), bottom: Math.max(...spec(s).map((t) => t.y + 0.34 * t.h)),
+  });
+
+  it("stand in the lower right corner, with letters like those of the titles", () => {
+    const { area } = A3, s = sheet(cabinet(800, 1200, 300), [...USUAL, "", "", "ขนาด 800 × 1200 × 300 mm.", "x"]), lines = spec(s), b = block(s);
+    expect(lines.map((t) => [t.text, t.h, t.bold])).toEqual(["- สี RAL 7032", "- Electro Galvanized Coated", "- เหล็กหนา 1.4 mm.", "- ขนาด 800 × 1200 × 300 mm.", "- x"].map((text) => [text, 4.2, undefined]));
+    expect([b.right, b.bottom]).toEqual([expect.closeTo(area.x + area.w, 6), expect.closeTo(area.y + area.h, 6)]);
+    expect(lines.map((t) => +(t.y - lines[0].y).toFixed(6))).toEqual([0, 6.4, 12.8, 0, 6.4]); // both columns begin at the top
+    expect(new Set(lines.map((t) => t.x)).size).toBe(2);
+    expect(lines.every((t) => t.thai)).toBe(true); // all of them in the font of the Thai ones
+    expect(spec(sheet(cabinet(800, 1200, 300), ["COLOUR RAL 7032"])).map((t) => "thai" in t)).toEqual([false]);
+  });
+
+  it("nothing else changes as long as there is room for them", () => {
+    for (const [w, h, d] of [[800, 1200, 300], [1000, 1000, 300], [600, 800, 250]]) expect(rest(sheet(cabinet(w, h, d), USUAL)), `${w} × ${h}`).toEqual(rest(sheet(cabinet(w, h, d), undefined)));
+    expect(sheet(cabinet(800, 1200, 300), ["", " - "])).toEqual(sheet(cabinet(800, 1200, 300), undefined));
+  });
+
+  it("first the views move, up or to the left, and only then they get smaller", () => {
+    const first = (c: Cabinet) => [undefined, USUAL, TEN].map((lines) => { const { n, views: [{ x, y }] } = sheet(c, lines); return [n, +x.toFixed(1), +y.toFixed(1)]; });
+    expect(first(cabinet(600, 1000, 250))).toEqual([[5, 38, 23.7], [5, 38, 16.2], [8, 92.4, 61.2]]); // above them
+    expect(first(cabinet(800, 1800, 400))).toEqual([[8, 58, 14.8], [8, 39, 14.8], [10, 83, 23.4]]); // beside them
+  });
+
+  it("whatever the size: no view, no title and no size is on them, all is inside the area, and no larger scale would fit", () => {
+    const sizes = [280, 450, 800, 1200, 2400].flatMap((w) => [350, 750, 1200, 2100, 3000].flatMap((h) => [120, 300, 800].map((d) => [w, h, d])));
+    const ways = { above: 0, beside: 0 };
+    for (const paper of [A3, A4]) for (const [w, h, d] of sizes) for (const lines of [["RAL 7032"], USUAL, TEN, [..."x".repeat(10)].map((x) => x.repeat(200))]) for (const fans of [undefined, [{ side: "left", inch: 4, y_mm: 200 }, { side: "right", inch: 4, y_mm: 200 }] satisfies Cover[]]) {
+      const c = cabinet(w, h, d), s = sheet(c, lines, paper, { fans }), { area, k } = paper, b = block(s), name = `${w} × ${h} × ${d}, ${lines.length} lines, A${k === 1 ? 3 : 4}, ${fans ? "both sides" : "one side"}, 1:${s.n}`;
+      const other = [
+        ...covered(c, s), ...s.lines.map((l) => ({ left: Math.min(l.x1, l.x2), right: Math.max(l.x1, l.x2), top: Math.min(l.y1, l.y2), bottom: Math.max(l.y1, l.y2) })),
+        ...s.texts.filter((t) => t.bold).map((t) => { const half = (widthEm(t.text) * t.h) / 2; return { left: t.x - half, right: t.x + half, top: t.y - t.h, bottom: t.y + t.h / 4 }; }),
+      ];
+      const above = other.every((o) => o.bottom < b.top), beside = other.every((o) => o.right < b.left);
+      expect(above || beside, name).toBe(true);
+      ways[above ? "above" : "beside"]++;
+      for (const o of [...other, b]) expect(o.left > area.x - 0.01 && o.right < area.x + area.w + 1 && o.top > area.y - 1 && o.bottom < area.y + area.h + 0.01, name).toBe(true);
+      expect([s.box.x <= Math.min(b.left, other[0].left) + 0.01, s.box.x + s.box.w >= b.right - 0.01, s.box.y + s.box.h >= b.bottom - 0.01], name).toEqual([true, true, true]); // `box` is all of it
+      if (s.n === 2) continue;
+      const bigger = [2, 5, 8, 10, 15, 20, 50, 100].findLast((n) => n < s.n)!, room = { w: area.w - (b.right - b.left) - 6 * k, h: area.h - (b.bottom - b.top) - 6 * k };
+      const fits = (r: { w: number; h: number }) => { const one = cabinetSheet({ drawing: c, fans }, ownPanel(c), { x: 0, y: 0, ...r }, k); return one.n <= bigger; };
+      expect(fits({ w: area.w, h: room.h }) || fits({ w: room.w, h: area.h }), `${name} could be 1:${bigger}`).toBe(false);
+    }
+    expect(Math.min(ways.above, ways.beside)).toBeGreaterThan(40); // both happen
+  });
+
+  it("the scale of the sheet knows them, so letters on the doors are as large as there", () => {
+    const c = cabinet(700, 1050, 300), plate = { ...ownPanel(c), origin: "top_left" as const };
+    expect([scaleOnA3({ cabinet: { drawing: c }, plate }), scaleOnA3({ cabinet: { drawing: c, lines: USUAL }, plate })]).toEqual([5, 8]);
+  });
+
+  it("on A4 they are smaller, like the frame", () => {
+    const [a, b] = spec(sheet(cabinet(800, 1200, 300), USUAL, A4));
+    expect([a.h, b.y - a.y]).toEqual([expect.closeTo(4.2 * 0.7071, 3), expect.closeTo(6.4 * 0.7071, 3)]);
+  });
+});
+
 describe("the note about dashes", () => {
   const NOTE = "LONG DASHES = SIZE NOT CONFIRMED";
   it("stands between the inside and its title, clear of the sizes of its neighbours", () => {

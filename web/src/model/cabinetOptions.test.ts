@@ -74,8 +74,8 @@ describe("where the locks are", () => {
 });
 
 describe("without a choice", () => {
-  it("fans and filters are no change of the cabinet: they come later, in front of it", () => {
-    const { model, pictures } = cabinet({}), more = { ...model, cabinet: { ...model.cabinet, fans: [{ side: "left" as const, inch: 4 as const, y_mm: 300 }] } }, done = withOptions(more, pictures);
+  it("fans, filters and spec lines are no change of the cabinet: they come later, in front of it or beside it", () => {
+    const { model, pictures } = cabinet({}), more = { ...model, cabinet: { ...model.cabinet, fans: [{ side: "left" as const, inch: 4 as const, y_mm: 300 }], lines: ["RAL 7032"], plate_at_mm: 230 } }, done = withOptions(more, pictures);
     expect([done.model === more, done.pictures === pictures]).toEqual([true, true]);
   });
 

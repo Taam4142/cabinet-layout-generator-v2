@@ -51,6 +51,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetStage.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
 | Parts on the doors (`render/doorDrawing.ts`, `model/doorLetters.ts`, `editor/DoorLayer.tsx`) | lines as those of the maker · letters under a part 2.8 em on the paper, the next line 1.2 em below · name plate: capitals 0.34 of its height, or 0.245 + 0.175, or 0.2 + 0.15 + 0.15, the first line bold · on the screen: chosen `#2f6fed` @ 2.5, lies on another one `#c00000`, guide lines `#e08600` |
 | Fans and filters (`render/doorDrawing.ts`, `model/covers.ts`) | the cover from outside: 4 inch 150 × 150 mm, 6 inch 255 × 255 mm, corners of 6 mm; a filter has 7 slots, 0.8 of its width, 0.12 apart · the text above it, 2.8 em on the paper · colours as on the doors |
+| Spec lines (`model/specLines.ts`, `editor/SpecLayer.tsx`) | on A3: 4.2 em, not bold, 6.4 mm from line to line, 12 mm between the two columns, a line at most 184 mm wide (else smaller letters), 6 mm of air to the views · one Thai letter, and all of them are in Tahoma (PDF: Sarabun), else Arial · on the screen 12 px, 18 px from line to line, frame `#2f6fed` @ 1.2, dashed 5-3 as long as there are none |
 | Depth check, only on the screen (`render/depthDrawing.ts`, `model/depth.ts`) | 30 mm or more `#1a7f37` · less `#a86a00`, frame `#d99a00` · overlap `#c00000` · the plate `#2f6fed` · an estimate is dashed 5-3. Estimates: HMI, lamp, button and selector 60 mm behind the door, meter 62; fan 4 inch 120 × 120 × 38, 6 inch 172 × 172 × 51; filter 4 inch 124 × 124 × 24, 6 inch 224 × 224 × 25 |
 | Overlap alert | stroke `#e00000`, fill `#fde2e2` |
 | Too-tight alert | stroke `#e08600`, fill `#fff3e0` (snap guides also `#e08600`) |
@@ -134,6 +135,7 @@ cabinet-layout-generator-v2/
 │     │   cabinetSides (the mirror image of a side, and where there is room on it) · covers (fans and filters: how many, where, what is wrong) ·
 │     │   cabinetDepth (where the doors and the plate are in the side view) · depth (every part as a box: what faces what, how much air is between) ·
 │     │   doorParts (HMI, lamps … on its doors: add, move, snap, what is wrong) · doorHoles (holes and glass that the maker drew) ·
+│     │   specLines (text at the bottom right of that sheet; size and steel follow the cabinet) ·
 │     │   doorLetters (on a name plate, under a part) · hmi (operator panels and their sizes) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
@@ -155,6 +157,7 @@ cabinet-layout-generator-v2/
 │     │                            Revisions(+Activity) / Share / Welcome, and OpenDialog ·
 │     │                            CabinetsModal (admins) with CabinetList → AddCabinetsModal (files) → CheckCabinetModal + CabinetPicture;
 │     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsForm (its options, in CabinetPanel) · CoverForm (its fans and filters, below) ·
+│     │                            SpecLinesForm (ten boxes for the spec lines; SpecLayer shows them in the drawing) ·
 │     │                            DepthForm (the depth check, below that) · DepthField (how deep a part is, where it is uploaded or edited) ·
 │     │                            ExportModal (panel only, or in its cabinet)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
@@ -164,6 +167,7 @@ cabinet-layout-generator-v2/
 │     │                            useCloudProjects (open/save/dup/folders/history hook) · lastOpen (a refresh brings the layout back) ·
 │     │                            libraryStore (shared parts, rowToItem) · sharedParts + useSharedParts (are they here?) ·
 │     │                            draft + useDraft (safety copy) · localFile (JSON) · cabinetStore + usePictures (pictures of the cabinets, stored once) ·
+│     │                            specLinesStore (the spec lines that the team saved for a series) ·
 │     │                            backupStatus (backup heartbeat read + useBackupHealth hook) ·
 │     │                            changed (did a write touch a row?) · allRows (lists over 1,000 rows) · testDb (small Supabase for the store tests)
 │     ├─ auth/                     SignInGate · AuthProvider/Context · session (who may work here, tested) · auth.css

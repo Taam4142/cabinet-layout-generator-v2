@@ -50,6 +50,8 @@ const PARTS: DoorPart[] = [
 ];
 /** One of each kind, on both sides. The maker drew only the right one. */
 const COVERS = { fans: [{ side: "right", inch: 4, y_mm: 225 }], filters: [{ side: "left", inch: 4, y_mm: 700 }, { side: "right", inch: 4, y_mm: 500 }] } satisfies Partial<InCabinet["cabinet"]>;
+/** In both columns. One of them has no Thai letters, but it stands beside some. */
+const LINES = ["สี RAL 7032", "Electro Galvanized Coated", "", "- เหล็กหนา 1.4 mm.", "", "ขนาด 600 × 900 × 250 mm."];
 /** The front door has a glass. */
 const GLASS: CabinetPictures = { ...PICTURES, front: `${PICTURES.front}${roundRect(80, 100, 440, 600, 40)}` };
 const dxf = (m = layout(), pictures = PICTURES) => cabinetDxf(m, LIB, pictures);
@@ -63,6 +65,8 @@ describe("the DXF of a panel in its cabinet", () => {
     ["with a second door", layout(), PICTURES], ["with every option", layout(ALL), PICTURES],
     ["with one door, and a smaller panel", layout({}, (c) => { delete c.geometry.views.door2; }, { width_mm: 400, height_mm: 460 }), PICTURES],
     ["with fans and filters on both sides", layout({ ...ALL, ...COVERS }), PICTURES], ["with a fan on the side that the maker didn't draw", layout({ fans: [{ side: "left", inch: 4, y_mm: 300 }] }), PICTURES],
+    ["with spec lines below the views", layout({ lines: LINES }), PICTURES], ["with spec lines in English only", layout({ lines: ["COLOUR RAL 7032"] }), PICTURES],
+    ["with spec lines beside the views", layout({ lines: LINES }, (c) => { c.geometry.body.height_mm = 2150; delete c.geometry.views.door2; }), PICTURES],
     ["with the left side only, and a panel that is too big", layout({}, (c) => { c.geometry.views.left = c.geometry.views.right; delete c.geometry.views.right; }, { width_mm: 700, height_mm: 1500 }), { ...PICTURES, left: PICTURES.right }],
   ];
   it.each(cases)("%s: everything is on its sheet where the PDF has it, at the same scale", (_name, m, pictures) => {
@@ -78,8 +82,10 @@ describe("the DXF of a panel in its cabinet", () => {
       expect(same).toHaveLength(1);
       expect(t.em / scales[0]).toBeCloseTo(Number(same[0][3]), 2);
       expect([`text-anchor="${t.anchor}"`, t.bold && `font-weight="bold"`, t.turn && `rotate(${t.turn} `].every((a) => !a || same[0][4].includes(a))).toBe(true);
+      expect(same[0][4].includes("Tahoma")).toBe(!!t.thai);
     }
-    expect(d.texts.length).toBe(d.views.length + 3 + 1); // titles, three sizes, the line about the dashes
+    const spec = (m.cabinet.lines ?? []).filter(Boolean).length;
+    expect(d.texts.length).toBe(d.views.length + 3 + 1 + spec); // titles, three sizes, the line about the dashes
     // the second sheet: the top left corner of the panel
     const [, x, y] = /<g transform="translate\(([-\d.]+) ([-\d.]+)\)/.exec(second)!.map(Number);
     expect(onPaper(d, 1, 0, 0)).toEqual(near([x, y]));
@@ -190,13 +196,20 @@ describe("the DXF of a panel in its cabinet", () => {
     expect(symbols.map((b) => [Math.min(...b.map((o) => o.x)), Math.max(...b.map((o) => o.x + o.w))])).toEqual([[0, 292], [-42, 250]]);
   });
 
+  it("spec lines are in real mm beside the drawing, in the corner of its sheet, all in the font of the Thai ones", () => {
+    const { texts, sheets: [{ n, area }] } = dxf(layout({ lines: LINES })), block = texts.filter((t) => t.anchor === "start");
+    expect(block.map((t) => [t.text, t.thai, t.em / n])).toEqual(["- สี RAL 7032", "- Electro Galvanized Coated", "- เหล็กหนา 1.4 mm.", "- ขนาด 600 × 900 × 250 mm."].map((text) => [text, true, 4.2]));
+    for (const t of block) expect([t.x > area.x + area.w / 2, t.x < area.x + area.w, t.y > area.y + 0.8 * area.h, t.y < area.y + area.h]).toEqual([true, true, true, true]);
+    expect(dxf(layout({ lines: ["COLOUR RAL 7032"] })).texts.filter((t) => "thai" in t)).toEqual([]); // Arial, as all the rest
+  });
+
   it("without parts on the doors the request is as before: an older service understands it", () => {
     expect(JSON.stringify(dxf(layout(ALL)))).not.toContain('"door"');
     expect(dxf(layout({ ...ALL, parts: [PARTS[0]] })).views.map((v) => "door" in v)).toEqual([true, false, false, false]);
   });
 
   it("the service tests its DXF with this request, so both sides fit together", async () => {
-    const m = layout({ ...ALL, ...COVERS, parts: PARTS }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
+    const m = layout({ ...ALL, ...COVERS, parts: PARTS, lines: LINES }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
     await expect(`${JSON.stringify(request, null, 1)}\n`).toMatchFileSnapshot("./cabinetDxf.example.json");
   });
 });

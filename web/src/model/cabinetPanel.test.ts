@@ -99,6 +99,13 @@ describe("choose, change and remove", () => {
     expect("cabinet" in withCabinet(after, null)).toBe(false);
   });
 
+  it("spec lines stay, with the size and the steel of the next one", () => {
+    const steel = (c: Cabinet, steel_mm: number, width_mm: number): Cabinet => ({ ...c, width_mm, geometry: { ...c.geometry, steel_mm } });
+    const m = withCabinet(newModel("T"), steel(cabinet, 1.2, 600)), typed = { ...m, cabinet: { ...m.cabinet!, lines: ["RAL 7032", "", "ขนาด 600 × 900 × 250 mm.", "เหล็กหนา 1.2 mm."] } };
+    expect(withCabinet(typed, steel(cabinet, 1.4, 800)).cabinet!.lines).toEqual(["RAL 7032", "", "ขนาด 800 × 900 × 250 mm.", "เหล็กหนา 1.4 mm."]);
+    expect(withCabinet(typed, cabinet).cabinet!.lines).toEqual(["RAL 7032", "", "ขนาด 600 × 900 × 250 mm.", "เหล็กหนา X mm."]);
+  });
+
   it("where the plate is, typed by somebody, belongs to the cabinet before", () => {
     const m = withCabinet(newModel("T"), cabinet), typed = { ...m, cabinet: { ...m.cabinet!, lamp: true as const, plate_at_mm: 230, door2_at_mm: 50 } };
     expect(withCabinet(typed, { ...cabinet, id: "0a0a0a0a-0000-4000-8000-000000000002" }).cabinet).toEqual({ drawing: expect.anything(), lamp: true });

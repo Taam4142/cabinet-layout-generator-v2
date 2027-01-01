@@ -25,6 +25,7 @@ import type { SideAreas } from "./cabinetSides";
 import { coverIssues } from "./covers";
 import { depthIssues, depthOf } from "./depth";
 import { doorIssues, doorPartName } from "./doorParts";
+import { SPEC_LINES, specIssues } from "./specLines";
 import { isObject } from "./json";
 
 export type IssueLevel = "error" | "warning";
@@ -100,6 +101,7 @@ export function validate(model: LayoutModel, library: Library, areas: SideAreas 
       for (const { level, code, message, ref } of doorIssues(cabinet, library, scaleOnA3({ cabinet, plate }))) add(level, code, message, ref);
     }
     for (const { code, message, refs } of coverIssues(cabinet, areas)) add("warning", code, message, refs[0]);
+    for (const message of specIssues(cabinet)) add("warning", "SPEC_LINES", message, SPEC_LINES);
     if (inside) for (const { level, code, message, ref } of depthIssues(depthOf(model, library, inside, areas))) add(level, code, message, ref);
   }
 

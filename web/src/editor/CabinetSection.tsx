@@ -1,6 +1,7 @@
 /** The cabinet of this layout, at the right side of both tabs: which one it is, and in a few words what was chosen for it. */
 import { optionsText } from "../model/cabinetOptions";
 import { withCabinet } from "../model/cabinetPanel";
+import { columnsOf } from "../model/specLines";
 import type { LayoutModel } from "../model/types";
 import type { SetModel } from "./PropertiesPanel";
 
@@ -19,9 +20,11 @@ interface Props extends CabinetButtons {
 }
 
 export default function CabinetSection({ model, set, onCabinet, onOptions, brief }: Props) {
-  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "", n = model.cabinet?.parts?.length ?? 0;
+  const cabinet = model.cabinet?.drawing, options = model.cabinet ? optionsText(model.cabinet) : "";
+  const many = (n: number, one: string, more: string) => (n ? `${n} ${n === 1 ? one : more}` : "");
+  const typed = [many(model.cabinet?.parts?.length ?? 0, "part on its doors", "parts on its doors"), many(columnsOf(model.cabinet ?? {}).flat().length, "spec line", "spec lines")].filter(Boolean).join(" and ");
   function remove() {
-    if (n && !window.confirm(`Remove the cabinet? What is on its doors goes with it: ${n === 1 ? "1 part" : `${n} parts`}. Undo brings all of it back.`)) return;
+    if (typed && !window.confirm(`Remove the cabinet? This goes with it: ${typed}. Undo brings all of it back.`)) return;
     set((m) => withCabinet(m, null));
   }
   return (

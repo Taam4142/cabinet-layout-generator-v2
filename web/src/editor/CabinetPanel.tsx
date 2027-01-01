@@ -7,6 +7,7 @@ import { choose, optionFacts } from "../model/cabinetOptions";
 import { ownPanel } from "../model/cabinetPanel";
 import { isCover, type CoverKind, type SideRoom } from "../model/covers";
 import type { Place } from "../model/places";
+import { columnsOf, SPEC_LINES } from "../model/specLines";
 import type { LayoutCabinet, LayoutModel, Library } from "../model/types";
 import type { Issue } from "../model/validate";
 import { usePictures } from "../store/usePictures";
@@ -18,6 +19,7 @@ import DepthForm from "./DepthForm";
 import DoorPartPanel from "./DoorPartPanel";
 import IssueList from "./IssueList";
 import type { SetModel } from "./PropertiesPanel";
+import SpecLinesForm from "./SpecLinesForm";
 
 interface Props {
   model: LayoutModel;
@@ -33,6 +35,8 @@ interface Props {
   onCount: (kind: CoverKind, n: number) => void;
   /** What they need to find a place. null = the drawing of the cabinet is still on its way. */
   room: SideRoom | null;
+  /** Who is signed in. */
+  userId: string | null;
   /** How deep things are (DepthForm). */
   depth: ComponentProps<typeof DepthForm>["depth"];
   depthShown: boolean;
@@ -48,12 +52,19 @@ interface Props {
   onShow: (place: Place | null) => void;
 }
 
-export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onCopy, onCount, room, depth, depthShown, onDepthShown, onEditPart, onProblem, onCabinet, onPanel, onShow }: Props) {
+export default function CabinetPanel({ model, library, issues, set, editPart, selected, onSelect, onCopy, onCount, room, userId, depth, depthShown, onDepthShown, onEditPart, onProblem, onCabinet, onPanel, onShow }: Props) {
   const { cabinet, plate } = model, own = cabinet && ownPanel(cabinet.drawing);
   const [pictures] = usePictures(cabinet?.drawing.id);
   const facts = cabinet && pictures && optionFacts(cabinet, pictures), there = (what: "lock" | "master_key") => !!cabinet?.[what] && !!facts && !facts.problems[what];
+  const lines = columnsOf(cabinet ?? {}).flat().length;
   const movable = [there("lock") && "the handle", there("master_key") && "the master key lock"].filter(Boolean).join(" and ");
   const change = (f: (c: LayoutCabinet) => LayoutCabinet, again?: boolean) => set((m) => (m.cabinet ? { ...m, cabinet: f(m.cabinet) } : m), again);
+  if (cabinet && onCabinet && selected[0] === SPEC_LINES) return (
+    <aside className="panel">
+      <SpecLinesForm key={cabinet.drawing.id} cabinet={cabinet} userId={userId} onChange={change} onDone={() => onSelect([])} />
+      <IssueList model={model} issues={issues} onShow={onShow} />
+    </aside>
+  );
   if (onCabinet && selected.length && !isCover(selected[0])) return (
     <aside className="panel">
       <DoorPartPanel model={model} library={library} selected={selected} onSelect={onSelect} set={set} editPart={editPart} onCopy={onCopy} onProblem={onProblem} />
@@ -70,6 +81,9 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
           {movable && <p className="muted small">The mouse can move {movable} up and down.</p>}
           <CoverForm cabinet={cabinet} room={room} selected={selected} onSelect={onSelect} onCount={onCount} onChange={change} />
           <DepthForm key={`depth ${cabinet.drawing.id}`} cabinet={cabinet} library={library} depth={depth} shown={depthShown} onShown={onDepthShown} onChange={change} onEditPart={onEditPart} />
+          <h3 className="mt">Spec lines</h3>
+          <p className="small">{lines ? `${lines === 1 ? "1 line" : `${lines} lines`} at the bottom right of the sheet.` : <span className="muted">None yet. Text at the bottom right of the sheet, for example colour, size and steel.</span>}</p>
+          <div className="panel-actions"><button type="button" onClick={() => onShow({ id: SPEC_LINES, kind: "lines", name: "" })}>{lines ? "Change them" : "+ Add spec lines"}</button></div>
         </>
       )}
 

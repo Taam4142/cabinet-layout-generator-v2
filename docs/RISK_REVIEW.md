@@ -1123,3 +1123,24 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **Guard:** `cabinetDepth`, `depth`, `depthDrawing`, `covers`, `cabinet`, `cabinetPanel`, `cabinetEntry`, `validate`, `libraryStore`; 132 mistakes were planted on purpose, every one that changes
   something makes a test fail. By hand: 16 runs in a browser with a stand-in database, also on a phone size.
 - **Not tested:** Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-44. Spec lines on the sheet: what could go wrong — ✅ BUILT (2027-01-01)
+`LayoutCabinet.lines` keeps up to ten texts, as somebody typed them. `model/specLines.ts` has the rules, `model/cabinetSheet.ts` finds the room for them.
+- **A wrong size or a wrong steel on the sheet.** The worst case: a shop builds it. In one series the steel differs from size to size, so a saved line with a number would be wrong for the next cabinet. That is
+  why the lines of a series are saved with marks (`{W} × {H} × {D}`, `{T}`), and the numbers always come from the cabinet that is there. When another cabinet is chosen, only its own size and the number behind
+  "เหล็กหนา" change. Any other number stays. Nobody knows the steel: an X in the line, and a warning that leads to it.
+- **The app reads the steel wrong in a file.** It only takes a number with "mm.t" behind it, and only if there is no second one that differs. Right in all 27 real files of one maker; none was found in the 28th. The
+  number stands in the check window, so a person sees it before it is saved.
+- **Somebody replaces the lines of the whole team.** The app shows the ones that would be gone, and asks. As long as the saved ones didn't load, nobody can save. No layout changes by it, and the nightly backup has them.
+- **A view lies on the lines.** Never: all the views are above them, or all of them beside them. So a cabinet that fills the sheet gets the next smaller scale (3 of 28 real ones on A3). Letters on the doors follow
+  that scale, on the screen, too.
+- **The letters look mixed.** One Thai letter, and the whole block has the font for Thai letters, also the lines in English: Sarabun in the PDF, Tahoma everywhere else. A computer without Tahoma shows a PNG or SVG in
+  its own font; the width is estimated for the wider of both, so nothing goes over the edge.
+- **Typed text gets lost.** Every letter counts at once, one box is one Undo step, "Remove" for the cabinet asks first. A press on the lines in the drawing used to leave the cursor in the drawing, so the first letters
+  went nowhere: found by a test with a real mouse, and solved (`editor/useDoors.ts`, `SpecLayer.tsx`). The same place prevents a late click after a tap on a phone.
+- **A file changes for projects without lines.** 1138 drawings, screens and lists of mistakes, and 5 DXF files were compared with the version before, letter by letter: the same.
+- **A project of a newer version has more than ten lines.** They stay in the project, and the list says that this app can't print them.
+- **Guard:** `specLines`, `cabinetSheet`, `cabinetScreen`, `cabinetPages`, `cabinetDxf`, `pdfText`, `cabinet`, `cabinetPanel`, `cabinetEntry`, `cabinetOptions`, `validate`, `specLinesStore`, `test_in_cabinet.py`; 167 mistakes were
+  planted on purpose, every one that changes something makes a test fail. By hand: 19 runs in a browser with a stand-in database, also with a finger and on a phone size. Typing with the heaviest real cabinet and
+  500 parts: 17 ms a letter.
+- **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.

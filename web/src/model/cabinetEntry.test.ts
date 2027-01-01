@@ -3,7 +3,7 @@ import { cabinetDamage, cabinetProblems, readPictures } from "./cabinet";
 import example from "./cabinetDrawing.example.json";
 import { exampleCabinet, examplePictures } from "./cabinet.example";
 import { at, circle, drawing, FRONT, fromPdf, INSIDE, line, outline, SIDE, title, wall } from "./cabinetDrawing.example";
-import { entryOf, formFor, listSize, missing, namesake, panelBox, panelMm, reopen, viewsFound, type CabinetForm } from "./cabinetEntry";
+import { entryOf, formFor, listSize, missing, namesake, panelBox, panelMm, reopen, steelIn, viewsFound, type CabinetForm } from "./cabinetEntry";
 import { findCabinet, type CabinetDrawing, type Marks } from "./cabinetFinder";
 import type { Cabinet } from "./types";
 
@@ -21,6 +21,14 @@ describe("what is known before anybody types", () => {
     const list = [listed("Bolt", "B", "pole"), listed("ACME", "EX", "wall"), listed("ACME", "EX", "floor")]; // the newest first
     expect(formFor("ex-7.dxf", list)).toMatchObject({ brand: "ACME", type: "wall" });
     expect(formFor("ZZ-7.dxf", list)).toMatchObject({ brand: "Bolt", type: "" });
+  });
+
+  it("how thick the steel is, if the maker wrote it into the title block", () => {
+    const of = (...words: string[]) => steelIn(words.map((text) => ({ text, x: 0, y: 0 })));
+    expect([of("PLATE-1.4 mm.t"), of("1.2 mm t", "EX-07"), of("SHEET 2mm.t (1.2 KG)"), of("1.5 mm.t", "plate 1.5 mm. t"), of("PLATE-1.6 MM.T")]).toEqual([1.4, 1.2, 2, 1.5, 1.6]);
+    for (const words of [[], ["1.2 mm.t", "1.4 mm.t"], ["800 mm", "1.4 mm"], ["21.4 mm.t"], ["0 mm.t"], ["1.4 mm.thick"]]) expect(of(...words), words.join()).toBeUndefined(); // two numbers: nobody knows which one
+    expect(formFor("EX-13.dxf", [], [{ text: "PLATE-1.4 mm.t", x: 0, y: 0 }]).steel).toBe(1.4);
+    expect("steel" in formFor("EX-13.dxf", [])).toBe(false);
   });
 });
 
@@ -136,6 +144,12 @@ describe("a cabinet of the list is opened again", () => {
     expect([cabinet.geometry.plate_at_mm, again.form.plateAt]).toEqual([236.4, 236.4]);
     expect(make(again.drawing, again.marks, again.form)).toEqual({ cabinet, pictures });
     expect("plate_at_mm" in make(wall())!.cabinet.geometry).toBe(false);
+  });
+
+  it("its steel goes along, too", () => {
+    const { cabinet, pictures } = make(wall(), {}, { ...done, steel: 1.4 })!, again = reopen({ id: "x", ...cabinet }, pictures)!;
+    expect([cabinet.geometry.steel_mm, again.form.steel, "steel_mm" in make(wall())!.cabinet.geometry]).toEqual([1.4, 1.4, false]);
+    expect(make(again.drawing, again.marks, again.form)).toEqual({ cabinet, pictures });
   });
 
   it("pictures that somebody made with other lines can't be opened", () => expect(reopen(exampleCabinet(), examplePictures())).toBeNull());

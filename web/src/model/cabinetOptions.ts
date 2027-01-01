@@ -199,8 +199,8 @@ export const moved = ({ what, usual }: Movable, y: number): CabinetOptions =>
 /** The cabinet as this project has it. Without a choice nothing is touched. What can't be there isn't drawn (`missingOptions` says why).
  *  What is on its doors and sides comes later, in front of all this (render/doorDrawing.ts). */
 export function withOptions<M extends PlateIn>(model: M, pictures: CabinetPictures): WithOptions<M> {
-  const { drawing, parts: _, fans: __, filters: ___, ...chosen } = model.cabinet, { body } = drawing.geometry;
-  if (!Object.values(chosen).some(Boolean)) return { model, pictures, inFront: {}, movable: [] };
+  const { drawing, side: wanted, lock, master_key, limit_switch, lamp: light } = model.cabinet, { body } = drawing.geometry, chosen = { master_key, limit_switch, lamp: light };
+  if (![wanted, lock, master_key, limit_switch, light].some(Boolean)) return { model, pictures, inFront: {}, movable: [] };
   const { shown, views, side, rest, placed, key, usualKey } = plan(model.cabinet, pictures), inFront: WithOptions["inFront"] = {}, movable: Movable[] = [];
   const sides = (["left", "right"] as const).filter((v) => views[v]);
   if (!sides.length) sides.push("right"); // the sheet has a plain outline there

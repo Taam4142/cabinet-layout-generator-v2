@@ -4,11 +4,13 @@
  */
 import { VIEWS, bodyIn } from "./cabinet";
 import { panelPlace, type PanelSize, type PlateIn } from "./cabinetPanel";
+import { around } from "./cabinetLines";
 import { bothViews, isSide, SIDES, type Side, type SideAreas } from "./cabinetSides";
 import { drawnCovers, type SideRoom } from "./covers";
 import { lettersHigh } from "./doorLetters";
 import type { Box } from "./geometry";
 import { A3_AREA, widthEm, type SheetLine, type SheetText } from "./sheet";
+import { columnsOf, hasThai, scaled, specBlock, SPEC_MM } from "./specLines";
 import type { Cabinet, CabinetView, LayoutCabinet } from "./types";
 
 /** 1:n, only these (engineer, 2026-12-28)… */
@@ -50,13 +52,14 @@ const GAP = 34, SMALLEST_GAP = 6; // between two views
 const TITLE_AT = 17, TITLE_EM = 4.2;
 const SIZE_AT = 8, SIZE_EM = 3.2, SIZE_LINE = 0.13;
 const NOTE_AT = 6, NOTE_EM = 2.8;
+const AIR = 6; // between the views and the spec lines
 
 export interface CabinetSheet {
   /** 1:n */
   n: number;
   /** Where the top left corner of the cabinet itself is on the paper, in each view. */
   views: { view: CabinetView; x: number; y: number }[];
-  /** The sizes and the titles. */
+  /** The sizes, the titles and the spec lines. */
   lines: SheetLine[];
   texts: SheetText[];
   /** All of it. */
@@ -66,6 +69,8 @@ export interface CabinetSheet {
 /**
  * `area` = the room for it on the paper, `k` = how large the paper is compared with A3, `note` = a line under the inside.
  * Front, second door if there is one, inside, and the sides. A view that the maker didn't draw is a plain outline.
+ * The spec lines stand in the lower right corner, and no view covers them: all the views are above them, or all of them beside them,
+ * wherever they can be larger. They only leave their usual place if they have to.
  */
 export function cabinetSheet(layout: LayoutCabinet, panel: PanelSize, area: Box, k: number, note = ""): CabinetSheet {
   const { geometry } = layout.drawing, { body } = geometry, views = bothViews(geometry), cabinet = { ...layout.drawing, geometry: { ...geometry, views } };
@@ -80,11 +85,15 @@ export function cabinetSheet(layout: LayoutCabinet, panel: PanelSize, area: Box,
     return { left: Math.max((mid - left) / n + (view === "front" ? LEFT * k : 0), half), right: Math.max((right - mid) / n, half) };
   };
   const wide = (n: number) => shown.map((s) => reach(s, n)).reduce((sum, r) => sum + r.left + r.right, 0);
-  const n = sheetScale((m) => wide(m) + gaps * SMALLEST_GAP * k <= area.w && (bottom - top) / m + BELOW * k <= area.h);
+  const columns = columnsOf(layout), spec = specBlock(columns, scaled(SPEC_MM, k));
+  const rooms = spec ? [{ ...area, h: area.h - spec.h - AIR * k }, { ...area, w: area.w - spec.w - AIR * k }] : [area];
+  const scales = rooms.map((r) => sheetScale((m) => wide(m) + gaps * SMALLEST_GAP * k <= r.w && (bottom - top) / m + BELOW * k <= r.h));
+  const n = Math.min(...scales), room = rooms[scales.indexOf(n)];
 
-  const gap = Math.max(SMALLEST_GAP * k, Math.min(GAP * k, (area.w - 10 * k - wide(n)) / gaps));
-  const w = wide(n) + gaps * gap, x0 = area.x + (area.w - w) / 2;
-  const y0 = area.y + Math.max(0, (area.h - (BELOW + 8) * k - (bottom - top) / n) / 2);
+  const gap = Math.max(SMALLEST_GAP * k, Math.min(GAP * k, (room.w - 10 * k - wide(n)) / gaps));
+  const w = wide(n) + gaps * gap, h = (bottom - top) / n + BELOW * k;
+  const x0 = Math.min(area.x + (area.w - w) / 2, room.x + room.w - w);
+  const y0 = Math.min(area.y + Math.max(0, (area.h - (BELOW + 8) * k - (bottom - top) / n) / 2), Math.max(area.y, room.y + room.h - h));
   const y = y0 - top / n, under = y + bottom / n;
 
   const sheet: CabinetSheet = { n, views: [], lines: [], texts: [], box: { x: x0, y: y0, w, h: under + BELOW * k - y0 } };
@@ -110,10 +119,15 @@ export function cabinetSheet(layout: LayoutCabinet, panel: PanelSize, area: Box,
     if (s.view === "front") size(body.height_mm, y, foot, x, x + s.left / n - SIZE_AT * k, true);
     if (s.view === "front" || s.view === last) size(s.own.width_mm, x, right, foot, under + SIZE_AT * k);
     if (s.view === "inner" && note) {
-      const room = r.left + r.right + 2 * (gap - 2 * k);
-      sheet.texts.push({ x: mid, y: under + NOTE_AT * k, text: note, h: Math.min(NOTE_EM * k, room / widthEm(note)), anchor: "middle" });
+      const wideEnough = r.left + r.right + 2 * (gap - 2 * k);
+      sheet.texts.push({ x: mid, y: under + NOTE_AT * k, text: note, h: Math.min(NOTE_EM * k, wideEnough / widthEm(note)), anchor: "middle" });
     }
     end = mid + r.right + gap;
+  }
+  if (spec) {
+    const corner = { x: area.x + area.w - spec.w, y: area.y + area.h - spec.h };
+    for (const t of spec.texts) sheet.texts.push({ x: corner.x + t.x, y: corner.y + t.y, text: t.text, h: t.em, anchor: "start", ...(hasThai(columns) && { thai: true }) });
+    sheet.box = around([sheet.box, { ...corner, w: spec.w, h: spec.h }]);
   }
   return sheet;
 }
