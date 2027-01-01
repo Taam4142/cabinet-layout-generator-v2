@@ -16,10 +16,10 @@
   <br/><em>You place. Deterministic code draws. You review in CAD.</em>
 </p>
 
-https://github.com/user-attachments/assets/73024ab0-878f-406e-878b-f659f0dfa02f
+https://github.com/user-attachments/assets/bb68b439-7094-4dad-8d85-d54cbbb48df8
 
 <p align="center">
-  <sub><em>Intro, 30 seconds. The project and the brands in it are made up.</em></sub>
+  <sub><em>Intro, 30 seconds. The project, the cabinet and the brands in it are made up.</em></sub>
 </p>
 
 <p align="center">
@@ -94,15 +94,20 @@ only structure messy input into the validated schema — it never emits a coordi
 - **Wire ducts** snap **exactly onto any of the 4 plate borders**; row ducts **auto-span between the side ducts** (one-click **Fit width** re-spans).
 - **Label plates** lock to a stopper (move/rotate/delete as one, still count as two in the BOM). **Custom parts** — a blank device you size and name yourself, for anything without a CAD file yet.
 
-**The cabinet around it** (optional)
-- **Cabinets come from the DXF drawings of their makers.** The app finds the views, the plate, the nuts and the sizes; an admin checks them, and then the whole team can choose that cabinet. Changing one never changes a layout that uses it.
-- **On the doors:** HMI panels with the sizes from the makers' documents, name plates, lamps, buttons, selectors, meters, and your own parts — also on a second door behind a glass. Parts hold at each other's lines and distances and in the holes of the door.
-- **Options:** side of the lock, handle, master key lock, limit switch, LED lamp, fans and filters. **Spec lines** (colour, steel, size) stand on the sheet, and a team can keep them for a series.
-- **Is there room?** The side views show every part as a box between the doors and the plate: green, yellow when it is less than 30 mm, red when two things meet.
-
 **Rows & validation**
 - Rows auto-detect between ducts, each **dimensioned in the right margin** (the plate's own size stands at the left and below); click a dimension to edit, **Pack** from the left duct, **center** devices vertically.
 - Overlap, too-tight clearance and plate-overflow are **flagged with a human-readable message** — never auto-cropped or silently moved.
+
+**Panel in cabinet**
+- Choose a cabinet and the panel goes inside: front view, plate view and both sides, from the maker's own DXF.
+- Put an HMI, lamps, buttons and meters on the doors, and fans and filters on the sides. What has no room turns red.
+- Export the cabinet and the panel as one PDF or DXF, or share both with one link.
+
+https://github.com/user-attachments/assets/dc03ff80-933b-418e-8064-f46cefd0374b
+
+<p align="center">
+  <sub><em>Panel in cabinet, 34 seconds. The project, the cabinet and the brands in it are made up.</em></sub>
+</p>
 
 **Export — all from the one model**
 - **PDF / PNG** — real drawing sheets: frame, zone grid, and the company **title block matched 1:1** from the shop template (blank fields stay blank). The drawing fills the paper, so the sheet says NOT TO SCALE; to measure, use the DXF.
