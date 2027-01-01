@@ -2,6 +2,9 @@
 request is read: test_gate.py."""
 from __future__ import annotations
 
+import base64
+import hmac
+import json
 import os
 import threading
 import time
@@ -9,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
 
 import auth
@@ -85,6 +90,39 @@ _bad = jwt.encode(
 )
 assert "signature" in _detail(f"Bearer {_bad}").lower()
 print("OK: wrong secret -> 'signature mismatch' (diagnosable)")
+
+
+# 2b) the newer keys of Supabase: a pair, and the service reads the public half from the project
+pair, stranger_pair = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+public = {**json.loads(jwt.algorithms.ECAlgorithm.to_jwk(pair.public_key())), "kid": "k1", "alg": "ES256", "use": "sig"}
+
+
+class Keys(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        assert self.path == "/auth/v1/.well-known/jwks.json", self.path
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"keys": [public]}).encode())
+
+    def log_message(self, *_: object) -> None:
+        pass
+
+
+keys = HTTPServer(("127.0.0.1", 0), Keys)
+threading.Thread(target=keys.serve_forever, daemon=True).start()
+os.environ["SUPABASE_URL"] = f"http://127.0.0.1:{keys.server_port}"  # and no SUPABASE_SERVICE_KEY: the access list isn't asked
+mine = {"sub": "user-2", "aud": "authenticated", "exp": int(time.time()) + 600}
+assert auth.require_user("Bearer " + jwt.encode(mine, pair, algorithm="ES256", headers={"kid": "k1"})) == "user-2"
+_expect_401("Bearer " + jwt.encode(mine, stranger_pair, algorithm="ES256", headers={"kid": "k1"}))  # signed by somebody else
+_expect_401("Bearer " + jwt.encode(mine, stranger_pair, algorithm="ES256", headers={"kid": "k2"}))  # a key that isn't there
+_expect_401("Bearer " + jwt.encode({**mine, "exp": 1}, pair, algorithm="ES256", headers={"kid": "k1"}))
+head, body = (base64.urlsafe_b64encode(json.dumps(x).encode()).rstrip(b"=") for x in ({"alg": "HS256", "kid": "k1", "typ": "JWT"}, mine))
+text = pair.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)  # what everybody can read is no secret
+_expect_401("Bearer " + b".".join([head, body, base64.urlsafe_b64encode(hmac.new(text, head + b"." + body, "sha256").digest()).rstrip(b"=")]).decode())
+keys.shutdown()
+keys.server_close()
+del os.environ["SUPABASE_URL"]
+print("OK: the newer keys: only what this project has signed")
 
 
 # 3) a valid token, but is its owner on the access list? A small stand-in for the database answers.
