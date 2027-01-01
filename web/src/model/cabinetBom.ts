@@ -34,7 +34,7 @@ interface Line {
 }
 
 /** The first number of what has no tag in the drawing, as the engineer's own lists and design have them. */
-const NUMBER: Partial<Record<Kind, string>> = { cabinet: "CB1", fan: "FAN01", filter: "FIL01", light: "LA1", switch: "LS1" };
+const NUMBER: Partial<Record<Kind, string>> = { cabinet: "CB1", fan: "FAN01", filter: "FIL01", light: "LED1", switch: "LS1" };
 /** The names in the list of what the maker has drawn (cabinetEntry.ts). */
 const DRAWN: Record<string, Kind> = { FAN: "fan", FILTER: "filter", LED: "light", "LIMIT SWITCH": "switch" };
 const size = (...mm: number[]): string => `${mm.map((v) => +v.toFixed(1)).join(" × ")} MM`;

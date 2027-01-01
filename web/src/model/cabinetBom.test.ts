@@ -41,12 +41,12 @@ describe("the cabinet in the parts list", () => {
   it("its options: what the project adds, not what comes with the cabinet", () => {
     expect(list(layout({ side: "left" }))).toEqual([CABINET]);
     expect(list(layout({ lock: "handle", handle_y_mm: 300, master_key: 500, limit_switch: true, lamp: true }))).toEqual([
-      CABINET, "- | DOOR HANDLE |  |  | 1", "- | MASTER KEY LOCK |  |  | 1", "LA1 | LAMP LED T5, 300 MM, 4 W |  |  | 1", "LS1 | LIMIT SWITCH |  |  | 1",
+      CABINET, "- | DOOR HANDLE |  |  | 1", "- | MASTER KEY LOCK |  |  | 1", "LED1 | LAMP LED T5, 300 MM, 4 W |  |  | 1", "LS1 | LIMIT SWITCH |  |  | 1",
     ]);
     const wide = layout({ lamp: true }), narrow = layout({ lamp: true });
     wide.cabinet!.drawing.geometry.body.width_mm = 800;
     narrow.cabinet!.drawing.geometry.body.width_mm = 300;
-    expect([list(wide)[1], list(narrow)[1]]).toEqual(["LA1 | LAMP LED T8, 600 MM, 8 W |  |  | 1", "LA1 | LED LAMP |  |  | 1"]);
+    expect([list(wide)[1], list(narrow)[1]]).toEqual(["LED1 | LAMP LED T8, 600 MM, 8 W |  |  | 1", "LED1 | LED LAMP |  |  | 1"]);
   });
 
   it("fans and filters: one line for each size, with a dash as the brand", () => {
