@@ -33,29 +33,34 @@ except ImportError:  # pragma: no cover - dependency missing only in a broken en
 
 # Supabase access tokens carry aud="authenticated" for a signed-in user.
 _AUDIENCE = "authenticated"
+_NEEDED = {"require": ["exp", "sub", "aud"]}  # a token without an end would count for ever
+_ASYMMETRIC = ("RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512")
 _jwk_client: object | None = None  # cached PyJWKClient (lazy)
 
 log = logging.getLogger("uvicorn.error")
 
 # A bundle fetches the drawing of every part on its own: a "yes" counts for a minute. A "no" is asked again every time.
 _YES_COUNTS_S = 60
+# … and for a day when the database doesn't answer: one hiccup must not stop DXF for the whole team.
+_WITHOUT_ANSWER_S = 24 * 3600
 _yes_at: dict[str, float] = {}  # user id -> when the database said it
 _list_answers: bool | None = None
 
 
 def access_list_answers() -> bool | None:
     """Did the database answer the last question about the access list? None = not asked since the start. For /health:
-    without an answer everybody with a token gets in, and that must not go unnoticed."""
+    without an answer nobody new gets in, and that must not go unnoticed."""
     return _list_answers
 
 
 def _on_the_list(user: str, token: str) -> bool:
     """May this person work here? The database decides, by the rule that protects the layouts too: `is_member` of
-    supabase/schema.sql, asked with the person's own token. Only its clear "no" counts. Without an answer the token alone
-    has to do: the whole team couldn't make a DXF otherwise, and nothing of the team can be listed or changed here."""
+    supabase/schema.sql, asked with the person's own token. Without a clear answer only a "yes" of the last day counts:
+    a token alone says nothing, anybody can get one."""
     global _list_answers
     url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
-    if not (url and key) or time.monotonic() < _yes_at.get(user, float("-inf")) + _YES_COUNTS_S:
+    since_yes = time.monotonic() - _yes_at.get(user, float("-inf"))
+    if not (url and key) or since_yes < _YES_COUNTS_S:
         return True
     try:
         r = httpx.post(f"{url}/rest/v1/rpc/is_member", headers={"apikey": key, "Authorization": f"Bearer {token}"}, json={}, timeout=5)
@@ -65,8 +70,12 @@ def _on_the_list(user: str, token: str) -> bool:
     _list_answers = isinstance(answer, bool)
     if answer is True:
         _yes_at[user] = time.monotonic()
-    elif answer is not False:
-        log.warning("access list: no answer (%s), so the token alone counts", str(answer)[:80])
+    elif answer is False:
+        _yes_at.pop(user, None)
+    else:
+        log.warning("access list: no answer (%s)", str(answer)[:80])
+        if since_yes > _WITHOUT_ANSWER_S:
+            raise HTTPException(503, "The access list doesn't answer, so nobody new can come in now.")
     return answer is not False
 
 
@@ -121,7 +130,7 @@ def require_user(authorization: str | None = Header(default=None)) -> str | None
         raise HTTPException(401, "Malformed token (not a JWT)") from exc
 
     try:
-        if alg.upper().startswith(("RS", "ES", "PS")):
+        if alg in _ASYMMETRIC:
             # newer Supabase asymmetric signing keys → verify via the project JWKS
             client = _jwks()
             if client is None:
@@ -130,9 +139,9 @@ def require_user(authorization: str | None = Header(default=None)) -> str | None
                     "Token uses asymmetric signing but SUPABASE_URL is not set for JWKS lookup.",
                 )
             signing_key = client.get_signing_key_from_jwt(token).key
-            payload = jwt.decode(token, signing_key, algorithms=[alg], audience=_AUDIENCE)
+            payload = jwt.decode(token, signing_key, algorithms=[alg], audience=_AUDIENCE, options=_NEEDED)
         else:
-            payload = jwt.decode(token, secret, algorithms=["HS256"], audience=_AUDIENCE)
+            payload = jwt.decode(token, secret, algorithms=["HS256"], audience=_AUDIENCE, options=_NEEDED)
     except HTTPException:
         raise
     except jwt.ExpiredSignatureError as exc:

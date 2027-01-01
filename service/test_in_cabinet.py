@@ -235,7 +235,7 @@ broken = copy.deepcopy(REQUEST)
 broken["cabinet"]["views"][0]["lines"] = "M0 0H600V901H0Z"
 logging.disable(logging.CRITICAL)  # its log would look like a failed test
 answer = client.post("/export", json=broken)
-assert answer.status_code == 500 and "nobody can read" in answer.json()["detail"], "never a wrong drawing"
+assert answer.status_code == 500 and answer.json()["detail"] == "The DXF couldn't be put together (ValueError).", "never a wrong drawing, and never the text of a mistake"
 print("OK: /export gives the cabinet only when the web sends it")
 
 # 16) parts on the doors, fans and filters: each hides what is behind it, then come its lines, and the texts of a door come last

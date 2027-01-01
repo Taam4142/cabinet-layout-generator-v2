@@ -1,4 +1,5 @@
-"""Local test for the JWT auth dependency (run with the service venv: python test_auth.py)."""
+"""Who gets in: the token and the access list (run with the service venv: python test_auth.py). What is asked before a
+request is read: test_gate.py."""
 from __future__ import annotations
 
 import os
@@ -12,7 +13,7 @@ from fastapi import HTTPException
 
 import auth
 
-SECRET = "test-secret-123"
+SECRET = "test-secret-123-test-secret-123-test"
 
 
 def _token(sub: str = "user-1", aud: str = "authenticated", exp_delta: int = 3600) -> str:
@@ -62,7 +63,10 @@ _expect_401(None)                                  # missing header
 _expect_401("Bearer not.a.jwt")                    # malformed
 _expect_401(f"Bearer {_token(aud='other')}")       # wrong audience
 _expect_401(f"Bearer {_token(exp_delta=-10)}")     # expired
-print("OK: 401 on missing / malformed / wrong-aud / expired")
+for claims in ({"sub": "u", "aud": "authenticated"}, {"aud": "authenticated", "exp": int(time.time()) + 60}, {"sub": "u", "exp": int(time.time()) + 60}):
+    _expect_401(f"Bearer {jwt.encode(claims, SECRET, algorithm='HS256')}")  # without an end, a person, an audience
+_expect_401(f"Bearer {jwt.encode({'sub': 'u', 'aud': 'authenticated', 'exp': int(time.time()) + 60}, '', algorithm='none')}")
+print("OK: 401 on missing / malformed / wrong-aud / expired / incomplete / unsigned")
 
 
 def _detail(authorization) -> str:
@@ -77,7 +81,7 @@ def _detail(authorization) -> str:
 # (this is the most common real-world cause: SUPABASE_JWT_SECRET set to a wrong value)
 _bad = jwt.encode(
     {"sub": "u", "aud": "authenticated", "exp": int(time.time()) + 3600},
-    "a-different-secret", algorithm="HS256",
+    "a-different-secret-a-different-secret", algorithm="HS256",
 )
 assert "signature" in _detail(f"Bearer {_bad}").lower()
 print("OK: wrong secret -> 'signature mismatch' (diagnosable)")
@@ -137,15 +141,25 @@ assert (_status("new"), asked) == (200, ["new"])  # put on the list: in at once
 assert auth.access_list_answers() is True
 print("OK: a 'no' is asked again every time")
 
-for i, unclear in enumerate([(500, "false"), (401, '{"message":"Invalid API key"}'), (404, "{}"), (200, "<html>"), (200, "null"), (200, '"false"')]):
-    answers[f"u{i}"] = unclear
-    assert (_status(f"u{i}"), auth.access_list_answers()) == (200, False), unclear
+auth._YES_COUNTS_S = 0
+for i, unclear in enumerate([(500, "false"), (401, '{"message":"Invalid API key"}'), (404, "{}"), (431, ""), (200, "<html>"), (200, "null"), (200, '"true"')]):
+    answers[f"u{i}"] = answers["ben"] = unclear
+    assert (_status(f"u{i}"), auth.access_list_answers()) == (503, False), unclear  # a token alone says nothing
+    assert _status("ben") == 200, unclear  # … but he was on the list a moment ago
+answers["ben"] = (200, "false")
+assert _status("ben") == 403
+answers["ben"] = (500, "")
+assert _status("ben") == 503  # the "no" has ended his day
+answers["ben"] = (200, "true")
+assert _status("ben") == 200
 server.shutdown()
 server.server_close()
-assert (_status("nobody-home"), auth.access_list_answers()) == (200, False)
-print("OK: no clear answer -> the token alone counts, and /health says so")
+assert (_status("nobody-home"), _status("ben"), auth.access_list_answers()) == (503, 200, False)
+auth._WITHOUT_ANSWER_S = 0  # a day later
+assert _status("ben") == 503
+print("OK: no clear answer -> only who was on the list in the last day, and /health says so")
 
-# the question is a function of the database: without it the service would let everybody in, without an error
+# the question is a function of the database: without it nobody would get in
 schema = (Path(__file__).parent.parent / "supabase" / "schema.sql").read_text(encoding="utf-8")
 assert "function public.is_member()" in schema
 print("OK: schema.sql has the function that is asked")

@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   web:
     name: web (lint · typecheck · test · build)
@@ -56,6 +59,8 @@ jobs:
         run: python test_cabinet.py
       - name: panel in its cabinet harness (a request that the web wrote)
         run: python test_in_cabinet.py
+      - name: gate harness (nothing is read before the sign-in, nothing blocks the service)
+        run: python test_gate.py
 
   database:
     name: database (${{ matrix.project }} Supabase project · schema twice · access rules)

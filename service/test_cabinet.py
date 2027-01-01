@@ -23,7 +23,6 @@ from fastapi.testclient import TestClient
 import app as service
 import dxf_cabinet
 import store
-from auth import require_user
 
 EXAMPLE = Path(__file__).parent.parent / "web" / "src" / "model" / "cabinetDrawing.example.json"
 client = TestClient(service.app)
@@ -242,6 +241,6 @@ print("OK: a mistake of our own is a clean answer, and the next drawing works")
 # somebody else must be able to work while a big drawing is read, and nobody gets in without signing in
 assert not inspect.iscoroutinefunction(service.cabinet)
 os.environ["SUPABASE_JWT_SECRET"] = "only-for-this-test"
-assert _send(GOOD).status_code == 401 and inspect.signature(service.cabinet).parameters["_user"].default.dependency is require_user
+assert _send(GOOD).status_code == 401
 del os.environ["SUPABASE_JWT_SECRET"]
 print("OK: only for people who are signed in")
