@@ -10,7 +10,7 @@ import { nutsBehind, panelPlace, type InCabinet, type PlateIn } from "../model/c
 import { cabinetSheet, coveredSides, sheetScale, type CabinetSheet } from "../model/cabinetSheet";
 import { isSide, sideAreas, withSides } from "../model/cabinetSides";
 import { rect } from "../model/cabinetSymbols";
-import { sizeUnconfirmed } from "../model/confirm";
+import { doorUnconfirmed, sizeUnconfirmed } from "../model/confirm";
 import { glassOf } from "../model/doorHoles";
 import type { Box } from "../model/geometry";
 import { usedKeys } from "../model/resolve";
@@ -46,7 +46,7 @@ export function onSheet(layout: InCabinet, drawn: CabinetPictures): WithOptions 
 }
 
 export const sheetOf = (model: InCabinet, library: Library, area: Box, k: number): CabinetSheet =>
-  cabinetSheet(model.cabinet, model.plate, area, k, [...usedKeys(model)].some((key) => sizeUnconfirmed(library[key])) ? unconfirmedNote(nutsBehind(model)) : "");
+  cabinetSheet(model.cabinet, model.plate, area, k, [...usedKeys(model)].some((key) => sizeUnconfirmed(library[key])) || model.cabinet.parts?.some(doorUnconfirmed) ? unconfirmedNote(nutsBehind(model)) : "");
 
 /** The nuts that are behind this panel. Outside of it is no place for them when the panel is drawn alone. */
 export const nutsOnPanel = (model: LayoutModel) => nutsBehind(model)

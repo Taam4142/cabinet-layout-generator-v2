@@ -14,7 +14,7 @@ import { stepTag } from "./tags";
 export type EntityKind = "element" | "duct" | "group" | "label";
 
 let _uid = 0;
-function uid(prefix: string): string {
+export function uid(prefix: string): string {
   _uid += 1;
   return `${prefix}_${Date.now().toString(36)}_${_uid}`;
 }

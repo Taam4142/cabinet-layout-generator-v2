@@ -132,3 +132,9 @@ describe("names out of a file", () => {
     expect(renderToSvg({ ...model, elements: model.elements.map((e) => ({ ...e, id: 7 as unknown as string })) }, lib)).toContain(`data-id="7"`); // a file can have anything
   });
 });
+
+it("the text of a short duct stays on it, that of a long one is as ever", () => {
+  const em = (length_mm: number) => { const m = newModel("T"); m.ducts = [{ id: "d", x_mm: 0, y_mm: 0, length_mm, width_mm: 60, label_h_mm: 60, rot_deg: 90 }]; return Number(/font-size="([\d.]+)"[^>]*>WIRE DUCT 60X60 MM/.exec(renderToSvg(m, {}))![1]); };
+  expect([em(1500), em(420)]).toEqual([36, 36]);
+  expect(em(200) * 0.62 * "WIRE DUCT 60X60 MM".length).toBeCloseTo(192);
+});

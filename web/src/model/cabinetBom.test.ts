@@ -76,6 +76,11 @@ describe("the cabinet in the parts list", () => {
     ]);
   });
 
+  it("an operator panel whose size nobody confirmed has a star, as on the panel", () => {
+    const of = (more: Partial<DoorPart>) => buildBom(layout({ parts: [part("hmi", "HMI01", { width_mm: 273, height_mm: 211, brand: "", model: "", ...more })] }), LIB).rows.find((r) => r.key.startsWith("cabinet:hmi"))!.confirm;
+    expect([of({ confirm: true }), of({}), of({ confirm: true, brand: "Samkoon", model: "SK-102QS" })]).toEqual([true, false, false]);
+  });
+
   it("a part of the library has its texts there, and is not mixed with those on the panel", () => {
     const own = (lib_key: string, tag: string) => part("own", tag, { lib_key, on: "inner" }), m = layout({ parts: [own("socket", "X2"), own("gone", ""), own("box", "U1"), own("socket", "X1"), own("socket", "")] }, { elements: [device("X3")] });
     expect(list(m).slice(1)).toEqual([

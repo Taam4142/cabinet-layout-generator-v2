@@ -10,6 +10,7 @@
 import type { LayoutModel, Library } from "../model/types";
 import { rotatedFootprint, type Box } from "../model/geometry";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
+import { ductText } from "../model/places";
 import { ARIAL_CAP_PER_EM as CAP } from "../model/sheet";
 import { marks } from "../model/marks";
 import { groupLayout } from "../model/sets";
@@ -72,8 +73,8 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
     if (!ductDrawable(d)) continue;
     const flat = d.rot_deg % 180 === 0, w = flat ? d.length_mm : d.width_mm, h = flat ? d.width_mm : d.length_mm;
     ducts.push({ x: d.x_mm, y: d.y_mm, w, h });
-    // its own text, 0.6 of its width high, in the middle
-    const long = `WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`.length * CHAR_W * 0.6 * d.width_mm, high = CAP * 0.6 * d.width_mm;
+    // its own text, in the middle
+    const { text, em } = ductText(d), long = text.length * CHAR_W * em, high = CAP * em;
     const tw = flat ? long : high, th = flat ? high : long;
     solid.push({ x: d.x_mm + (w - tw) / 2, y: d.y_mm + (h - th) / 2, w: tw, h: th });
   }

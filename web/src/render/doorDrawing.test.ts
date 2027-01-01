@@ -47,6 +47,15 @@ describe("a part on a door", () => {
     expect(screen("Somebody", "X", 200, 100)).toEqual(near({ x: 220, y: 367, w: 160, h: 66 }));
   });
 
+  it("an operator panel whose size nobody confirmed has a dashed outline, as large as the other one; one out of the list never", () => {
+    const at = { width_mm: 200, height_mm: 150, brand: "X", model: "Y" }, sure = one(part("hmi", 300, 300, at)), p = one(part("hmi", 300, 300, { ...at, confirm: true })), outline = readLines(p.lines).length - readLines(sure.lines).length;
+    expect(outline).toBeGreaterThan(20);
+    expect(around(boxes(p.lines))).toEqual(near(around(boxes(sure.lines))!));
+    expect(p.lines).toMatch(/^[MLAZ\d\s.-]+$/);
+    expect(one(part("hmi", 300, 300, { brand: "Samkoon", model: "SK-102QS", confirm: true })).lines).toBe(one(part("hmi", 300, 300, { brand: "Samkoon", model: "SK-102QS" })).lines);
+    expect(readLines(one(part("hmi", 300, 300, { width_mm: 5, height_mm: 4, confirm: true })).lines).length).toBeGreaterThan(0);
+  });
+
   it("a meter has its unit in it, and all of it fits into a smaller one", () => {
     const large = one(part("meter", 300, 400, { width_mm: 96, height_mm: 96, unit: "V" })), small = one(part("meter", 300, 400, { width_mm: 48, height_mm: 96, unit: "V" }));
     expect(large.texts).toEqual([{ text: "V", x: 325, y: expect.closeTo(395.7, 1), em: 16 }]);

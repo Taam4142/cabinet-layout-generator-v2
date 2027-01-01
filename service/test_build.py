@@ -230,6 +230,12 @@ facing = {e.dxf.text: round(e.dxf.rotation) % 360 for e in tdoc.modelspace() if 
 assert facing == {"WIRE DUCT 60X60 MM": 90, "M0": 90, "M90": 0, "M180": 270, "M270": 180,
                   "1000": 90, "800": 0}, f"text facing: {facing}"  # the last two: the size of the plate
 print("OK: vertical text reads bottom-to-top; a marker's text turns with its plate")
+high = {}
+for long in (1500, 600, 200):
+    d = dxf_build.assemble({"plate": {"width_mm": 800, "height_mm": 1500}, "elements": [], "ducts": [{"id": "d", "x_mm": 0, "y_mm": 0, "length_mm": long, "width_mm": 60, "label_h_mm": 60, "rot_deg": 90}]}, _lib)
+    high[long] = next(e.dxf.height for e in d.modelspace() if e.dxftype() == "TEXT" and e.dxf.text.startswith("WIRE"))
+assert high[1500] == high[600] == 36 and abs(high[200] / dxf_build.ARIAL_CAP_PER_EM * 0.62 * 18 - 192) < 0.01, high
+print("OK: the text of a short duct stays on it")
 
 # 6c) a free label prints where it was dropped: dx/dy is its top-left corner, the text
 # starts at the baseline 8.79 mm below it. SAME numbers as web/src/render/toSvg.test.ts.

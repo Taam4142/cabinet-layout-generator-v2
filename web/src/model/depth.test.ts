@@ -21,7 +21,9 @@ const empty = (cabinet: Omit<LayoutCabinet, "drawing"> = {}): LayoutModel => {
 /** One part of the library with its corner there on the plate. */
 const put = (m: LayoutModel, key: string, x: number, y: number, tag = key.toUpperCase()): LayoutModel => { const { model, id } = addElement(m, key, LIB, x, y); return updateElement(model, id, { x_mm: x, y_mm: y, tag }); };
 const door = (p: Partial<DoorPart>): DoorPart => ({ id: p.tag ?? "HMI01", kind: "hmi", on: "front", x_mm: 300, y_mm: 300, width_mm: 200, height_mm: 150, tag: "HMI01", text: "", depth_mm: 40, ...p });
-const check = (m: LayoutModel, inside = ONE, areas: SideAreas | null = null) => depthOf(m, LIB, inside, areas);
+/** ONE has no second door, so its drawing has none either. */
+const onlyOne = (m: LayoutModel): LayoutModel => { if (!m.cabinet) return m; const { drawing } = m.cabinet, { door2: _, ...views } = drawing.geometry.views; return { ...m, cabinet: { ...m.cabinet, drawing: { ...drawing, geometry: { ...drawing.geometry, views } } } }; };
+const check = (m: LayoutModel, inside = ONE, areas: SideAreas | null = null) => depthOf(inside.door2 === null ? onlyOne(m) : m, LIB, inside, areas);
 const says = (m: LayoutModel, inside = ONE, areas: SideAreas | null = null) => depthIssues(check(m, inside, areas)).map((i) => `${i.level} ${i.message}`);
 const between = (m: LayoutModel, inside = ONE) => check(m, inside).meetings.filter((x) => x.from && x.to).map((x) => x.mm);
 
@@ -96,9 +98,30 @@ describe("the doors themselves, and the plate", () => {
     expect(check(m, TWO).meetings.map((x) => namesOf(x, "door2"))).toEqual([['"HMI01" on the front door', '"FLAT"'], ['"HMI01" on the front door', "the inner door"], ["the inner door", '"FLAT"']]);
   });
 
-  it("without the place of the plate nothing on it is checked, and a part on a door that isn't there neither", () => {
+  it("without the place of the plate nothing on it is checked: it is not green, and the list says so", () => {
+    const of = (depth_mm: number, more: Partial<LayoutCabinet> = {}) => put(empty({ parts: [door({ depth_mm })], ...more }), "psu", 250, 200), NOWHERE = { ...ONE, plate: null };
+    const c = check(of(240), NOWHERE);
+    expect([c.meetings, c.unknown, c.closest, [...c.rooms]]).toEqual([[], [], null, [["HMI01", "unknown"]]]);
+    expect(says(of(240), NOWHERE)).toEqual(['warning nobody has checked if there is enough room for "HMI01" on the front door. Type at "Depth" how far the plate is behind the front']);
+    expect([...check(of(40, { fans: [{ side: "right", inch: 4, y_mm: 700 }] }), NOWHERE, AREAS).rooms]).toEqual([["HMI01", "unknown"], ["fan1", "unknown"]]);
+    expect(says(put(empty(), "psu", 250, 200), NOWHERE)).toEqual([]); // nothing on the doors: nothing to ask for
+  });
+
+  it("… but deeper than the cabinet itself is wrong wherever the plate is", () => {
+    const m = empty({ parts: [door({ depth_mm: 262 }), door({ id: "L", tag: "H1", depth_mm: 250 })] }), c = check(m, { ...ONE, plate: null });
+    expect([...c.rooms]).toEqual([["HMI01", "hit"], ["L", "unknown"]]);
+    expect(says(m, { ...ONE, plate: null })[0]).toBe('error "HMI01" on the front door and the back of the cabinet are in each other\'s way: 12 mm too deep');
+  });
+
+  it("a second door, and nobody knows where it is: what is on the front door isn't checked", () => {
+    const m = put(empty({ parts: [door({ depth_mm: 40 }), door({ id: "D", tag: "H1", on: "front", depth_mm: 100 })] }), "psu", 250, 200), c = depthOf(m, LIB, ONE, null);
+    expect([...c.rooms.entries()].filter(([id]) => id === "HMI01" || id === "D")).toEqual([["HMI01", "unknown"], ["D", "tight"]]);
+    expect(depthIssues(c).at(-1)!.message).toMatch(/HMI01.*how far the inner door is behind the front$/);
+    expect([...depthOf(m, LIB, TWO, null).rooms.values()]).not.toContain("unknown");
+  });
+
+  it("a part on a door that isn't there is no part", () => {
     const m = put(empty({ parts: [door({ depth_mm: 400 })] }), "psu", 250, 200);
-    expect([check(m, { ...ONE, plate: null }).meetings, check(m, { ...ONE, plate: null }).unknown, says(m, { ...ONE, plate: null })]).toEqual([[], [], []]);
     expect(check(empty({ parts: [door({ on: "door2" })] })).solids).toEqual([]);
     expect(check({ ...m, cabinet: undefined }).solids).toEqual([]);
   });

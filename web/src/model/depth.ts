@@ -101,7 +101,8 @@ export function doorSolids(c: LayoutCabinet, library: Library, { front, door2 }:
   return { solids, unknown: [...unknown] };
 }
 
-export type Room = "free" | "tight" | "hit";
+/** `unknown`: nobody knows where the plate or the second door is, so there is nothing to compare it with. */
+export type Room = "free" | "tight" | "hit" | "unknown";
 
 /** Two things that face each other. */
 export interface Meeting {
@@ -109,6 +110,8 @@ export interface Meeting {
   from: Solid | null;
   /** What it meets on the plate, or on a door; null = the plate itself, or the second door. */
   to: Solid | null;
+  /** …or the back of the cabinet: nobody knows where the plate is, but so deep nothing can be. */
+  back?: true;
   /** So much air is between them. Below 0: so much too deep. */
   mm: number;
   /** In the side view: at this height, from here to there. Not there for a fan: it comes from the side. */
@@ -127,6 +130,8 @@ export interface DepthCheck {
   closest: Meeting | null;
   /** The second door, and the plate: as far as they are known. */
   hind: "front" | "door2";
+  /** What nobody knows the place of. */
+  lost: "plate" | "door2" | null;
 }
 
 /** So far are they from each other on one axis; below 0 they share so much of it. */
@@ -158,15 +163,19 @@ export function checkDepth(model: LayoutModel, standing: readonly Solid[], reach
   const door = hind === "door2" ? inside.door2! : inside.front;
   for (const b of standing) meetings.push({ from: null, to: b, mm: b.z - door, line: { y: b.box.y + b.box.h / 2, from: door, to: b.z } });
 
-  const solids = [...standing, ...reaching], rooms = new Map<string, Room>(solids.map((s) => [s.id, "free"]));
-  const worst: Record<Room, number> = { free: 0, tight: 1, hit: 2 };
+  // deeper than the cabinet itself: that is wrong wherever the plate is
+  const deep = cabinet?.drawing.geometry.body.depth_mm ?? Infinity, blind = (s: Solid) => inside.plate === null || (s.on === "front" && inside.door2 === null && !!cabinet?.drawing.geometry.views.door2);
+  for (const a of reaching) if (inside.plate === null && (a.on === "front" || a.on === "door2") && a.z + a.d > deep + TOUCH) meetings.push({ from: a, to: null, mm: deep - a.z - a.d, back: true });
+
+  const solids = [...standing, ...reaching], rooms = new Map<string, Room>(solids.map((s) => [s.id, s.on !== "plate" && blind(s) ? "unknown" : "free"]));
+  const worst: Record<Room, number> = { unknown: -1, free: 0, tight: 1, hit: 2 };
   let closest: Meeting | null = null;
   for (const m of meetings) {
     const room = roomOf(m);
-    for (const s of [m.from, m.to]) if (s && worst[room] > worst[rooms.get(s.id)!]) rooms.set(s.id, room);
+    for (const s of [m.from, m.to]) if (s && !(room === "free" && s.on === "front" && blind(s) && inside.door2 === null) && worst[room] > worst[rooms.get(s.id)!]) rooms.set(s.id, room);
     if (!closest || m.mm < closest.mm) closest = m;
   }
-  return { solids, rooms, meetings, closest, hind };
+  return { solids, rooms, meetings, closest, hind, lost: inside.plate === null ? "plate" : inside.door2 === null && cabinet?.drawing.geometry.views.door2 ? "door2" : null };
 }
 
 /** All of it in one step. null = nobody knows where the plate is. */
@@ -178,17 +187,17 @@ export function depthOf(model: LayoutModel, library: Library, inside: Inside, ar
 
 const DOOR = { front: "the front door", door2: "the inner door" } as const;
 /** The two of a meeting, in words. */
-export function namesOf({ from, to }: Meeting, hind: DepthCheck["hind"]): [string, string] {
-  return [from?.name ?? DOOR[hind], to?.name ?? (from?.on === "front" && hind === "door2" ? DOOR.door2 : "the plate")];
+export function namesOf({ from, to, back }: Meeting, hind: DepthCheck["hind"]): [string, string] {
+  return [from?.name ?? DOOR[hind], back ? "the back of the cabinet" : to?.name ?? (from?.on === "front" && hind === "door2" ? DOOR.door2 : "the plate")];
 }
 /** "21 mm", "0.4 mm" */
 export const inMm = (mm: number): string => `${Math.abs(mm) < 1 ? +Math.abs(mm).toFixed(1) : Math.round(Math.abs(mm))} mm`;
 
-export interface DepthIssue { level: "error" | "warning"; code: "TOO_DEEP" | "LITTLE_ROOM"; message: string; ref: string }
+export interface DepthIssue { level: "error" | "warning"; code: "TOO_DEEP" | "LITTLE_ROOM" | "NOT_CHECKED"; message: string; ref: string }
 
 /** What is too near, in words. One line for each thing on a door or a side, and one for the door itself, however many parts it meets. */
-export function depthIssues({ meetings, hind }: DepthCheck): DepthIssue[] {
-  const out: DepthIssue[] = [], byFrom = new Map<string, Meeting[]>();
+export function depthIssues({ solids, rooms, meetings, hind, lost }: DepthCheck): DepthIssue[] {
+  const out: DepthIssue[] = [], blind = solids.filter((s) => rooms.get(s.id) === "unknown"), byFrom = new Map<string, Meeting[]>();
   for (const m of meetings) if (roomOf(m) !== "free") byFrom.set(m.from?.id ?? "", [...(byFrom.get(m.from?.id ?? "") ?? []), m]);
   for (const all of byFrom.values()) for (const room of ["hit", "tight"] as const) {
     const here = all.filter((m) => roomOf(m) === room).sort((a, b) => a.mm - b.mm);
@@ -201,5 +210,9 @@ export function depthIssues({ meetings, hind }: DepthCheck): DepthIssue[] {
         : { level: "warning", code: "LITTLE_ROOM", message: `only ${inMm(here[0].mm)} between ${name} and ${others}. Less than ${AIR_MM} mm is little room for wires${guess}` }),
     });
   }
+  if (blind.length) out.push({
+    level: "warning", code: "NOT_CHECKED", ref: blind[0].id,
+    message: `nobody has checked if there is enough room for ${listed(blind.map((s) => ({ id: "", kind: "door", name: s.name })))}. Type at "Depth" how far the ${lost === "door2" ? "inner door" : "plate"} is behind the front`,
+  });
   return out;
 }

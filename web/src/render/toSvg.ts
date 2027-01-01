@@ -18,6 +18,7 @@ import { boxesOverlap, rotatedFootprint, type Box, type Point } from "../model/g
 import { rowDims, ROW_DIM_MARGIN_MM, detectRows, DIM_ARROW_MM, DIM_TEXT_MM } from "../model/rows";
 import { dimSize, plateDims, PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "../model/plateDims";
 import { stepTag } from "../model/tags";
+import { ductText } from "../model/places";
 import { esc } from "../model/xml";
 import { groupLayout } from "../model/sets";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
@@ -267,8 +268,8 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     const cy = d.y_mm + h / 2;
     parts.push(`<g data-id="${esc(d.id)}" data-layer="DUCT">`);
     parts.push(`<rect x="${d.x_mm}" y="${d.y_mm}" width="${w}" height="${h}" fill="#eef3ff" stroke="#3559b3" stroke-width="${pen(0.4)}"/>`);
-    // label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of the duct thickness
-    const text = `WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`, em = d.width_mm * 0.6, long = 0.62 * text.length * em, high = ARIAL_CAP_PER_EM * em;
+    // label matches the as-builts: "WIRE DUCT 40X60 MM"; its size: ductText
+    const { text, em } = ductText(d), long = 0.62 * text.length * em, high = ARIAL_CAP_PER_EM * em;
     const place = horizontal ? { x: cx - long / 2, y: cy - high / 2, w: long, h: high } : { x: cx - high / 2, y: cy - long / 2, w: high, h: long };
     if (!covered.some((c) => boxesOverlap(c, place))) parts.push(tagText(text, cx, cy, horizontal ? 0 : VERTICAL_TEXT_DEG, em));
     parts.push(`</g>`);

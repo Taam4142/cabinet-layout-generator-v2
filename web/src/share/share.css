@@ -9,6 +9,7 @@
   min-width: 40px; height: 40px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 6px;
   background: #fff; color: #1f2937; font: inherit; font-size: 15px; cursor: pointer;
 }
+.shared select { font-size: 16px; } /* smaller, and iPhones zoom the page */
 .shared .downloads button { border-color: #2f6fed; color: #2f6fed; }
 .shared button:disabled { opacity: 0.5; cursor: default; }
 /* the two tabs, if the link shows the cabinet too */

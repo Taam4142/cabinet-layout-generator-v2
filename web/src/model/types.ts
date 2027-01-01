@@ -257,6 +257,8 @@ export interface DoorPart {
   lib_key?: string;
   /** So far it reaches behind the door, if somebody typed it. Else as usual (depth.ts). */
   depth_mm?: number;
+  /** Nobody has confirmed its size: an operator panel that isn't in the list. */
+  confirm?: true;
 }
 /** A fan or a filter on a side of the cabinet. What people see of it from outside is its cover (covers.ts). */
 export interface Cover {

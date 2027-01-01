@@ -5,7 +5,8 @@
 import type { ComponentProps } from "react";
 import { choose, optionFacts } from "../model/cabinetOptions";
 import { ownPanel } from "../model/cabinetPanel";
-import { isCover, type CoverKind, type SideRoom } from "../model/covers";
+import { coversOf, isCover, type CoverKind, type SideRoom } from "../model/covers";
+import { ductsInTheWay, makeRoomFor } from "../model/fanRoom";
 import type { Place } from "../model/places";
 import { columnsOf, SPEC_LINES } from "../model/specLines";
 import type { LayoutCabinet, LayoutModel, Library } from "../model/types";
@@ -58,6 +59,7 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
   const facts = cabinet && pictures && optionFacts(cabinet, pictures), there = (what: "lock" | "master_key") => !!cabinet?.[what] && !!facts && !facts.problems[what];
   const lines = columnsOf(cabinet ?? {}).flat().length;
   const movable = [there("lock") && "the handle", there("master_key") && "the master key lock"].filter(Boolean).join(" and ");
+  const inDuct = depth ? coversOf(cabinet ?? {}).map((o) => o.id).filter((id) => ductsInTheWay(model, depth.check, id).length) : [];
   const change = (f: (c: LayoutCabinet) => LayoutCabinet, again?: boolean) => set((m) => (m.cabinet ? { ...m, cabinet: f(m.cabinet) } : m), again);
   if (cabinet && selected[0] === SPEC_LINES) return (
     <aside className="panel">
@@ -79,7 +81,7 @@ export default function CabinetPanel({ model, library, issues, set, editPart, se
           <h3 className="mt">Options</h3>
           <CabinetOptionsForm key={cabinet.drawing.id} cabinet={cabinet} pictures={pictures} onChoose={(what, again) => change((c) => choose(c, what), again)} />
           {movable && <p className="muted small">The mouse can move {movable} up and down.</p>}
-          <CoverForm cabinet={cabinet} room={room} selected={selected} onSelect={onSelect} onCount={onCount} onChange={change} />
+          <CoverForm cabinet={cabinet} room={room} selected={selected} onSelect={onSelect} onCount={onCount} onChange={change} inDuct={inDuct} onMakeRoom={(id) => { if (depth) set((m) => makeRoomFor(m, depth.check, id)); }} />
           <DepthForm key={`depth ${cabinet.drawing.id}`} cabinet={cabinet} library={library} depth={depth} shown={depthShown} onShown={onDepthShown} onChange={change} onEditPart={onEditPart} />
           <h3 className="mt">Spec lines</h3>
           <p className="small">{lines ? `${lines === 1 ? "1 line" : `${lines} lines`} at the bottom right of the sheet.` : <span className="muted">None yet. Text at the bottom right of the sheet, for example colour, size and steel.</span>}</p>

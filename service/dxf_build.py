@@ -623,9 +623,11 @@ class DxfAssembler:
         w = float(d["length_mm"]) if horizontal else float(d["width_mm"])
         h = float(d["width_mm"]) if horizontal else float(d["length_mm"])
         self._rect(float(d["x_mm"]), float(d["y_mm"]), w, h, "DUCT")
-        # label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of thickness
+        # label matches the as-builts: "WIRE DUCT 40X60 MM"; height ~60% of thickness, and less on a
+        # short piece, so that it stays on it (ductText in web/src/model/places.ts)
         label = f"WIRE DUCT {_num(d['width_mm'])}X{_num(d['label_h_mm'])} MM"
-        cx, cy, high = float(d["x_mm"]) + w / 2, float(d["y_mm"]) + h / 2, float(d["width_mm"]) * 0.6
+        cx, cy = float(d["x_mm"]) + w / 2, float(d["y_mm"]) + h / 2
+        high = min(float(d["width_mm"]) * 0.6, 0.96 * float(d["length_mm"]) * ARIAL_CAP_PER_EM / (0.62 * len(label)))
         long = 0.62 * len(label) * high / ARIAL_CAP_PER_EM
         dx, dy = (long / 2, high / 2) if horizontal else (high / 2, long / 2)
         if not any(c["x"] < cx + dx and c["x"] + c["w"] > cx - dx and c["y"] < cy + dy and c["y"] + c["h"] > cy - dy for c in self.covered):

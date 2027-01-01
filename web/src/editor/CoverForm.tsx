@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { SIDES } from "../model/cabinetSides";
 import { changeCover, COVER_KINDS, COVER_MM, coverRange, coversOf, deepCover, MOST_COVERS, moveCovers, neverFits, noMore, removeCovers, type CoverKind, type PlacedCover, type SideRoom } from "../model/covers";
 import { coverDepth } from "../model/depth";
+import { FAN_AIR_MM } from "../model/fanRoom";
 import type { Cabinet, Cover, LayoutCabinet } from "../model/types";
 import { Num, Row } from "./fields";
 
@@ -17,6 +18,9 @@ interface Props {
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
   onCount: (kind: CoverKind, n: number) => void;
+  /** These reach into a wire duct at the side of the panel. */
+  inDuct: readonly string[];
+  onMakeRoom: (id: string) => void;
   /** One Undo step. `again`: a held arrow key goes on, it is the same step. */
   onChange: (f: (c: LayoutCabinet) => LayoutCabinet, again?: boolean) => void;
 }
@@ -26,9 +30,12 @@ const INCHES = [4, 6] as const;
 /** So many of them the maker has drawn (cabinetEntry.ts has the names). */
 const drawnOf = ({ geometry: { drawn = [] } }: Cabinet, kind: CoverKind): number => drawn.find((p) => p.description === kind.toUpperCase())?.qty ?? 0;
 
-export default function CoverForm({ cabinet, room, selected, onSelect, onCount, onChange }: Props) {
+export default function CoverForm({ cabinet, room, selected, onSelect, onCount, inDuct, onMakeRoom, onChange }: Props) {
   const { drawing } = cabinet, all = coversOf(cabinet), chosen = selected[0], none = neverFits(INCHES[0], drawing);
-  useEffect(() => { document.getElementById(`cover-${chosen}`)?.scrollIntoView({ block: "nearest" }); }, [chosen]);
+  useEffect(() => {
+    const box = document.getElementById(`cover-${chosen}`);
+    if (!box?.contains(document.activeElement)) box?.scrollIntoView({ block: "nearest" }); // chosen in the drawing. Here it must not move under the mouse
+  }, [chosen]);
   return (
     <div className="cover-form">
       {COVER_KINDS.map((kind) => {
@@ -44,7 +51,7 @@ export default function CoverForm({ cabinet, room, selected, onSelect, onCount, 
               </span>
             </Row>
             {drawn > 0 && <p className="why">The maker's drawing has {drawn} already. {drawn === 1 ? "It doesn't" : "They don't"} have to be added here.</p>}
-            {here.map((o) => <CoverBox key={o.id} cover={o} cabinet={drawing} room={room} chosen={o.id === chosen} onSelect={onSelect} onChange={onChange} />)}
+            {here.map((o) => <CoverBox key={o.id} cover={o} cabinet={drawing} room={room} chosen={o.id === chosen} onSelect={onSelect} onChange={onChange} hits={inDuct.includes(o.id)} onMakeRoom={onMakeRoom} />)}
           </div>
         );
       })}
@@ -53,7 +60,7 @@ export default function CoverForm({ cabinet, room, selected, onSelect, onCount, 
   );
 }
 
-function CoverBox({ cover: o, cabinet, room, chosen, onSelect, onChange }: Pick<Props, "room" | "onSelect" | "onChange"> & { cover: PlacedCover; cabinet: Cabinet; chosen: boolean }) {
+function CoverBox({ cover: o, cabinet, room, chosen, hits, onSelect, onMakeRoom, onChange }: Pick<Props, "room" | "onSelect" | "onMakeRoom" | "onChange"> & { cover: PlacedCover; cabinet: Cabinet; chosen: boolean; hits: boolean }) {
   const choose = (change: Partial<Cover>) => { if (room) onChange((c) => changeCover(c, o.id, change, room)); };
   const area = room?.areas[o.side], depth = o.mm ? coverDepth(o) : null;
   return (
@@ -79,6 +86,12 @@ function CoverBox({ cover: o, cabinet, room, chosen, onSelect, onChange }: Pick<
       <Num label="Middle, from the top (mm)" step={5} min={0} max={Math.floor(cabinet.geometry.body.height_mm)} value={o.y_mm} onChange={(y, again) => onChange((c) => moveCovers(c, [o.id], y - o.y_mm), again)} />
       {depth && <Num label="Inside the cabinet (mm)" title="How far it reaches in from the side" above={0} value={depth.mm} onChange={(v, again) => onChange((c) => deepCover(c, o.id, v), again)} />}
       {depth?.guess && <p className="why">{depth.mm} mm is the usual one, only an estimate.</p>}
+      {hits && (
+        <>
+          <p className="why missing">It reaches into the wire duct beside it.</p>
+          <button type="button" className="make-room" title={`Cuts the duct at the row ducts above and below. That piece stands ${FAN_AIR_MM} mm beside the ${o.kind} then`} onClick={() => onMakeRoom(o.id)}>Divide the duct and move it away</button>
+        </>
+      )}
     </div>
   );
 }

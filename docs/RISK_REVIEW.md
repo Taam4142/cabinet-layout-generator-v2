@@ -1206,3 +1206,13 @@ Until now everything about cabinets asked `openCabinets`, and that asked for an 
 - **Same files as before?** 48 files of the app (PDF, PNG, SVG, DXF, CSV, ZIP) old against new: the same. In the service 25 real parts, 7 cabinets and 8 drawings: the same.
 - **Guard:** `test_gate.py`, `test_auth.py`, `test_schema.sql`, `onlyDrawing`, `toSvg`, `bom`.
 - **Not tested:** the real gateway of Supabase, Render with the new libraries.
+
+## R6-49. What a test of real use found in 1.1.0 — ✅ FIXED (2027-01-01)
+- **Green meant "nothing found", also when nothing was compared.** `Room` in `model/depth.ts` has a fourth value, `unknown`: no place of the plate, or a second door whose place nobody knows. The list says it once (`NOT_CHECKED`),
+  and deeper than the cabinet is always a mistake.
+- **A size nobody typed.** HMI "Another one" took over the size before it. `DoorPart.confirm` marks it until somebody ticks the box. An older version of the app ignores the mark.
+- **A fan and the side duct** really are in each other's way in cabinets with 25 mm beside the panel. `model/fanRoom.ts` does what the shop does by hand; parts that stand in the way of the moved piece are shown as before, not moved.
+- **Back:** one extra step in the history of the browser while a window is open (`lib/backKey.ts`), taken away with the last one. Android closes a window by itself first; then the step goes, too.
+- **Changed in old drawings:** the text on a wire duct that is shorter than its text. Nothing else.
+- **Guard:** `depth`, `fanRoom`, `backKey`, `decimalComma`, `confirm` by `doorDrawing` and `cabinetBom`, `toSvg`, `test_build.py`. By hand in a browser: all checks as admin and as member, and ten new ones.
+- **Not tested:** the Back key of a real phone.

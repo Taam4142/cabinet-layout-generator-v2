@@ -116,6 +116,13 @@ export async function listProjects(): Promise<ProjectSummary[] | null> {
   }));
 }
 
+/** Is there a layout with this name? Only a hint for people, so no answer is a no. */
+export async function nameInUse(name: string): Promise<boolean> {
+  if (!supabase || !name.trim()) return false;
+  const { data } = await supabase.from("projects").select("id").eq("name", name.trim()).limit(1);
+  return !!data?.length;
+}
+
 /** The team's folders (shared). null = no answer. */
 export async function listFolders(): Promise<Folder[] | null> {
   if (!supabase) return [];

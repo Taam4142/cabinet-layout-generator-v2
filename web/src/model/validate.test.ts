@@ -108,7 +108,7 @@ describe("fans and filters", () => {
 
   it("too deep is a mistake, little room a warning, and both only when the drawing of the cabinet is there", () => {
     const door = { id: "dp1", kind: "hmi" as const, on: "front" as const, x_mm: 300, y_mm: 300, width_mm: 200, height_mm: 150, tag: "HMI01", text: "", depth_mm: 110 }, lib = { psu: { lib_key: "psu", source: "rect" as const, name: "PSU", width_mm: 40, height_mm: 120, depth_mm: 110 } };
-    const { model } = addElement({ ...m, plate: { ...m.plate, width_mm: 550, height_mm: 800 }, cabinet: { drawing: exampleCabinet(), parts: [door] } }, "psu", lib, 250, 200), of = (plate: number) => validate(model, lib, null, { front: 0, door2: null, plate }).filter((i) => i.code !== "CLEARANCE_TIGHT" && i.code !== "OVERLAP");
+    const { model } = addElement({ ...m, plate: { ...m.plate, width_mm: 550, height_mm: 800 }, cabinet: { drawing: { ...exampleCabinet(), geometry: { ...exampleCabinet().geometry, views: { ...exampleCabinet().geometry.views, door2: undefined } } }, parts: [door] } }, "psu", lib, 250, 200), of = (plate: number) => validate(model, lib, null, { front: 0, door2: null, plate }).filter((i) => i.code !== "CLEARANCE_TIGHT" && i.code !== "OVERLAP");
     expect(of(230)).toEqual([{ level: "warning", code: "LITTLE_ROOM", ref: "dp1", message: expect.stringMatching(/^Only 10 mm between "HMI01" on the front door and /) }]);
     expect(of(210)[0]).toMatchObject({ level: "error", code: "TOO_DEEP", ref: "dp1" });
     expect(of(300)).toEqual([]);

@@ -10,7 +10,7 @@ import { lettersHigh, lettersUnder, plateLetters, type Letters } from "./doorLet
 import { boxesOverlap, boxWithinPlate, type Box, type Point, type Size } from "./geometry";
 import { holeOf, holesIn } from "./doorHoles";
 import { HMIS } from "./hmi";
-import { sizeUnconfirmed } from "./confirm";
+import { doorUnconfirmed, sizeUnconfirmed } from "./confirm";
 import { drawable, libItemSize } from "./resolve";
 import { ARIAL_CAP_PER_EM, READABLE_MM } from "./sheet";
 import { stepTag } from "./tags";
@@ -246,7 +246,7 @@ export function doorIssues(c: LayoutCabinet, library: Library, n: number): DoorI
   for (const [i, p] of here.entries()) {
     const box = doorBox(p, library), { width_mm: w, height_mm: h } = bodyIn(p.on, c.drawing.geometry.body);
     if (!boxWithinPlate(box, { w, h })) out.push({ level: "warning", code: "OFF_DOOR", message: `${name(p)} extends beyond ${where(p.on)}`, ref: p.id });
-    if (sizeUnconfirmed(library[p.lib_key ?? ""])) out.push({ level: "warning", code: "SIZE_UNCONFIRMED", message: `${name(p)} on ${where(p.on)}: the size ${box.w} × ${box.h} mm is not confirmed`, ref: p.id });
+    if (sizeUnconfirmed(library[p.lib_key ?? ""]) || doorUnconfirmed(p)) out.push({ level: "warning", code: "SIZE_UNCONFIRMED", message: `${name(p)} on ${where(p.on)}: the size ${box.w} × ${box.h} mm is not confirmed`, ref: p.id });
     const high = Math.min(...lettersOf(p, c, library, n).map((l) => (l.em * ARIAL_CAP_PER_EM) / n)).toFixed(1);
     if (Number(high) < READABLE_MM) out.push({
       level: "warning", code: "TEXT_SMALL", ref: p.id,

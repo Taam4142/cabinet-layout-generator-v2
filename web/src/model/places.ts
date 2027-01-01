@@ -16,6 +16,12 @@ export const setName = (g: Group): string => (g.tag_start ? `set "${setTags(g)}"
 export const ductName = (d: Duct): string => `wire duct ${at(d)}`;
 export const labelName = (l: Label): string => `label "${l.text}"`;
 
+/** What stands on a wire duct, and how large (em): 0.6 of its width, and smaller on a short piece. The same in service/dxf_build.py. */
+export function ductText(d: Duct): { text: string; em: number } {
+  const text = `WIRE DUCT ${d.width_mm}X${d.label_h_mm} MM`;
+  return { text, em: Math.min(0.6 * d.width_mm, (0.96 * d.length_mm) / (0.62 * text.length)) };
+}
+
 /** "door": on a door of the cabinet, or in it beside the panel. "side": a fan or a filter on one of its sides. "lines": its spec lines. */
 export interface Place { id: string; kind: EntityKind | "door" | "side" | "lines"; name: string }
 

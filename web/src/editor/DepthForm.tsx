@@ -21,7 +21,7 @@ interface Props {
   onEditPart: (libKey: string) => void;
 }
 
-const SAYS = { free: "Enough room", tight: "Little room", hit: "In each other's way" } as const;
+const SAYS = { free: "Enough room", tight: "Little room", hit: "In each other's way", unknown: "Not checked" } as const;
 
 export default function DepthForm({ cabinet, library, depth, shown, onShown, onChange, onEditPart }: Props) {
   if (!depth) return <><h3 className="mt">Depth</h3><p className="muted small">The drawing of the cabinet is still on its way.</p></>;
@@ -35,6 +35,7 @@ export default function DepthForm({ cabinet, library, depth, shown, onShown, onC
       {shown && (
         <p className="depth-key">
           <span><i className="free" />{AIR_MM} mm or more</span><span><i className="tight" />less than {AIR_MM}</span><span><i className="hit" />overlap</span>
+          {[...depth.check.rooms.values()].includes("unknown") && <span><i className="unknown" />not checked</span>}
         </p>
       )}
       {room && two && closest && (
@@ -45,7 +46,7 @@ export default function DepthForm({ cabinet, library, depth, shown, onShown, onC
       <Num label="Front to plate (mm)" title="From the outside of the cabinet to the front of the mounting plate" above={0} max={cabinet.drawing.geometry.body.depth_mm} value={inside.plate}
         onChange={(v, again) => onChange((c) => ({ ...c, plate_at_mm: v }), again)} />
       {inside.plate === null
-        ? <p className="missing">The drawing of this cabinet doesn't show the plate from the side. Type how far it is behind the front, else nothing can be checked.</p>
+        ? <p className="missing">The drawing of this cabinet doesn't show the plate from the side. Type how far it is behind the front, else the app can't check it.</p>
         : <p className="muted">{from(cabinet.plate_at_mm, found.plate)}</p>}
       {second && (
         <>

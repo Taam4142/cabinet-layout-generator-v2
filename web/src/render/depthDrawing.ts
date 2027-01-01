@@ -18,7 +18,7 @@ export interface DepthBox extends Box {
 export interface DepthLine { y: number; x1: number; x2: number; text: string; room: Room }
 export interface DepthPicture { boxes: DepthBox[]; lines: DepthLine[]; plate: Box | null }
 
-const ORDER: Record<Room, number> = { free: 0, tight: 1, hit: 2 };
+const ORDER: Record<Room, number> = { unknown: 0, free: 0, tight: 1, hit: 2 };
 
 /** Seen from the right, the front is at the left. From the left it is the other way round. */
 const turn = (side: Side, deep: number, x: number, w: number): number => (side === "right" ? x : deep - x - w);
