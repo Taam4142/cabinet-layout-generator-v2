@@ -236,6 +236,14 @@ to the display name, and gives the app its rights on the tables itself, which a 
 
 > Until then everything works as before, only a depth can't be saved on a shared part: the app says that it was not changed.
 
+## Who saved it, and when — one schema re-run (2027-01-01)
+
+1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run** (idempotent). No layout, part or cabinet is changed.
+2. **Verify:** open a layout and save it: "saved by" has your name. Open one of your share links.
+3. Export a DXF, then `/health` of the service says `"access_list": true`. If it says `false`, look at the log on Render: nobody new can use the DXF service then.
+
+> Until the schema is run everything works as before.
+
 ## New Supabase keys — before early 2027
 
 Supabase switches off the old keys `anon` and `service_role` in early 2027 ([their guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
