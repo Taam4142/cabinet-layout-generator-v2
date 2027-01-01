@@ -48,7 +48,7 @@ disagree, the code wins — fix this file in the same commit. Companion docs: [W
 | Text | `#111` canvas / black SVG; row dims `#333`; stopper labels (canvas) `#1a7f37`; a tag or name under 4 px is left out on the canvas |
 | Can't be drawn (`model/marks.ts`) | 40 × 40 mm box, fill `#fdecec`, stroke and text `#c00000` @ 1.5 (`MARK_STYLE`) — never silent |
 | Panel in its cabinet, mm on the paper (`render/cabinetPages.ts`, `model/cabinetSheet.ts`) | maker's lines `#111` @ 0.16, side view 0.12 · nuts `#6b7280` @ 0.18, dashes 0.5 / 0.32 (on the canvas 1.2 px, 2.5 / 2) · sizes @ 0.13, 3.2 em · titles 4.2 em bold · plate, ducts, parts as wide as at 1:5 on every scale |
-| The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetStage.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
+| The cabinet on the screen, px at every zoom (`render/cabinetScreen.ts`, `editor/CabinetDrawing.tsx`) | maker's lines `#111` @ 1, side views 0.75, behind them white `#fff` · lines of the panel about 0.7 (`boldAt`) · sizes `#333` @ 0.8, 11.5 px · titles 12 px bold · the side that isn't printed at 35 % · what the mouse moves `#2f6fed` @ 1.5 |
 | Parts on the doors (`render/doorDrawing.ts`, `model/doorLetters.ts`, `editor/DoorLayer.tsx`) | lines as those of the maker · letters under a part 2.8 em on the paper, the next line 1.2 em below · name plate: capitals 0.34 of its height, or 0.245 + 0.175, or 0.2 + 0.15 + 0.15, the first line bold · on the screen: chosen `#2f6fed` @ 2.5, lies on another one `#c00000`, guide lines `#e08600` |
 | Fans and filters (`render/doorDrawing.ts`, `model/covers.ts`) | the cover from outside: 4 inch 150 × 150 mm, 6 inch 255 × 255 mm, corners of 6 mm; a filter has 7 slots, 0.8 of its width, 0.12 apart · the text above it, 2.8 em on the paper · colours as on the doors |
 | Spec lines (`model/specLines.ts`, `editor/SpecLayer.tsx`) | on A3: 4.2 em, not bold, 6.4 mm from line to line, 12 mm between the two columns, a line at most 184 mm wide (else smaller letters), 6 mm of air to the views · one Thai letter, and all of them are in Tahoma (PDF: Sarabun), else Arial · on the screen 12 px, 18 px from line to line, frame `#2f6fed` @ 1.2, dashed 5-3 as long as there are none |
@@ -146,7 +146,7 @@ cabinet-layout-generator-v2/
 │     │                            paperTags.ts (part tags on paper, readable) ·
 │     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
-│     ├─ editor/                   StageTabs (Panel | Cabinet) · FabricStage (canvas view-binding) · CabinetStage (the cabinet, inline SVG) ·
+│     ├─ editor/                   StageTabs (Panel | Cabinet) · FabricStage (canvas view-binding) · CabinetStage with CabinetDrawing (the cabinet, inline SVG; the shared page has it too) ·
 │     │                            partPicture (each part drawing once) ·
 │     │                            useHistory (model/history in React) · zoom · fingers (two of them zoom) ·
 │     │                            Toolbar + Menu (what has no room is a list) · LibrarySidebar, in the other tab with DoorLibrary ·
@@ -160,7 +160,7 @@ cabinet-layout-generator-v2/
 │     │                            the same list to choose from: NewProjectModal, ChooseCabinetModal · CabinetOptionsForm (its options, in CabinetPanel) · CoverForm (its fans and filters, below) ·
 │     │                            SpecLinesForm (ten boxes for the spec lines; SpecLayer shows them in the drawing) ·
 │     │                            DepthForm (the depth check, below that) · DepthField (how deep a part is, where it is uploaded or edited) ·
-│     │                            ExportModal (panel only, or in its cabinet)
+│     │                            ExportModal (panel only, or in its cabinet) · SheetChoice + useSheets (the two cards to choose from, also for a share link)
 │     ├─ share/                    ShareViewer (anonymous read-only ?share=<token>) · DrawingViewport
 │     │                            (full-window pan/zoom) · viewport (pure zoom/pan math, tested) · usePanZoom + ZoomButtons (also in the
 │     │                            check window of a cabinet; usePanZoom in the tab Cabinet, too) · share.css

@@ -41,12 +41,15 @@ export function fitView(content: Content, viewport: Size, pad = FIT_PADDING): Vi
 /** The corner at the lower right that the zoom buttons of a shared page cover, with the air around them, in px. */
 export const ZOOM_CORNER: Size = { w: 221, h: 72 };
 
-/** As fitView, but if that corner would cover a part of the drawing, the whole drawing stays above it. */
-export function fitAbove(content: Content, viewport: Size, corner: Size, pad = FIT_PADDING): View {
+/** Would that corner cover a part of the drawing when all of it is in sight? Never, if there is no room above the corner. */
+export function coversCorner(content: Content, viewport: Size, corner: Size, pad = FIT_PADDING): boolean {
   const v = fitView(content, viewport, pad), right = v.x + ((content.x ?? 0) + content.w) * v.scale, bottom = v.y + ((content.y ?? 0) + content.h) * v.scale;
-  const covered = right > viewport.w - corner.w && bottom > viewport.h - corner.h && viewport.h > corner.h + 2 * pad;
-  return covered ? fitView(content, { w: viewport.w, h: viewport.h - corner.h }, pad) : v;
+  return right > viewport.w - corner.w && bottom > viewport.h - corner.h && viewport.h > corner.h + 2 * pad;
 }
+
+/** As fitView, but if that corner would cover a part of the drawing, the whole drawing stays above it. */
+export const fitAbove = (content: Content, viewport: Size, corner: Size, pad = FIT_PADDING): View =>
+  fitView(content, coversCorner(content, viewport, corner, pad) ? { w: viewport.w, h: viewport.h - corner.h } : viewport, pad);
 
 /**
  * Allowed zoom range for a given fit scale: zoom out to half the fit, zoom in

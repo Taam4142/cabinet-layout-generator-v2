@@ -44,7 +44,8 @@ import {
 import { useHistory } from "./editor/useHistory";
 import { finishTyping } from "./editor/finishTyping";
 import FabricStage, { type Selection } from "./editor/FabricStage";
-import CabinetStage, { type StageZoom } from "./editor/CabinetStage";
+import type { StageZoom } from "./editor/CabinetDrawing";
+import CabinetStage from "./editor/CabinetStage";
 import StageTabs, { type Tab } from "./editor/StageTabs";
 import Toolbar from "./editor/Toolbar";
 import LibrarySidebar, { type SetSpec } from "./editor/LibrarySidebar";
@@ -716,7 +717,7 @@ export default function App() {
       )}
 
       {showShare && cloud.row && (
-        <ShareModal projectId={cloud.row.id} projectName={model.project.name}
+        <ShareModal projectId={cloud.row.id} model={model} library={library} canChoose={!!openCabinets} unsaved={dirty}
           onClose={() => setShowShare(false)} />
       )}
 

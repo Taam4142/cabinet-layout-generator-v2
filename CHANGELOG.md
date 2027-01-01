@@ -10,6 +10,21 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — a share link can show the cabinet (only admins see the choice for now)
+- **"What do they see?"** When you make a link for a layout with a cabinet, choose **Panel only** or **Panel in cabinet**, with small pictures of both. **Change…** changes it later, and the link stays the same.
+  Every link that is there already shows the panel, until somebody chooses otherwise. A new link after **Revoke** starts again.
+- **The shared page has two tabs then, Cabinet and Panel.** The cabinet has the views that are printed, the parts on its doors, fans, filters and the spec lines. Zoom and move it like the panel. On a phone the views
+  stand in rows. PDF has both pages, PNG gives two pictures, and the BOM has the cabinet.
+- **"Panel only" means that nothing of the cabinet is sent,** also not hidden in the page.
+- The window warns when lines of the BOM may be counted twice, before a client sees them.
+
+### Changed — the share window, for everybody
+- **Open it** shows the page as the others see it.
+- It says when you have changes that are not saved: the link shows only what is saved.
+
+### Changed — the tab Cabinet on a phone that is held sideways
+- The spec lines stand beside the views there, so the cabinet is a lot larger.
+
 ### Added — the cabinet in the parts list (only admins see it for now)
 - **The BOM counts the cabinet and all that is on it,** in a group of its own above the panel: the cabinet, HMI, name plates, lamps, meters, selectors and buttons, fans, filters, parts of the library on
   the doors, and a handle, a master key lock, an LED lamp and a limit switch if you chose them. Lamps and buttons have one line for each colour.

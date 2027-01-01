@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  fitAbove, fitView, FIT_PADDING, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
+  coversCorner, fitAbove, fitView, FIT_PADDING, panBy, pinchStep, wheelFactor, zoomAt, zoomLimits, ZOOM_STEP,
   type Content, type Point, type Size, type View,
 } from "./viewport";
 
@@ -35,7 +35,11 @@ export function usePanZoom<C extends Content>(drawing: C | ((room: Size) => C), 
   const pointers = useRef(new Map<number, Point>());
   const [dragging, setDragging] = useState(false);
 
-  const content = useMemo(() => (drawing instanceof Function ? drawing({ w: vp.w - 2 * pad, h: vp.h - foot - 2 * pad }) : drawing), [drawing, vp, pad, foot]);
+  const content = useMemo(() => {
+    if (!(drawing instanceof Function)) return drawing;
+    const room = { w: vp.w - 2 * pad, h: vp.h - foot - 2 * pad }, all = drawing(room);
+    return corner && coversCorner(all, vp, corner, pad) ? drawing({ ...room, h: room.h - corner.h }) : all; // arranged for the room that it gets
+  }, [drawing, vp, pad, foot, corner]);
   const fit = useMemo(() => (corner ? fitAbove(content, vp, corner, pad) : fitView(content, { w: vp.w, h: vp.h - foot }, pad)), [content, vp, foot, corner, pad]);
   const limits = useMemo(() => zoomLimits(fit.scale, closest), [fit.scale, closest]);
   // listeners registered once read the latest ones through a ref

@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./testDb";
 vi.mock("../lib/supabaseClient", async () => (await import("./testDb")).supabaseClientMock);
 
+import { exampleCabinet, examplePictures } from "../model/cabinet.example";
 import { newModel } from "../model/factory";
+import type { LayoutModel } from "../model/types";
 import {
-  deleteFolder, deleteProject, getProjectVersion, getShareToken, listFolders, listProjectEvents, listProjects, listRevisions, loadSharedProject,
-  moveProject, renameFolder, saveProject, shareProject, unshareProject, type RowVersion,
+  changeShareView, deleteFolder, deleteProject, getProjectVersion, getShareLink, listFolders, listProjectEvents, listProjects, listRevisions, loadSharedProject,
+  moveProject, renameFolder, saveProject, shareProject, unshareProject, type RowVersion, type ShareView,
 } from "./projectStore";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -15,7 +17,7 @@ const updater = { display_name: "Ben" };
 const save = (name: string, id: string | null, base: RowVersion | null) => saveProject(newModel(name), {}, new Set(), "anna", id, base);
 const at = (updatedAt: string): RowVersion => ({ updatedAt, updatedByName: "Ben" });
 const names = () => db.tables.projects.map((r) => r.name);
-const events = () => (db.tables.project_events ?? []).map((e) => `${e.action} ${e.project_name}`);
+const events = () => (db.tables.project_events ?? []).map((e) => [e.action, e.project_name, e.detail].filter(Boolean).join(" "));
 
 beforeEach(() => db.reset({ projects: [{ id: ID, updated_at: T1, name: "saved", updater, share_token: null }] }));
 
@@ -68,37 +70,91 @@ describe("no answer is not 'there is none'", () => {
 
   it("a share link, and the page behind it", async () => {
     db.rpc.shared_project = ({ token }) => (token === "good" ? [{ name: "RTU", layout: newModel("RTU"), library: {}, catalog: {}, updated_at: T1 }] : []);
-    expect(await getShareToken(ID)).toEqual({ value: null });
+    expect(await getShareLink(ID)).toEqual({ value: null });
     expect(await loadSharedProject("revoked")).toEqual({ value: null });
-    expect(await loadSharedProject("good")).toMatchObject({ value: { name: "RTU" } });
+    expect(await loadSharedProject("good")).toMatchObject({ value: { name: "RTU", pictures: null, lost: false } });
     db.down = () => true;
-    expect(await getShareToken(ID)).toBeNull();
+    expect(await getShareLink(ID)).toBeNull();
     expect(await loadSharedProject("good")).toBeNull();
   });
 });
 
-describe("a share link that somebody uses stays alive", () => {
-  it("sharing twice gives the same link", async () => {
-    expect(await shareProject(ID, "first")).toEqual({ value: "first" });
-    expect(await shareProject(ID, "second")).toEqual({ value: "first" });
-    expect(db.tables.projects[0].share_token).toBe("first");
-    expect(events()).toEqual(["shared saved"]);
+describe("the page behind a link with a cabinet", () => {
+  const answer = async (change: (row: { layout: LayoutModel; cabinet_pictures: unknown }) => void) => {
+    const row = { name: "RTU", layout: { ...newModel("RTU", "tall_floor", exampleCabinet()), cabinet: { drawing: exampleCabinet(), lines: ["RAL 7032"] } } as LayoutModel, library: {}, catalog: {}, updated_at: T1, cabinet_pictures: examplePictures() as unknown };
+    change(row);
+    db.rpc.shared_project = () => [row];
+    return (await loadSharedProject("good"))!.value!;
+  };
+
+  it("has the cabinet with its drawing", async () => {
+    const page = await answer(() => {});
+    expect(page.model.cabinet?.lines).toEqual(["RAL 7032"]);
+    expect([page.pictures, page.lost]).toEqual([examplePictures(), false]);
   });
 
-  it("only revoking ends it; after that a new one is possible", async () => {
-    await shareProject(ID, "first");
+  it("without it, or with something else than lines in it, there is only the panel, and the page knows that something is missing", async () => {
+    for (const pictures of [null, undefined, {}, { front: '"/><script>' }]) {
+      const page = await answer((row) => { row.cabinet_pictures = pictures; });
+      expect(["cabinet" in page.model, page.pictures, page.lost], JSON.stringify(pictures)).toEqual([false, null, true]);
+    }
+    const damaged = await answer((row) => { row.layout.cabinet!.lines = "RAL" as never; });
+    expect(["cabinet" in damaged.model, damaged.lost]).toEqual([false, true]);
+  });
+
+  it("only the panel: the server sent nothing else, so nothing is missing", async () => {
+    const page = await answer((row) => { delete row.layout.cabinet; row.cabinet_pictures = null; });
+    expect(["cabinet" in page.model, page.lost]).toEqual([false, false]);
+  });
+});
+
+describe("a share link that somebody uses stays alive", () => {
+  const link = (token: string, view: ShareView = "panel") => ({ token, view }), row = () => db.tables.projects[0];
+
+  it("sharing twice gives the same link, and it shows the same", async () => {
+    expect(await shareProject(ID, link("first", "cabinet"))).toEqual({ value: link("first", "cabinet") });
+    expect(await shareProject(ID, link("second"))).toEqual({ value: link("first", "cabinet") });
+    expect([row().share_token, row().share_view]).toEqual(["first", "cabinet"]);
+    expect(events()).toEqual(["shared saved panel in cabinet"]);
+  });
+
+  it("only revoking ends it; after that a new one is possible, and it starts with the panel", async () => {
+    await shareProject(ID, link("first", "cabinet"));
     expect(await unshareProject(ID)).toBe(true);
-    expect(await shareProject(ID, "second")).toEqual({ value: "second" });
-    expect(events()).toEqual(["shared saved", "unshared saved", "shared saved"]);
+    expect([await getShareLink(ID), row().share_view]).toEqual([{ value: null }, "panel"]);
+    expect(await shareProject(ID, link("second"))).toEqual({ value: link("second") });
+    expect(events()).toEqual(["shared saved panel in cabinet", "unshared saved", "shared saved panel only"]);
+  });
+
+  it("what it shows can change, and the link stays", async () => {
+    await shareProject(ID, link("first"));
+    expect(await changeShareView(ID, link("first", "cabinet"))).toBe(true);
+    expect(await getShareLink(ID)).toEqual({ value: link("first", "cabinet") });
+    expect(events()).toEqual(["shared saved panel only", "shared saved now panel in cabinet"]);
+  });
+
+  it("…but not the one that somebody revoked meanwhile, or a new one", async () => {
+    await shareProject(ID, link("first"));
+    await unshareProject(ID);
+    expect(await changeShareView(ID, link("first", "cabinet"))).toBe(false);
+    await shareProject(ID, link("second"));
+    expect(await changeShareView(ID, link("first", "cabinet"))).toBe(false);
+    expect(await getShareLink(ID)).toEqual({ value: link("second") });
+  });
+
+  it("a choice that this version doesn't know shows as the panel", async () => {
+    Object.assign(row(), { share_token: "first", share_view: "roof" });
+    expect(await getShareLink(ID)).toEqual({ value: link("first") });
   });
 
   it("nothing is claimed when the server doesn't answer, or the layout is gone", async () => {
     db.down = () => true;
-    expect(await shareProject(ID, "first")).toBeNull();
+    expect(await shareProject(ID, link("first"))).toBeNull();
+    expect(await changeShareView(ID, link("first"))).toBe(false);
     expect(await unshareProject(ID)).toBe(false);
     db.down = () => false;
     db.tables.projects = [];
-    expect(await shareProject(ID, "first")).toBeNull();
+    expect(await shareProject(ID, link("first"))).toBeNull();
     expect(await unshareProject(ID)).toBe(false);
     expect(events()).toEqual([]);
   });

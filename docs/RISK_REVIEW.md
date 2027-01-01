@@ -1159,3 +1159,17 @@ Every part is a box: its place from the front, and its depth. `model/cabinetDept
 - **Guard:** `cabinetBom`, `bom`, `cabinet`, `cabinetDxf`, `test_in_cabinet.py`; 107 mistakes were planted on
   purpose, every one makes a test fail. By hand: 15 runs in a browser with a stand-in database, also on a phone size.
 - **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-46. A share link with the cabinet: what could go wrong — ✅ BUILT (2027-01-01)
+`projects.share_view` says what a link shows, `shared_project` in `supabase/schema.sql` decides what leaves the server (both since step 1). `share/ShareViewer.tsx` is the page, `editor/ShareModal.tsx` the window.
+- **Somebody outside sees more than they should.** The choice is made on the server: with `panel` it sends no cabinet, no spec lines, no part of a door and no pictures (tried in `test_schema.sql`). Every link starts
+  with `panel` in the database, a new one after Revoke too. In the window the cabinet is chosen already for a layout that has one, as in the engineer's design: the pictures show what the others get.
+- **What people typed in the parts list goes along** with the cabinet: makers and models stand in the BOM of the page. That is wanted, like the texts of the library parts.
+- **The choice lands on another link.** It only changes the link that the window shows. If somebody revoked it meanwhile, or made a new one, nothing changes and the window says so.
+- **A drawing out of the database runs something in the browser of a client.** The lines of a cabinet are path data that `readPictures` has checked, texts are text, and parts of the library are pictures, as in the editor.
+  A cabinet that is damaged or has no pictures isn't shown: the page shows the panel and says that it isn't complete.
+- **The page shows something else than the sheets.** It has only the sides that are printed. Parts that can't be drawn are red, and the page says so.
+- **It shows an old version.** Always the saved one, as ever. The window says now when there is something that isn't saved.
+- **The drawing in the editor changes by it.** It is the same component. 1138 drawings and screens are as before, letter by letter. New, and wanted: in a window lower than 420 px the spec lines stand beside the views.
+- **Guard:** `projectStore`, `cabinetScreen`, `viewport`, `test_schema.sql`; 41 mistakes were planted on purpose, every one makes a test fail. By hand: 16 runs in a browser with a stand-in database, in five sizes.
+- **Not tested:** a real phone or tablet, Safari and Firefox, the real database.
