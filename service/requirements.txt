@@ -1,8 +1,11 @@
 ezdxf==1.4.4
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-python-multipart==0.0.20
-Pillow==12.2.0
-PyJWT==2.10.1
-cryptography==44.0.0  # RS256/ES256 verification for Supabase's asymmetric JWT signing keys
-httpx==0.28.1
+fastapi==0.170.9
+starlette==1.11.2
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+Pillow==13.0.0  # ezdxf's drawing add-on imports it
+PyJWT==2.15.1
+cryptography==51.0.1  # RS256/ES256 verification for Supabase's asymmetric JWT signing keys
+httpx==0.29.0
+anyio==4.17.0
+certifi==2026.11.20
