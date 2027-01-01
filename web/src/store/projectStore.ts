@@ -9,9 +9,11 @@ import { changed } from "./changed";
 import { why } from "../lib/why";
 import { rowToItem, type LibraryRow } from "./libraryStore";
 import { storeCabinet } from "./cabinetStore";
+import { cabinetDamage, readPictures } from "../model/cabinet";
+import { withCabinet } from "../model/cabinetPanel";
 import { SEED_LIBRARY } from "../model/library";
 import { usedKeys } from "../model/resolve";
-import type { LayoutDoc, LayoutModel, Library } from "../model/types";
+import type { CabinetPictures, LayoutDoc, LayoutModel, Library } from "../model/types";
 
 /** What a read brings when "there is none" is possible too. null = no answer from the server, and then
  *  nobody may say "there is none". (Lists do the same: null is no answer, [] is an empty list.) */
@@ -342,39 +344,67 @@ export async function getProjectVersion(id: string): Promise<RowVersion | null> 
 
 // ── Phase 3: read-only share links ──────────────────────────────────────────
 
-/** The project's current share token; value null = not shared. Members only (RLS). */
-export async function getShareToken(projectId: string): Promise<Answer<string | null>> {
+/** What people see who have the link: only the panel, or the panel in its cabinet. The server decides what it gives them. */
+export type ShareView = "panel" | "cabinet";
+export interface ShareLink { token: string; view: ShareView }
+/** For the activity list. */
+const SHOWS: Record<ShareView, string> = { panel: "panel only", cabinet: "panel in cabinet" };
+
+/** The project's share link; value null = not shared. Members only (RLS). */
+export async function getShareLink(projectId: string): Promise<Answer<ShareLink | null>> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from("projects").select("share_token").eq("id", projectId).single();
-  return error ? null : { value: (data as { share_token: string | null }).share_token };
+  const { data, error } = await supabase.from("projects").select("share_token,share_view").eq("id", projectId).single();
+  if (error) return null;
+  const { share_token: token, share_view } = data as { share_token: string | null; share_view: string };
+  return { value: token ? { token, view: share_view === "cabinet" ? "cabinet" : "panel" } : null };
 }
 
-/** Share a project: `fresh` becomes its token, unless it has one already. That one stays: somebody
- *  outside may use its link. Answers with the token that counts now. */
-export async function shareProject(projectId: string, fresh: string): Promise<Answer<string>> {
+/** Share a project: `fresh` becomes its link, unless it has one already. That one stays as it is: somebody
+ *  outside may use it. Answers with the link that counts now. */
+export async function shareProject(projectId: string, fresh: ShareLink): Promise<Answer<ShareLink>> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from("projects").update({ share_token: fresh })
+  const { data, error } = await supabase.from("projects").update({ share_token: fresh.token, share_view: fresh.view })
     .eq("id", projectId).is("share_token", null).select("name").maybeSingle();
   if (error) return null;
   if (data) {
-    await logEvent(projectId, (data as { name: string }).name, "shared");
+    await logEvent(projectId, (data as { name: string }).name, "shared", SHOWS[fresh.view]);
     return { value: fresh };
   }
-  const now = await getShareToken(projectId);
+  const now = await getShareLink(projectId);
   return now?.value ? { value: now.value } : null;
+}
+
+/** This link shows something else from now on. false = it doesn't: no answer, or it is another link meanwhile. */
+export async function changeShareView(projectId: string, { token, view }: ShareLink): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("projects").update({ share_view: view })
+    .eq("id", projectId).eq("share_token", token).select("name").maybeSingle();
+  if (error || !data) return false;
+  await logEvent(projectId, (data as { name: string }).name, "shared", `now ${SHOWS[view]}`);
+  return true;
 }
 
 /** Take the link back: whoever has it can't open it any more. */
 export async function unshareProject(projectId: string): Promise<boolean> {
   if (!supabase) return false;
-  const { data, error } = await supabase.from("projects").update({ share_token: null })
+  const { data, error } = await supabase.from("projects").update({ share_token: null, share_view: "panel" })
     .eq("id", projectId).select("name").maybeSingle();
   if (error || !data) return false;
   await logEvent(projectId, (data as { name: string }).name, "unshared");
   return true;
 }
 
-export interface SharedProject { name: string; model: LayoutModel; library: Library; updatedAt: string }
+export interface SharedProject {
+  name: string;
+  /** With its cabinet only if the link shows that, and everything that it takes to draw it is there. */
+  model: LayoutModel;
+  library: Library;
+  updatedAt: string;
+  /** The drawing of that cabinet. */
+  pictures: CabinetPictures | null;
+  /** The link should show the cabinet, but it can't be drawn: then the page says so. */
+  lost: boolean;
+}
 
 /** Anonymous exact-token fetch via the shared_project RPC (the ONLY open door).
  *  Value null = an unknown or revoked token. `catalog` = the shared library_items
@@ -383,16 +413,17 @@ export async function loadSharedProject(token: string): Promise<Answer<SharedPro
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("shared_project", { token });
   const row = (Array.isArray(data) ? data[0] : data) as
-    | { name: string; layout: LayoutModel; library: Library | null; catalog: Record<string, LibraryRow> | null; updated_at: string }
+    | { name: string; layout: LayoutModel; library: Library | null; catalog: Record<string, LibraryRow> | null; updated_at: string; cabinet_pictures?: unknown }
     | undefined;
   if (error) return null;
   if (!row?.layout) return { value: null };
   const catalog: Library = Object.fromEntries(
     Object.entries(row.catalog ?? {}).map(([k, r]) => [k, rowToItem(r)]),
   );
+  const { cabinet } = row.layout, pictures = cabinet && !cabinetDamage(cabinet) ? readPictures(row.cabinet_pictures) : null;
   return { value: {
-    name: row.name, model: row.layout,
+    name: row.name, model: pictures ? row.layout : withCabinet(row.layout, null),
     library: { ...catalog, ...(row.library ?? {}) },
-    updatedAt: row.updated_at,
+    updatedAt: row.updated_at, pictures, lost: !!cabinet && !pictures,
   } };
 }

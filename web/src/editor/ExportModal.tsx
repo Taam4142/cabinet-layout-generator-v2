@@ -1,18 +1,13 @@
 /** What goes into the PDF, PNG, SVG or DXF of a layout that has a cabinet: only the panel, or the panel in its cabinet. */
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import type { FileType } from "../export/inBrowser";
-import NoAnswer from "../lib/NoAnswer";
-import { buildBom } from "../model/bom";
-import { typedTwice } from "../model/cabinetBom";
-import { missingOptions } from "../model/cabinetOptions";
 import type { InCabinet } from "../model/cabinetPanel";
 import type { Library } from "../model/types";
-import { composeCabinetPages } from "../render/cabinetPages";
-import { svgUrl } from "../render/embedSvg";
-import { composePageSvg, type Paper } from "../render/page";
+import type { Paper } from "../render/page";
 import type { DxfScale } from "../service/dxfClient";
-import { usePictures } from "../store/usePictures";
 import Modal from "./Modal";
+import SheetChoice from "./SheetChoice";
+import { useSheets } from "./useSheets";
 
 export type ExportFile = FileType | "DXF";
 
@@ -45,17 +40,8 @@ const FILES: Record<ExportFile, [string, string]> = {
 };
 
 export default function ExportModal({ model, library, file, paper: chosen, dxfScale, cabinet, doing, problem, onChange, onExport, onClose }: Props) {
-  const id = useId(), { drawing } = model.cabinet, paper = file === "DXF" ? "A3" : chosen; // the tabs of a DXF are always A3
-  const [pictures, load] = usePictures(drawing.id);
-
-  const panel = useMemo(() => svgUrl(composePageSvg(model, library, paper).svg), [model, library, paper]);
-  const both = useMemo(() => {
-    if (!pictures) return null;
-    const { svgs, scales } = composeCabinetPages(model, library, pictures, paper);
-    return { urls: svgs.map(svgUrl), scale: `Scale: cabinet 1:${scales[0]}, panel 1:${scales[1]}`, missing: missingOptions(model.cabinet, pictures) };
-  }, [model, library, paper, pictures]);
-  // the list of materials is in no other file
-  const twice = useMemo(() => (file === "DXF" && cabinet ? typedTwice(model, buildBom(model, library).rows).length : 0), [model, library, file, cabinet]);
+  const id = useId(), paper = file === "DXF" ? "A3" : chosen; // the tabs of a DXF are always A3
+  const sheets = useSheets(model, library, paper), { both, bomSays } = sheets;
 
   return (
     <Modal title="Export" className="export-modal" onClose={onClose} problem={problem}
@@ -63,22 +49,7 @@ export default function ExportModal({ model, library, file, paper: chosen, dxfSc
         <button type="button" className="ghost" onClick={onClose}>Cancel</button>
         <button type="button" data-focus disabled={!!doing} onClick={onExport}>{doing ? `${doing}…` : `Download ${file}`}</button>
       </>}>
-      <div className="export-what">
-        <label className={cabinet ? "" : "on"}>
-          <strong><input type="radio" name={id} checked={!cabinet} onChange={() => onChange({ cabinet: false })} /> Panel only</strong>
-          <span className="export-pages"><img src={panel} alt="" /></span>
-          Same as today.
-        </label>
-        <label className={cabinet ? "on" : ""}>
-          <strong><input type="radio" name={id} checked={cabinet} onChange={() => onChange({ cabinet: true })} /> Panel in cabinet</strong>
-          <span className="export-pages">
-            {both ? both.urls.map((url, i) => <img key={i} src={url} alt="" />)
-              : <><span>{pictures === undefined && "Loading the drawing of the cabinet…"}</span><span /></>}
-          </span>
-          The cabinet first, then the panel on its own, large.
-        </label>
-      </div>
-      {pictures === null && <NoAnswer onRetry={load}>The drawing of the cabinet didn't load.</NoAnswer>}
+      <SheetChoice sheets={sheets} cabinet={cabinet} onChange={(c) => onChange({ cabinet: c })} panelSays="Same as today." />
       <div className="export-file">
         <span id={`${id}file`}>File type</span>
         <span className="seg" role="group" aria-labelledby={`${id}file`}>
@@ -103,7 +74,7 @@ export default function ExportModal({ model, library, file, paper: chosen, dxfSc
         {file !== "SVG" && <span className="export-scale">{cabinet ? both?.scale : file !== "DXF" && "Not to scale"}</span>}
       </div>
       <p className="modal-note">{FILES[file][cabinet ? 1 : 0]}</p>
-      {twice > 0 && <p className="modal-note bad">{twice === 1 ? "1 line of the BOM may be counted twice. Open the BOM and look at it first." : `${twice} lines of the BOM may be counted twice. Open the BOM and look at them first.`}</p>}
+      {cabinet && file === "DXF" && bomSays && <p className="modal-note bad">{bomSays}</p>}
       {cabinet && both?.missing.map((text) => <p key={text} className="modal-note bad">{text}</p>)}
     </Modal>
   );

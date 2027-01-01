@@ -38,15 +38,16 @@ export interface ScreenView extends DrawnView {
   n: number;
 }
 
-/** `chosen` = the cabinet with what this project chose for it. `n`: 1:n, the scale of its A3 sheet. */
-export function screenViews(chosen: WithOptions<PlateIn>, show: Show, n = scaleOnA3(chosen.model)): ScreenView[] {
-  const { model } = chosen, { drawing } = model.cabinet, { geometry } = drawing, printed = sheetSides(model.cabinet);
+/** `chosen` = the cabinet with what this project chose for it. `n`: 1:n, the scale of its A3 sheet. `printed`: only the sides that are on
+ *  that sheet, for people who get the drawing. */
+export function screenViews(chosen: WithOptions<PlateIn>, show: Show, n = scaleOnA3(chosen.model), printed = false): ScreenView[] {
+  const { model } = chosen, { drawing } = model.cabinet, { geometry } = drawing, onSheet = sheetSides(model.cabinet);
   const views = bothViews(geometry), pictures = withSides(chosen.pictures, geometry, SIDES), cabinet = { ...drawing, geometry: { ...geometry, views } };
-  const wanted = VIEWS.filter((v) => (v !== "door2" || views.door2) && (show === "all" || show === v || (show === "sides" && isSide(v))));
+  const wanted = VIEWS.filter((v) => (v !== "door2" || views.door2) && (show === "all" || show === v || (show === "sides" && isSide(v))) && !(printed && isSide(v) && !onSheet.includes(v)));
   return drawnViews(model, pictures, chosen.inFront, { n, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
     const own = bodyIn(v.view, cabinet.geometry.body);
     return {
-      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, model.plate), pale: isSide(v.view) && !printed.includes(v.view),
+      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, model.plate), pale: isSide(v.view) && !onSheet.includes(v.view),
       title: isSide(v.view) ? sideTitle(v.view) : VIEW_TITLE[v.view],
       ground: areaOf(readLines(pictures[v.view] ?? "")) || rect(0, 0, own.width_mm, own.height_mm),
       movable: v.view === "front" ? chosen.movable : [],
@@ -61,7 +62,9 @@ const GAP = 44, ROW_GAP = 18;
 const WORTH_A_ROW = 1.2; // so many times as large, else the row before stays: people know the views beside each other
 
 /** The spec lines, in px: letters as large as the titles of the views. */
-const SPEC_PX = { em: 12, row: 18, gap: 30 }, SPEC_GAP = 16;
+const SPEC_PX = { em: 12, row: 18, gap: 30 }, SPEC_GAP = 16, SPEC_BESIDE = 30;
+/** A window that is lower than this is a phone that somebody holds sideways. */
+const LOW = 420;
 /** As long as there are none: the place where people press to write some. */
 const NO_SPEC: SpecBlock = { w: 190, h: 44, texts: [] };
 /** Their block in a window that is so wide. In a narrow one all of them stand in one column. null = there is nothing to show. */
@@ -79,9 +82,23 @@ export interface Arrangement extends Box {
   spec?: { block: SpecBlock; at: Point };
 }
 
-/** The views in a window with so much room (px), as large as they can be: in one row, or in more where that is a lot larger. `spec` stands under them. */
+/** The views in a window with so much room (px), as large as they can be: in one row, or in more where that is a lot larger. `spec` stands
+ *  under them at the right, or in a low window beside them, if that is a lot larger. */
 export function arrange(views: readonly ScreenView[], room: Size, spec: SpecBlock | null = null): Arrangement {
   if (!views.length) return { x: 0, y: 0, w: 0, h: 0, scale: 1, places: [] };
+  const under = inRows(views, spec ? { w: room.w, h: room.h - SPEC_GAP - spec.h } : room);
+  const beside = spec && room.h < LOW ? inRows(views, { w: room.w - SPEC_BESIDE - spec.w, h: room.h }) : null, aside = !!beside && beside.k > WORTH_A_ROW * under.k;
+  const { k, places, w: wide, h: high } = aside ? beside : under;
+  const w = !spec ? wide : aside ? wide + SPEC_BESIDE + spec.w : Math.max(wide, spec.w), h = !spec ? high : aside ? Math.max(high, spec.h) : high + SPEC_GAP + spec.h;
+  const dx = aside ? 0 : (w - wide) / 2; // under them it can be wider than they are
+  return {
+    x: 0, y: 0, w: w / k, h: h / k, scale: k, places: places.map((p) => ({ x: p.x + dx / k, y: p.y })),
+    ...(spec && { spec: { block: spec, at: { x: (w - spec.w) / k, y: (h - spec.h) / k } } }),
+  };
+}
+
+/** …without the spec lines: their scale and their places, and how much room they take in px. */
+function inRows(views: readonly ScreenView[], room: Size): Size & { k: number; places: Point[] } {
   const top = Math.min(...views.map((v) => v.reach.top)), high = Math.max(...views.map((v) => v.reach.bottom)) - top;
   const foot = views.some((v) => v.pale) ? FOOT + NOTE_AT - TITLE_AT : FOOT, gap = Math.min(GAP, room.w / 22);
 
@@ -106,7 +123,7 @@ export function arrange(views: readonly ScreenView[], room: Size, spec: SpecBloc
     }
     return rows;
   };
-  const height = (rows: number, k: number) => rows * (high * k + foot) + (rows - 1) * ROW_GAP + (spec ? SPEC_GAP + spec.h : 0);
+  const height = (rows: number, k: number) => rows * (high * k + foot) + (rows - 1) * ROW_GAP;
   /** The largest scale with no more rows than that. */
   const best = (most: number) => {
     const fits = (k: number) => { const rows = rowsAt(k); return rows.length <= most && rows.every((r) => r.w <= room.w) && height(rows.length, k) <= room.h; };
@@ -118,12 +135,11 @@ export function arrange(views: readonly ScreenView[], room: Size, spec: SpecBloc
   for (let most = 2; most <= together.length; most++) { const more = best(most); if (more > WORTH_A_ROW * k) k = more; }
   if (!k) k = 0.01; // a window without room for anything
 
-  const rows = rowsAt(k), w = Math.max(...rows.map((r) => r.w), spec?.w ?? 0), places: Point[] = [];
+  const rows = rowsAt(k), w = Math.max(...rows.map((r) => r.w)), places: Point[] = [];
   rows.forEach((r, i) => {
     for (const mid of r.mids) places.push({ x: ((w - r.w) / 2 + mid) / k - views[places.length].own.w / 2, y: (i * (high * k + foot + ROW_GAP)) / k - top });
   });
-  const h = height(rows.length, k);
-  return { x: 0, y: 0, w: w / k, h: h / k, scale: k, places, ...(spec && { spec: { block: spec, at: { x: (w - spec.w) / k, y: (h - spec.h) / k } } }) };
+  return { w, h: height(rows.length, k), k, places };
 }
 
 export interface ScreenText { x: number; y: number; text: string; em: number; bold?: boolean; turn?: number; pale?: boolean }

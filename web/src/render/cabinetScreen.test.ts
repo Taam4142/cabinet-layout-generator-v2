@@ -62,6 +62,13 @@ describe("the views on the screen", () => {
     expect(views("sides", layout(), { ...PICTURES, right: "M0 0H250V901H0Z" }).map((v) => v.lines)).toEqual([rect(0, 0, 250, 901), "M0 0H250V901H0Z"]);
   });
 
+  it("for people who get the drawing: only what is printed", () => {
+    const fan = { side: "left" as const, inch: 4 as const, y_mm: 300 }, printed = (options: Omit<InCabinet["cabinet"], "drawing">, show: Show = "all") => screenViews(withOptions(layout(options), PICTURES), show, 8, true).map((v) => v.view);
+    expect(printed({})).toEqual(["front", "door2", "inner", "right"]);
+    expect(printed({ fans: [fan] })).toEqual(["front", "door2", "inner", "left"]);
+    expect([printed({}, "sides"), printed({}, "front")]).toEqual([["right"], ["front"]]);
+  });
+
   it("a side with a fan or a filter is on the sheet, so it isn't pale", () => {
     const on = (side: "left" | "right") => ({ side, inch: 4 as const, y_mm: 300 }), pale = (options: Omit<InCabinet["cabinet"], "drawing">) => views("sides", layout(options)).map((v) => v.pale);
     expect([pale({}), pale({ fans: [on("right")] }), pale({ filters: [on("left")] }), pale({ fans: [on("left")], filters: [on("right")] })]).toEqual([[true, false], [true, false], [false, true], [false, false]]);
@@ -199,6 +206,24 @@ describe("the spec lines under them", () => {
       expect([a.w * a.scale <= room.w + 0.01, a.h * a.scale <= room.h + 0.01, b.left > -0.01], name).toEqual([true, true, true]);
       for (const v of on) expect(v.bottom, name).toBeLessThan(b.top - 7.9); // the frame around them is 8 px outside
     }
+  });
+
+  it("wider than the views: those stand in the middle above them", () => {
+    const all = views("front"), spec = specOnScreen({ lines: ["x".repeat(99)] }, 900, false)!, a = arrange(all, { w: 900, h: 900 }, spec), alone = arrange(all, { w: 900, h: 900 - spec.h - 16 });
+    expect(spec.w).toBeGreaterThan(alone.w * alone.scale);
+    expect([a.scale, a.places[0].x - alone.places[0].x]).toEqual([alone.scale, expect.closeTo((a.w - alone.w) / 2)]);
+  });
+
+  it("in a low window they stand beside the views", () => {
+    const flat = { w: 812, h: 218 }, all = views(), two = specOnScreen({ lines: ["RAL 7032", "STEEL 1.5 mm."] }, flat.w, false)!, a = arrange(all, flat, two), b = block(a);
+    expect([b.right, b.bottom], "a phone that somebody holds sideways: beside the views, and they are a lot larger").toEqual([expect.closeTo(a.w * a.scale), expect.closeTo(a.h * a.scale)]);
+    expect([a.w * a.scale <= flat.w + 0.01, a.h * a.scale <= flat.h + 0.01]).toEqual([true, true]);
+    for (const v of covered(all, a)) expect(v.right).toBeLessThan(b.left - 20);
+    expect(a.scale).toBeGreaterThan(1.2 * arrange(all, { ...flat, h: flat.h - two.h - 16 }).scale);
+    const five = specOnScreen({ lines: ["a", "b", "c", "d", "e"] }, 900, false)!, under = (h: number) => { const r = arrange(all, { w: 1600, h }, five); return block(r).top > Math.max(...covered(all, r).map((v) => v.bottom)); };
+    expect([under(419), under(420)], "from 420 px on under them, as ever").toEqual([false, true]);
+    const low = arrange(views("front"), { w: 1600, h: 80 }, five);
+    expect([low.h * low.scale, block(low).top], "higher than the views").toEqual([expect.closeTo(five.h), expect.closeTo(0)]);
   });
 
   it("without them everything is where it was", () => {

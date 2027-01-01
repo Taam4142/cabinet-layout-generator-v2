@@ -161,6 +161,12 @@
 .modal-actions button.danger { background: #fff; color: #c00; border-color: #c00; }
 .modal-actions button.ghost { background: #fff; color: #2f6fed; }
 .modal-actions button:disabled { opacity: 0.5; cursor: default; }
+.modal-actions a { margin-right: auto; padding: 7px 14px; font-size: 13px; line-height: normal; white-space: nowrap; border: 1px solid #2f6fed; border-radius: 5px; color: #2f6fed; text-decoration: none; }
+/* the share link: what it shows */
+.share-shows { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 7px 10px; border: 1px solid #d6d6d6; border-radius: 6px; background: #fafafa; font-size: 13px; }
+.share-shows button { padding: 5px 10px; font-size: 12px; border: 1px solid #2f6fed; border-radius: 5px; background: #fff; color: #2f6fed; cursor: pointer; }
+.share-what { margin: 14px 0 8px; font-size: 13px; }
+.share-unsaved { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: #7a5200; }
 
 /* BOM (bill of materials) modal */
 .bom-modal { width: 760px; }

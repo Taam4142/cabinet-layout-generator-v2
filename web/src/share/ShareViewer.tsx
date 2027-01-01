@@ -5,6 +5,10 @@
  * exactly), and offers the in-browser PDF/PNG sheet downloads. No editing, no
  * DXF, no service dependency.
  *
+ * If the team chose to show the cabinet, there are two tabs: the cabinet with the
+ * panel inside (the drawing of the editor, which nobody can change here), and the
+ * panel alone. Else the server sends nothing about a cabinet.
+ *
  * Layout: a slim header bar + a full-window pan/zoom drawing surface
  * (DrawingViewport), so a large plate is readable down to its part tags and the
  * page works on phones (pinch / drag).
@@ -17,8 +21,12 @@ import { why } from "../lib/why";
 import { cloudEnabled } from "../lib/supabaseClient";
 import { contentHeight, contentWidth, renderToSvg } from "../render/toSvg";
 import { svgUrl } from "../render/embedSvg";
+import { doorsOnPaper, nutsOnPanel } from "../render/cabinetPages";
+import { inCabinet } from "../model/cabinetPanel";
+import { sideAreas } from "../model/cabinetSides";
 import { marks } from "../model/marks";
-import { downloadPdf, downloadPng, downloadBomPdf } from "../export/inBrowser";
+import CabinetDrawing from "../editor/CabinetDrawing";
+import { downloadPdf, downloadPng, downloadBomPdf, downloadInCabinet } from "../export/inBrowser";
 import type { Paper } from "../render/page";
 import { timeAgo } from "../lib/timeAgo";
 import DrawingViewport from "./DrawingViewport";
@@ -34,6 +42,7 @@ export default function ShareViewer({ token }: { token: string }) {
   // no cloud configured → a share token can never resolve
   const [state, setState] = useState<State>(cloudEnabled ? { kind: "loading" } : { kind: "invalid" });
   const [paper, setPaper] = useState<Paper>("A3");
+  const [onPanel, setOnPanel] = useState(false); // the tab, if the cabinet is there
   const [busy, setBusy] = useState(""); // what is being made
   const [problem, setProblem] = useState("");
 
@@ -50,11 +59,13 @@ export default function ShareViewer({ token }: { token: string }) {
   // in depth on top of embedSvg's sanitizer).
   const drawing = useMemo(() => {
     if (state.kind !== "ready") return null;
-    const { model, library } = state;
+    const { model, library, pictures } = state, cabinet = pictures && inCabinet(model) ? { model, pictures, areas: sideAreas(model.cabinet.drawing.geometry, pictures) } : null;
+    const doors = cabinet ? Object.values(doorsOnPaper(cabinet.model, library, cabinet.pictures, 1)).flat() : [];
     return {
-      src: svgUrl(renderToSvg(model, library, { unitsPerMm: 1 })),
+      src: svgUrl(renderToSvg(model, library, { unitsPerMm: 1, ...(cabinet && { nuts: nutsOnPanel(model) }) })),
       content: { w: contentWidth(model), h: contentHeight(model, library) },
-      incomplete: marks(model, library).length > 0,
+      cabinet,
+      incomplete: marks(model, library).length > 0 || doors.some((p) => p.red),
     };
   }, [state]);
 
@@ -76,7 +87,7 @@ export default function ShareViewer({ token }: { token: string }) {
     );
   }
 
-  const { name, model, library, updatedAt } = state;
+  const { name, model, library, updatedAt, lost } = state, { cabinet } = drawing, { plate } = model;
   const make = async (what: string, work: () => Promise<void>) => {
     setBusy(what);
     setProblem("");
@@ -84,18 +95,24 @@ export default function ShareViewer({ token }: { token: string }) {
     catch (e) { setProblem(`The ${what} was not made. ${why(e)}`); }
     finally { setBusy(""); }
   };
+  /** With the cabinet both pages, and in the list of materials it counts too. */
+  const sheets = (file: "PDF" | "PNG") => (cabinet ? downloadInCabinet(file, cabinet.model, library, cabinet.pictures, paper)
+    : (file === "PDF" ? downloadPdf : downloadPng)(model, library, paper));
+  const downloads: [string, () => Promise<void>][] = [["PDF", () => sheets("PDF")], ["PNG", () => sheets("PNG")], ["BOM PDF", () => downloadBomPdf(model, library, paper)]];
+  const sizes = `${plate.width_mm}×${plate.height_mm} mm`, { drawing: made } = cabinet?.model.cabinet ?? {};
 
   return (
     <div className="shared">
       <header>
         <div className="what">
           <h2>{name || "Untitled"}</h2>
-          read-only shared view · {model.plate.width_mm}×{model.plate.height_mm} mm · saved {timeAgo(updatedAt)}
+          read-only shared view · {made && !onPanel ? `${made.brand} ${made.model}`.trim() : sizes} · saved {timeAgo(updatedAt)}
           {drawing.incomplete && (
             <div role="note" className="incomplete">
               ⚠ Not complete: something is missing in this drawing. See the red boxes.
             </div>
           )}
+          {lost && <div role="note" className="incomplete">⚠ Not complete: the cabinet can't be shown. Ask the person who sent you this link.</div>}
         </div>
         <span className="downloads">
           <label>Paper{" "}
@@ -103,15 +120,25 @@ export default function ShareViewer({ token }: { token: string }) {
               <option value="A4">A4</option><option value="A3">A3</option>
             </select>
           </label>
-          {([["PDF", downloadPdf], ["PNG", downloadPng], ["BOM PDF", downloadBomPdf]] as const).map(([what, download]) => (
-            <button key={what} type="button" disabled={!!busy} onClick={() => make(what, () => download(model, library, paper))}>
+          {downloads.map(([what, download]) => (
+            <button key={what} type="button" disabled={!!busy} onClick={() => make(what, download)}>
               {busy === what ? "Making…" : what}
             </button>
           ))}
         </span>
         {problem && <p role="alert" className="problem">✗ {problem}</p>}
       </header>
-      <DrawingViewport src={drawing.src} content={drawing.content} alt={`Layout drawing: ${name || "Untitled"}`} />
+      {cabinet && (
+        <nav aria-label="Drawing">
+          <button type="button" aria-pressed={!onPanel} onClick={() => setOnPanel(false)}>Cabinet</button>
+          <button type="button" aria-pressed={onPanel} onClick={() => setOnPanel(true)}>Panel</button>
+        </nav>
+      )}
+      {cabinet && !onPanel ? (
+        <div className="cabinet"><CabinetDrawing {...cabinet} library={library} show="all" onMove={null} door={null} inside={null} page /></div>
+      ) : (
+        <DrawingViewport src={drawing.src} content={drawing.content} alt={`Layout drawing: ${name || "Untitled"}`} />
+      )}
       <footer>
         <img src="/favicon.svg" width={16} height={16} alt="" />
         Shared from Cabinet Layout Generator — this link always shows the latest saved version.
