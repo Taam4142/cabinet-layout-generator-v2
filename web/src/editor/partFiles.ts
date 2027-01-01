@@ -22,11 +22,11 @@ export function next(u: Upload): Upload {
   return file ? { ...u, now: { file }, rest } : { ...NO_UPLOAD, problems: u.problems };
 }
 
-/** More files. While one is on its way they wait behind it. */
-export function queue(u: Upload, files: File[], problems: string[]): Upload {
+/** More files. While one is on its way they wait behind it. `like`: what is chosen for the first one to begin with. */
+export function queue(u: Upload, files: File[], problems: string[], like?: Upload["like"]): Upload {
   return u.now
     ? { ...u, rest: [...u.rest, ...files], of: u.of + files.length, problems: [...u.problems, ...problems] }
-    : next({ ...NO_UPLOAD, rest: files, of: files.length, problems });
+    : next({ ...NO_UPLOAD, rest: files, of: files.length, problems, like });
 }
 
 /** Leave out this one and all that wait. `why` is "" when somebody pressed Cancel: then a single file needs no message. */

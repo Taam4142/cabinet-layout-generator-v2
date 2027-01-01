@@ -15,6 +15,9 @@ export function stepTag(start: string, n: number): string {
 export const tagsOf = (g: Group): string[] =>
   g.tag_start ? Array.from({ length: g.count }, (_, i) => stepTag(g.tag_start!, i * g.tag_step)) : [];
 
+/** Every tag on the panel. */
+export const panelTags = (m: LayoutModel): string[] => [...m.elements.map((e) => e.tag), ...m.groups.filter(countDrawable).flatMap(tagsOf)];
+
 /** The tags of a set as one text: "B101-B112". Empty without tags. */
 export function setTags(g: Group): string {
   if (!g.tag_start) return "";
@@ -49,7 +52,7 @@ export function collapseTags(tags: string[]): string[] {
 }
 
 /**
- * Tags that are on the plate more than once, with the ids of what has them. Two strips B101-B112 are one
+ * Tags that are on the plate and on the doors more than once, with the ids of what has them. Two strips B101-B112 are one
  * entry, not twelve. Only tags with letters and a number (RL1, B101): such a tag stands for one part.
  * A name (PE, SPD) and a terminal number alone (1-16, counted per strip) may repeat, and so may the
  * text of a label plate: it names the strip next to it.
@@ -65,6 +68,7 @@ export function repeatedTags(model: LayoutModel, library: Library): { tags: stri
     if (!(item?.source === "rect" && item.label_plate)) add(e.id, e.tag);
   }
   for (const g of model.groups) if (countDrawable(g)) for (const t of tagsOf(g)) add(g.id, t);
+  for (const p of model.cabinet?.parts ?? []) add(p.id, p.tag);
 
   const byOwners = new Map<string, { tags: string[]; ids: string[] }>();
   for (const [tag, ids] of owners) {

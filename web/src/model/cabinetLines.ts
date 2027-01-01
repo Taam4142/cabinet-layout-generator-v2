@@ -132,9 +132,9 @@ export function linesOutside(picture: string, { x, y, w, h }: Box): string {
   return lines.filter(({ box: b }) => b.x < x - near || b.y < y - near || b.x + b.w > x + w + near || b.y + b.h > y + h + near).map((l) => l.d).join("");
 }
 
-/** One line without what lies in the box. */
-function cutLine(d: string, { x, y, w, h }: Box): string {
-  const hidden = (p: Point) => p.x > x && p.x < x + w && p.y > y && p.y < y + h;
+/** One line without what lies in the box, or (`keep`) only that. */
+function cutLine(d: string, { x, y, w, h }: Box, keep = false): string {
+  const hidden = (p: Point) => (p.x > x && p.x < x + w && p.y > y && p.y < y + h) !== keep;
   let out = "", whole = true, goesOn = false; // goesOn: the next part starts where the last one that is drawn ends
   for (const s of stepsOf(d).steps) {
     const { from, to, r } = s, arc = arcOf(s), far = arc ? arc.to - arc.from : 0;
@@ -174,3 +174,6 @@ export function cutOut(picture: string, box: Box): string {
   if (!lines.length) return picture;
   return lines.map(({ d, box: b }) => (b.x >= x + w || b.x + b.w <= x || b.y >= y + h || b.y + b.h <= y ? d : cutLine(d, box))).join("");
 }
+
+/** Only what is seen of a picture through this box, a window for example. */
+export const seenIn = (picture: string, box: Box): string => readLines(picture).map(({ d }) => cutLine(d, box, true)).join("");

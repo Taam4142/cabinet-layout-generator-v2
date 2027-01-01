@@ -4,26 +4,26 @@
  * App.tsx (ROADMAP #8). Selection-derived values, rows and validation are computed
  * here; the model, library and selection state live in App.
  */
-import { Fragment, useMemo, useRef, useState } from "react";
-import type { Library, LibItem, RectLibItem, LayoutModel, Element, Duct, Group } from "../model/types";
-import { refusal, type NumberRule } from "../model/numberRule";
+import { Fragment, useMemo, useRef } from "react";
+import type { Library, LibItem, LayoutModel, Element, Duct, Group } from "../model/types";
 import { STOPPER_BANDS } from "../model/library";
-import { sizeUnconfirmed, withCustomSize, withSizeConfirmed } from "../model/confirm";
 import type { Issue } from "../model/validate";
 import { marks } from "../model/marks";
-import { placesOf, type Place } from "../model/places";
-import { drawable } from "../model/resolve";
+import type { Place } from "../model/places";
 import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import { gapBefore, setGapBefore } from "../model/gap";
 import {
   updateElement, updateDuct, updateGroup, updateLabel, moveEntity,
-  setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate, replacePart,
+  setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
 import type { Selection } from "./FabricStage";
 import type { PartFields } from "../store/libraryStore";
+import BadPart from "./BadPart";
 import CabinetSection, { type CabinetButtons } from "./CabinetSection";
+import CustomPartFields, { type EditPart } from "./CustomPartFields";
+import { Field, Num, Row } from "./fields";
 import IssueList from "./IssueList";
 import NumberInput from "./NumberInput";
 import TextInput from "./TextInput";
@@ -40,8 +40,7 @@ interface Props extends CabinetButtons {
   /** what `validate` found, mistakes first */
   issues: Issue[];
   set: SetModel;
-  /** Edit a library part in this layout. */
-  editPart: (libKey: string, f: (i: LibItem) => LibItem, again?: boolean) => void;
+  editPart: EditPart;
   /** `set`, together with a new part made for this layout: one Undo step. */
   setWithPart: (m: LayoutModel, item: LibItem) => void;
   selections: Selection[];
@@ -56,11 +55,13 @@ interface Props extends CabinetButtons {
   /** Change a library part: here, or for everyone when it is shared. */
   savePart: (libKey: string, fields: PartFields) => void;
   onInsertFor: (t: InsertTarget) => void;
+  /** Show this part on a door: it is in the other tab. */
+  onDoorPart: (id: string) => void;
 }
 
 export default function PropertiesPanel({
   model, library, issues, set, editPart, setWithPart, selections, setSelections,
-  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onCabinet, onOptions,
+  rowMode, setRowMode, onRowHeight, onPlateSize, deleteSelected, sharedKeys, isAdmin, savePart, onInsertFor, onDoorPart, onCabinet, onOptions,
 }: Props) {
   const panel = useRef<HTMLElement>(null);
   const rows = useMemo(() => detectRows(model), [model]);
@@ -114,6 +115,7 @@ export default function PropertiesPanel({
 
   /** Select what an issue is about (null: the plate). Its fields are at the top. */
   function show(place: Place | null) {
+    if (place?.kind === "door") return onDoorPart(place.id);
     setSelections(place ? [{ id: place.id, kind: place.kind }] : []);
     panel.current?.scrollTo({ top: 0 });
   }
@@ -141,21 +143,7 @@ export default function PropertiesPanel({
           {(() => {
             const it = library[selEl.lib_key];
             if (!it) return null;
-            if (it.source === "rect" && it.custom) {
-              const edit = (f: (i: RectLibItem) => RectLibItem, again?: boolean) => editPart(selEl.lib_key, (i) => f(i as RectLibItem), again);
-              const open = sizeUnconfirmed(it);
-              return (
-                <>
-                  <Field label="Part No" value={it.name} onChange={(v) => edit((i) => ({ ...i, name: v }))} />
-                  <Num label="Width (mm)" above={0} value={it.width_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { width_mm: v }), again)} />
-                  <Num label="Height (mm)" above={0} value={it.height_mm} onChange={(v, again) => edit((i) => withCustomSize(i, { height_mm: v }), again)} />
-                  <Row label="Size confirmed">
-                    <input type="checkbox" aria-label="Size confirmed" checked={!open} onChange={(e) => edit((i) => withSizeConfirmed(i, e.target.checked))} />
-                  </Row>
-                  {open && <p className="rail-note">Drawn dashed: nobody confirmed {it.width_mm} × {it.height_mm} mm yet. Type both numbers, or tick the box if they are right.</p>}
-                </>
-              );
-            }
+            if (it.source === "rect" && it.custom) return <CustomPartFields item={it} editPart={editPart} />;
             return <Row label="Library"><span className="ro">{it.name}</span></Row>;
           })()}
           <Field label="Tag" value={selEl.tag} onChange={(v) => patchEl(selEl.id, { tag: v })} />
@@ -308,25 +296,6 @@ export default function PropertiesPanel({
   );
 }
 
-/** The part can't be drawn: say why, and offer another one for all places that use it. */
-function BadPart({ model, library, libKey, set }: Pick<Props, "model" | "library" | "set"> & { libKey: string }) {
-  const item = library[libKey];
-  if (drawable(item)) return null;
-  const n = placesOf(model, libKey).length;
-  return (
-    <>
-      <p className="mistake">
-        This part {item ? `is ${item.width_mm} × ${item.height_mm} mm` : "is missing from the library"}, so there is a red box
-        in its place. Use another part instead, or delete it.
-        {n > 1 && ` All ${n} places that use it get the other part.`}
-      </p>
-      <Row label="Use instead">
-        <PartSelect library={library} value="" none="— choose a part —" label="Use instead" onChange={(k) => k && set(replacePart(model, libKey, k))} />
-      </Row>
-    </>
-  );
-}
-
 /** What belongs to the part itself, not to this one place. `key` must be the part: a field that is still
  *  being typed in belongs to the part it was opened for. */
 function PartFieldset({ item, bom, shared, isAdmin, onChange }:
@@ -348,28 +317,5 @@ function PartFieldset({ item, bom, shared, isAdmin, onChange }:
         ? "Shared part: a change here is for everyone, at once. Undo doesn't take it back."
         : "Shared part: only an admin can change these fields."}</p>}
     </fieldset>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="prow"><span className="plabel">{label}</span><span className="pval">{children}</span></div>;
-}
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return <Row label={label}><TextInput aria-label={label} value={value} onCommit={onChange} /></Row>;
-}
-function Num({ label, value, step = 1, lazy, title, onChange, ...rule }: NumberRule & {
-  label: string; value: number; step?: number; lazy?: boolean; title?: string; onChange: (v: number, again: boolean) => void;
-}) {
-  const [refused, setRefused] = useState<string | null>(null);
-  const use = (v: number, again: boolean) => {
-    const why = refusal(v, rule);
-    setRefused(why && `${why} It stays ${value}.`);
-    if (!why) onChange(v, again);
-  };
-  return (
-    <>
-      <Row label={label}><NumberInput aria-label={label} title={title} step={step} lazy={lazy} value={value} onInput={() => setRefused(null)} onCommit={use} /></Row>
-      {refused && <p className="refused" role="alert">{refused}</p>}
-    </>
   );
 }

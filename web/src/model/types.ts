@@ -219,8 +219,36 @@ export interface CabinetOptions {
   lamp?: true;
 }
 
+/** An operator panel, a name plate, a pilot lamp, a push button, a selector switch, a meter, or a part out of the library. */
+export type DoorKind = "hmi" | "plate" | "lamp" | "button" | "selector" | "meter" | "own";
+/** A part on a door of the cabinet, or inside beside the panel. */
+export interface DoorPart {
+  id: string;
+  kind: DoorKind;
+  /** The view that it is in: the front door, the second door, or inside (only a part out of the library). */
+  on: "front" | "door2" | "inner";
+  /** Its middle, from the top left corner of the cabinet: where the hole is. */
+  x_mm: number;
+  y_mm: number;
+  /** As large as people see it. One out of the library has the size from there. */
+  width_mm: number;
+  height_mm: number;
+  /** For the parts list. */
+  tag: string;
+  /** Printed under it. A name plate has its lines here, up to three. */
+  text: string;
+  /** Who makes it, and which one: an operator panel. */
+  brand?: string;
+  model?: string;
+  /** What a meter shows: V, A, Hz … */
+  unit?: string;
+  /** Which part of the library ("own"). */
+  lib_key?: string;
+}
 export interface LayoutCabinet extends CabinetOptions {
   drawing: Cabinet;
+  /** On its doors, in the order in which they are drawn. */
+  parts?: DoorPart[];
 }
 
 /** The lines of each view: SVG path data in mm, with the same zero point as the places. */

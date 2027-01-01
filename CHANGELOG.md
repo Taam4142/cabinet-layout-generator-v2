@@ -10,6 +10,36 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — parts on the doors of the cabinet (only admins see it for now)
+In the tab Cabinet, at the left side. They are on the screen, on the first sheet of PDF, PNG and SVG, and in the DXF.
+- **HMI.** Choose brand and model, and the app knows the size: 41 panels of Samkoon, Siemens, Mitsubishi and IDEC, out of the makers' documents. For another one you
+  type the size. The app also says how large the hole and how deep the panel is. Check the data sheet before you cut.
+- **Name plate** with up to three lines (it begins with the name of the project), **pilot lamp, push button, selector switch** of 22 mm, and **meter** of 96 × 96 mm.
+- **Your own parts:** any part of the library, a part from a DXF that you upload there, or a custom part. They can also go into the cabinet beside the panel.
+- **Click to add, or drag it to its place.** Lamps and buttons go beside each other, and nothing new goes onto the handle or a lock. A part that you drag goes to the line of others, to the same distance, or to the
+  middle of the door ("Align" in the top bar switches that off).
+- **A second door behind a glass:** parts on it are seen in the front view, too. Holes that the maker drew are found: an HMI, a meter or a lamp goes right into its hole.
+- **Letters for the sheet:** under a part stands its text, or its tag as long as it has none, about 2 mm high on A3 at every scale. In a row all are as large.
+- **Select row, Centre on the door, Copy beside** (with the next tag), arrow keys (Shift = 10 mm), Ctrl+A, Delete. Everything is one Undo step.
+- **Nothing gets lost.** On another cabinet the parts stay as far from the middle of the door. If that one has no second door, the list says so and they stay in the
+  project. "Remove" for the cabinet asks first when something is on its doors.
+- **The list on the right side** says what lies on something else, what stands out of the door, which tag is used twice, and which letters are too small to read.
+- A part of the library that is used on a door can't be deleted from the library, and its DXF is in the bundle.
+- The parts list (BOM) doesn't count what is on the doors yet.
+
+### Changed — the options of a cabinet stand beside its drawing (only admins see it for now)
+- **The window "Options of …" is gone.** Side of the lock, handle, master key lock, limit switch and lamp are at the right side of the tab Cabinet now. You see each
+  choice in the large drawing at once, and each is one Undo step. **Options…** at the right side of the panel leads there.
+- What this cabinet can't have is still grey, with the reason. What the project wants and can't get is red.
+- **Fixed:** when the server didn't answer at first, the right side of the tab didn't get the drawing that came later.
+
+### Changed — the DXF of the panel
+Export DXF, for everybody. The drawing itself is as before.
+- **No empty tab any more.** The file has A3 SHEET and BOM. "Layout1", which had nothing in it, is gone.
+- **No thin frame around the drawing on paper.** It was the edge of the window in the tab A3 SHEET, and some CAD programs printed it.
+- **Thai letters are in Tahoma.** Arial has none, so some programs showed boxes. All other texts stay in Arial.
+- **When the file opens, you see all of the drawing.**
+
 ### Added — the cabinet on the screen (only admins see it for now)
 The seventh step.
 - **Two tabs above the drawing: Panel and Cabinet.** A layout opens with its panel, as before. The tab Cabinet shows the cabinet with your panel in it: Front,
@@ -39,8 +69,7 @@ The sixth step.
 - **When the file opens, you see all of it.** The frames of the windows in the tabs are not printed.
 
 ### Added — options for the cabinet of a project (only admins choose them for now)
-- **Options…** under the name of the cabinet opens a window with a picture that changes at once. Nothing counts before "Use this", and one Undo takes all of
-  it back.
+Where people choose them: see "Changed" above.
 - **Side of the lock:** left or right. The hinges are on the other side then: Front, Inner and Plate as in a mirror. Your panel stays as it is.
 - **One handle in place of the round locks**, at half height of the door or at the height that you type. A second door keeps its own locks.
 - **A master key lock** below the handle, above it, or at the height that you type. When the door is open, only its tab on the cabinet is there.
@@ -48,7 +77,7 @@ The sixth step.
   600 mm from 630 mm on, LED T5 of 300 mm below.
 - **You see them on the page with the cabinet**, in every file. "Panel only" is as before. The project keeps the options, and its layout file too.
 - **They are symbols.** No size of them is printed.
-- What a cabinet can't have is grey, and the window says why: a second handle, for example, or another side when a warning light stands beside it.
+- What a cabinet can't have is grey, and the app says why: a second handle, for example, or another side when a warning light stands beside it.
 
 ### Added — the size of the plate on every drawing
 - **The height and the width of the plate stand beside it**, the height at the left and the width below, in the look of the row heights. They are on the

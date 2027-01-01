@@ -84,8 +84,10 @@ the tech-debt item (#8) remains — deliberately deferred (see the **Deferred** 
 - ✅ **Step 6, the panel in its cabinet as DXF** — DONE (2026-12-31): one file in real size with the tabs CABINET, PANEL and BOM, the same scales and places as in
   the PDF (admins, projects with a cabinet). "Panel only" is as before (RISK_REVIEW R6-39).
 - ✅ **Step 7, the cabinet on the screen** — DONE (2027-01-01): a tab beside the panel, with the views of the sheet and both sides, one view alone if you like. The
-  mouse moves handle and master key lock (admins, RISK_REVIEW R6-40).
-- Next: parts on the doors (HMI, name plate, lamps, buttons), then fans and filters. Each step can go live alone.
+  mouse moves handle and master key lock (admins, RISK_REVIEW R6-40). Since 2027-01-01 the options of step 5c stand there, too, instead of in a window.
+- ✅ **Step 9, parts on the doors** — DONE (2027-01-01), before step 8: HMI, name plate, lamps, buttons, selectors, meters and parts of the library on the front door, on a
+  second door behind its glass, or beside the panel; on the screen, on paper and in the DXF (admins, RISK_REVIEW R6-41). The parts list doesn't count them yet (step 11).
+- Next: fans and filters (step 8). Each step can go live alone.
 
 ## Backlog (deferred, in rough priority order)
 

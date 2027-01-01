@@ -55,7 +55,7 @@ describe("what the DXF service answers, in words for people", () => {
 
   describe("a layout as .dxf", () => {
     afterEach(() => vi.unstubAllGlobals());
-    const layout = newModel("Pump house"), cabinet = { sheets: [] } as unknown as CabinetDxf;
+    const layout = newModel("Pump house"), cabinet = { views: [{}], sheets: [] } as unknown as CabinetDxf;
     const service = (file: string) => {
       const sent = vi.fn(async (..._: Parameters<typeof fetch>) => new Response(file)), link = { download: "", click: vi.fn(), remove: () => {} };
       vi.stubGlobal("fetch", sent);
@@ -86,6 +86,14 @@ describe("what the DXF service answers, in words for people", () => {
       const { link } = service("BLOCK\n");
       await expect(exportDxf(layout, {}, "1:1", cabinet)).rejects.toThrow("The DXF service can't draw the cabinet yet: its new version is still starting. Try again in a few minutes.");
       expect(link.click).not.toHaveBeenCalled();
+    });
+    it("one that doesn't know parts on doors yet would leave them out: no file either", async () => {
+      const doors = { ...cabinet, views: [{}, { door: [] }] } as unknown as CabinetDxf, { link } = service("BLOCK\nCABINET_FRONT\n");
+      await expect(exportDxf(layout, {}, "1:1", doors)).rejects.toThrow("The DXF service can't draw the parts on the doors yet: its new version is still starting. Try again in a few minutes.");
+      expect(link.click).not.toHaveBeenCalled();
+      const now = service("BLOCK\nCABINET_FRONT\nDOOR_PARTS\n");
+      await exportDxf(layout, {}, "1:1", doors);
+      expect(now.link.click).toHaveBeenCalledTimes(1);
     });
   });
 

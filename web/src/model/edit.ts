@@ -218,6 +218,7 @@ export function replacePart(model: LayoutModel, from: string, to: string): Layou
     groups: model.groups.map((g) => ({
       ...g, lib_key: swap(g.lib_key), cap_start_key: swap(g.cap_start_key), cap_end_key: swap(g.cap_end_key),
     })),
+    ...(model.cabinet?.parts && { cabinet: { ...model.cabinet, parts: model.cabinet.parts.map((p) => (p.lib_key ? { ...p, lib_key: swap(p.lib_key) } : p)) } }),
   };
 }
 

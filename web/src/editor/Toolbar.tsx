@@ -40,8 +40,8 @@ interface Props {
   /** px per mm; null = there is no drawing */
   zoom: number | null;
   alignEnabled: boolean;
-  /** false = nothing can be aligned here */
-  canAlign: boolean;
+  /** what can be aligned in the drawing that is open, null = nothing */
+  align: keyof typeof ALIGN | null;
   canUndo: boolean;
   canRedo: boolean;
   onRename: (name: string) => void;
@@ -68,9 +68,14 @@ interface Props {
   onBom: () => void;
 }
 
+const ALIGN = {
+  panel: "Snap a dragged part adjacent to its neighbour with the 0.1mm gap, aligned to the rail centerline",
+  doors: "Snap a dragged part to the line of others, to their distance, into its hole, or to the middle of the door",
+};
+
 export default function Toolbar({
   model, auth, ready, dirty, status, onCloseMessage, busy, mistakes, onMistakes, lastSaved, cloudBusy, svc, backup, onCabinets, dxfScale, paper,
-  zoom, alignEnabled, canAlign, canUndo, canRedo,
+  zoom, alignEnabled, align, canUndo, canRedo,
   onRename, onNew, onOpenProjects, onSave, onSignOut, onDuplicate, onDownload, onOpenFile, onBundle, shareableId, onShare,
   onUndo, onRedo, onZoom, onFit, onAlign, onCheckSvc, onDxfScale, onPaper,
   onDrawing, onBom,
@@ -170,8 +175,8 @@ export default function Toolbar({
           <span className="zoompct" title="Current zoom">{zoom ? `${Math.round(zoom * 100)}%` : "–"}</span>
           <button type="button" className="icon" title="Zoom in" aria-label="Zoom in" disabled={!zoom} onClick={() => onZoom(1.25)}>+</button>
           <button type="button" className="ghost" title="Fit to view" disabled={!zoom} onClick={onFit}>Fit</button>
-          <label className="field align" title="Snap a dragged part adjacent to its neighbour with the 0.1mm gap, aligned to the rail centerline">
-            <input type="checkbox" checked={alignEnabled} disabled={!canAlign} onChange={(e) => onAlign(e.target.checked)} />
+          <label className="field align" title={ALIGN[align ?? "panel"]}>
+            <input type="checkbox" checked={alignEnabled} disabled={!align} onChange={(e) => onAlign(e.target.checked)} />
             Align
           </label>
         </span>

@@ -32,6 +32,23 @@ describe("a layout with a cabinet", () => {
       composeBomPagesSvg(m, SEED_LIBRARY, "A3"), bomToCsv(buildBom(m, SEED_LIBRARY)), marks(m, SEED_LIBRARY), [...usedKeys(m)],
     ];
     expect(made(inCabinet())).toEqual(made(buildDemo()));
+    const lamp = { id: "h1", kind: "lamp" as const, on: "front" as const, x_mm: 100, y_mm: 100, width_mm: 29, height_mm: 29, tag: "H1", text: "" }, m = inCabinet();
+    expect(made({ ...m, cabinet: { ...m.cabinet!, parts: [lamp] } })).toEqual(made(buildDemo()));
+  });
+
+  it("what is wrong on its doors is in the list, with everything else", () => {
+    const m = inCabinet((c) => { Object.assign(c.geometry.panel, buildDemo().plate); }), at = { width_mm: 29, height_mm: 29, text: "", tag: "" };
+    const parts = [
+      { ...at, id: "h1", kind: "lamp" as const, on: "front" as const, x_mm: 5, y_mm: 100 },
+      { ...at, id: "q1", kind: "own" as const, on: "door2" as const, x_mm: 300, y_mm: 300, lib_key: "gone" },
+      { ...at, id: "q1", kind: "own" as const, on: "front" as const, x_mm: 300, y_mm: 700, lib_key: "gone", tag: "Q2" },
+      { ...at, id: "np", kind: "plate" as const, on: "front" as const, x_mm: 300, y_mm: 500, width_mm: 200, height_mm: 30, text: "A\nB\nC" },
+      { ...at, id: "n2", kind: "plate" as const, on: "front" as const, x_mm: 300, y_mm: 600, width_mm: 200, height_mm: 40, text: "A\nB\nC" },
+    ];
+    const issues = validate({ ...m, cabinet: { ...m.cabinet!, parts } }, SEED_LIBRARY).filter((i) => !validate(m, SEED_LIBRARY).some((o) => o.message === i.message));
+    expect(issues.map((i) => [i.code, i.ref])).toEqual([["MISSING_PART", "q1"], ["DUPLICATE_ID", "q1"], ["OFF_DOOR", "h1"], ["TEXT_SMALL", "np"]]);
+    expect(issues[0].message).toBe('Part missing from the library. Used by part at X 300, Y 300, "Q2"');
+    expect(issues[3].message, "at the scale of this cabinet on A3, 1:8").toBe("The letters on name plate at X 300, Y 500 are only 0.6 mm high on A3. Fewer lines or a larger plate help");
   });
 
   it("a size that can't be drawn is a mistake, and the layout still opens", () => {
@@ -61,9 +78,17 @@ describe("a damaged cabinet: the layout says what is missing", () => {
     ["drawing.geometry.views", undefined, "cabinet views"], ["drawing.geometry.views.front.x_mm", null, "cabinet views"],
     ["drawing.geometry.panel.y_mm", "50", "cabinet panel"], ["drawing.geometry.nuts", undefined, "cabinet nuts"],
     ["drawing.geometry.nuts.2", null, "cabinet nuts"], ["drawing.geometry.side_area", {}, "cabinet side"],
-    ["drawing.geometry.drawn", [{ qty: 1 }], "cabinet parts"],
+    ["drawing.geometry.drawn", [{ qty: 1 }], "cabinet parts"], ["parts", {}, "parts on the doors"], ["parts", [null], "parts on the doors"],
   ])("%s = %j", (path, value, what) => {
     expect(without(path, value)).toBe(`This layout is damaged (${what}).`);
+  });
+
+  it("a part on a door needs a place, a size and its texts; what the app doesn't know is no damage", () => {
+    const good = { id: "h1", kind: "lamp", on: "front", x_mm: 1, y_mm: 2, width_mm: 3, height_mm: 4, tag: "", text: "" };
+    expect(without("parts", [good, { ...good, id: "h2", kind: "horn", on: "roof", brand: "A", model: "B", unit: "V", lib_key: "c" }])).toBeNull();
+    for (const field of Object.keys(good)) expect(without("parts", [good, { ...good, [field]: undefined }]), field).toBe("This layout is damaged (parts on the doors).");
+    for (const field of ["x_mm", "height_mm"]) expect(without("parts", [{ ...good, [field]: '1" onload="x' }]), field).not.toBeNull();
+    for (const field of ["brand", "model", "unit", "lib_key"]) expect(without("parts", [{ ...good, [field]: 7 }]), field).not.toBeNull();
   });
 
   it("what a cabinet doesn't need: a second door, the area on the side, parts that the maker has drawn", () => {

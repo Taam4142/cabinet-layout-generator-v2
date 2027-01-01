@@ -3,6 +3,7 @@
  * Internal ids and library keys mean nothing to the reader.
  */
 import type { Duct, Element, Group, Label, LayoutModel, LibItem } from "./types";
+import { doorPartName } from "./doorParts";
 import type { EntityKind } from "./edit";
 import { setTags } from "./tags";
 
@@ -13,21 +14,24 @@ export const setName = (g: Group): string => (g.tag_start ? `set "${setTags(g)}"
 export const ductName = (d: Duct): string => `wire duct ${at(d)}`;
 export const labelName = (l: Label): string => `label "${l.text}"`;
 
-export interface Place { id: string; kind: EntityKind; name: string }
+/** "door": on a door of the cabinet, or in it beside the panel. */
+export interface Place { id: string; kind: EntityKind | "door"; name: string }
 
-/** Everything on the plate, with its name. */
+/** Everything on the plate and on the doors, with its name. */
 export const allPlaces = (model: LayoutModel): Place[] => [
   ...model.elements.map((e): Place => ({ id: e.id, kind: "element", name: elementName(e) })),
   ...model.groups.map((g): Place => ({ id: g.id, kind: "group", name: setName(g) })),
   ...model.ducts.map((d): Place => ({ id: d.id, kind: "duct", name: ductName(d) })),
   ...model.labels.map((l): Place => ({ id: l.id, kind: "label", name: labelName(l) })),
+  ...(model.cabinet?.parts ?? []).map((p): Place => ({ id: p.id, kind: "door", name: doorPartName(p) })),
 ];
 
-/** Where a part is used: loose, in a set, or as a set's cap. */
+/** Where a part is used: loose, in a set, as a set's cap, or on a door. */
 export const placesOf = (model: LayoutModel, libKey: string): Place[] => allPlaces({
   ...model, ducts: [], labels: [],
   elements: model.elements.filter((e) => e.lib_key === libKey),
   groups: model.groups.filter((g) => [g.lib_key, g.cap_start_key, g.cap_end_key].includes(libKey)),
+  ...(model.cabinet?.parts && { cabinet: { ...model.cabinet, parts: model.cabinet.parts.filter((p) => p.lib_key === libKey) } }),
 });
 
 /** `"RL1", "RL2", "RL3" and 9 more` */

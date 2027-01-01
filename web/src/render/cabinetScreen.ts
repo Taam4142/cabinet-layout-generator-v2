@@ -7,14 +7,15 @@ import { VIEWS, bodyIn } from "../model/cabinet";
 import { areaOf, mirrorLine, readLines } from "../model/cabinetLines";
 import { withOptions, type Movable } from "../model/cabinetOptions";
 import type { PlateIn } from "../model/cabinetPanel";
-import { extent, sheetSide, VIEW_TITLE } from "../model/cabinetSheet";
+import { extent, scaleOnA3, sheetSide, VIEW_TITLE } from "../model/cabinetSheet";
 import { rect } from "../model/cabinetSymbols";
 import type { Box, Point, Size } from "../model/geometry";
+import { libItemSize } from "../model/resolve";
 import { widthEm } from "../model/sheet";
 import type { CabinetGeometry, CabinetPictures, CabinetView, LayoutModel, Library } from "../model/types";
 import { drawnViews, type DrawnView } from "./cabinetPages";
 import { svgUrl } from "./embedSvg";
-import { renderPlateBody } from "./toSvg";
+import { painter, renderPlateBody } from "./toSvg";
 
 /** What somebody wants to see. `door2` only where there is a second door. */
 export type Show = "all" | "front" | "door2" | "inner" | "sides";
@@ -31,6 +32,8 @@ export interface ScreenView extends DrawnView {
   pale: boolean;
   /** What people can move in it. */
   movable: Movable[];
+  /** 1:n, the scale of the A3 sheet. Letters that are part of the drawing are as large as there. */
+  n: number;
 }
 
 const isSide = (v: CabinetView) => v === "left" || v === "right";
@@ -50,11 +53,11 @@ export function screenViews(layout: PlateIn, drawn: CabinetPictures, show: Show)
   const chosen = withOptions(layout, drawn), { drawing } = chosen.model.cabinet, printed = sheetSide(drawing.geometry.views);
   const { views, pictures } = bothSides(drawing.geometry, chosen.pictures), cabinet = { ...drawing, geometry: { ...drawing.geometry, views } };
   const wanted = VIEWS.filter((v) => (v !== "door2" || views.door2) && (show === "all" || show === v || (show === "sides" && isSide(v))));
-  // 8 = a usual scale of the sheet: the names of things in front are as large as there
-  return drawnViews(layout, pictures, chosen.inFront, { n: 8, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
+  const n = scaleOnA3(drawing, layout.plate);
+  return drawnViews(layout, pictures, chosen.inFront, { n, views: wanted.map((view) => ({ view, x: 0, y: 0 })) }).map((v) => {
     const own = bodyIn(v.view, cabinet.geometry.body);
     return {
-      ...v, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, layout.plate), pale: isSide(v.view) && v.view !== printed,
+      ...v, n, own: { w: own.width_mm, h: own.height_mm }, reach: extent(v.view, cabinet, layout.plate), pale: isSide(v.view) && v.view !== printed,
       title: VIEW_TITLE[v.view] + (isSide(v.view) ? `, ${v.view.toUpperCase()}` : ""),
       ground: areaOf(readLines(pictures[v.view] ?? "")) || rect(0, 0, own.width_mm, own.height_mm),
       movable: v.view === "front" ? chosen.movable : [],
@@ -162,9 +165,16 @@ const AIR = 1000;
 /** The panel, as a picture on its own: it has drawings out of files in it, and in a picture nothing can run. */
 export function panelPicture(model: LayoutModel, library: Library, covered: readonly Box[], bold: number): Box & { url: string } {
   const box = { x: -AIR, y: -AIR, w: model.plate.width_mm + 2 * AIR, h: model.plate.height_mm + 2 * AIR };
-  const body = renderPlateBody(model, library, { tags: false, margins: false, bold, covered });
-  return {
-    ...box,
-    url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${box.w}" height="${box.h}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" font-family="Arial, Helvetica, sans-serif">${body}</svg>`),
-  };
+  return picture(box, renderPlateBody(model, library, { tags: false, margins: false, bold, covered }));
 }
+
+/** The same for a part of the library on a door. From its top left corner, with a little room for the line around it. */
+export function partPicture(library: Library, lib_key: string, bold: number): Box & { url: string } {
+  const { w, h } = libItemSize(library[lib_key]), paint = painter(library, "pt", { bold }), body = paint.part(lib_key, { x: 0, y: 0 });
+  return picture({ x: -1, y: -1, w: w + 2, h: h + 2 }, paint.defs() + body);
+}
+
+const picture = (box: Box, body: string): Box & { url: string } => ({
+  ...box,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${box.w}" height="${box.h}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" font-family="Arial, Helvetica, sans-serif">${body}</svg>`),
+});

@@ -967,14 +967,14 @@ should show.
 ## R6-38. Options of a cabinet: what could go wrong — ✅ BUILT (2026-12-31)
 `cabinetOptions.ts` (pure) works out what a cabinet can have and where it goes: the side of the lock, a handle in place of the round locks, a master key lock,
 a limit switch and a lamp. It changes the pictures of the cabinet before anything is drawn, so every page and every file shows the same. Without an option it
-gives back the very same pictures. `CabinetOptionsModal` is the window for it.
+gives back the very same pictures. `CabinetOptionsForm` has the fields for it, beside the drawing in the tab Cabinet (until 2027-01-01 it was a window).
 - **Somebody builds from a symbol.** Nobody has a drawing of the handle and of the master key lock (engineer: "just estimate it"). So no size of them is
   printed. But the page has an exact scale: who measures the place of the handle on paper gets half height and the edge distance of the round locks,
   which is an assumption, not a number of the maker. The switch is as large as the one that the engineer uses, the lamps are as long as makers write.
 - **More than the round locks disappears.** Only lines go that are completely inside the circle of a lock. Compared line by line in all 24 real cabinets that have
   them: 104 to 110 lines of the front, the 20 lines of their heads in the side view where the maker drew them, nothing else.
 - **Something that is no lock is taken for one.** A round lock is two circles in each other, 20 to 40 mm wide, at most 100 mm from one side of the door, and all
-  of them above each other. A hole, a cover with locks on both sides or a square isn't one. Then nothing is replaced, and the window says why.
+  of them above each other. A hole, a cover with locks on both sides or a square isn't one. Then nothing is replaced, and the app says why.
 - **The other side, and only the lock moves.** Then lock and hinges are on the same side. So Front, Inner and the frame of Plate are drawn as in a mirror, line by line
   the same as before (checked for all 28). The panel and its nuts belong to the project and stay. Not possible with two front doors, or when something stands
   out on one side only, like a warning light: it would move too.
@@ -982,13 +982,15 @@ gives back the very same pictures. `CabinetOptionsModal` is the window for it.
   end. `mirrorLine` reads the whole command, and there is a test with this bend.
 - **A symbol lies on something else.** Next to a glass the handle goes to the middle of what is free. The master key lock keeps 40 mm from a handle, the new one or the
   maker's own, and goes to its other side when there is no room. A height that somebody typed counts as it is: outside of the door it is refused, and on the
-  handle the window says so. After a lower cabinet was chosen, a height that is outside is a mistake in the list.
+  handle the app says so. After a lower cabinet was chosen, a height that is outside is a mistake in the list.
 - **The lamp doesn't fit.** LED T8 with 8 W is 600 mm long and has to lie in the cabinet: from 630 mm width on. Below that LED T5 of 300 mm, below 320 mm none.
   The width decides, not the user, so another cabinet gets the right one by itself.
 - **The lamp hides something.** It hangs in front of the panel, so it is drawn after it, on a white area. A wire duct behind it has no text on this page, instead of half
   a one. The page with the panel has everything.
-- **Another cabinet is chosen later**, one that can't have all of it. The choices stay, and the export window says in red what is not drawn.
-- **The drawing of the cabinet doesn't load.** Then nothing can be chosen. The window says so and keeps trying.
+- **Another cabinet is chosen later**, one that can't have all of it. The choices stay. The options and the export window say in red what is not drawn.
+- **The drawing of the cabinet doesn't load.** Then nothing can be chosen. The app says so and keeps trying. Several parts of the window need the same drawing: they
+  share one request and its answer (`watchPictures`), so none of them stays behind.
+- **A press on an option by mistake.** Nothing asks "Use this" any more. The drawing beside it changes at once, and Undo takes one step back.
 - **A value out of a newer app**: the layout opens, it is a mistake in the list, and nothing of it is drawn.
 - **The page gets a smaller scale**, because the views are wider: not on A3 with any of the 28, on A4 by one step with four of them.
 - **Guard:** `cabinetOptions.test.ts`, `cabinetLines.test.ts`; 157 mistakes were planted on purpose, every one makes a test fail. By hand: 9 runs in a browser with a stand-in database;
@@ -999,7 +1001,9 @@ gives back the very same pictures. `CabinetOptionsModal` is the window for it.
 `render/cabinetDxf.ts` says what is drawn where, in real mm; `service/dxf_in_cabinet.py` draws it and works nothing out. The panel itself is drawn by the
 same code as ever (`dxf_build.py`), which got a few openings for it: no tags, other sizes beside the plate, a line under it.
 - **"Panel only" changes.** It must not, by one line. 24 files of the version before and of this one were compared line by line, at both scales: only time
-  stamps differ. In the browser the file out of the window is the one that comes without a cabinet.
+  stamps differ. In the browser the file out of the window is the one that comes without a cabinet. *On purpose, 2027-01-01 (the engineer: "do what you think
+  is best"):* it got three things of the new file, too: no empty tab `Layout1`, no printed frame of the window, Thai letters in Tahoma. And it opens with all of the
+  drawing in sight. 12 files compared thing by thing: 4,124 the same, 22 Thai texts in another font, nothing else.
 - **PDF and DXF differ.** Both come out of the same functions (`cabinetSheet`, `drawnViews`, `withOptions`). For all 28 real cabinets, with no option and with
   all of them on both sides, the sheets were compared as pictures: every line of the PDF is in the DXF, at most 0.3 mm away, and the other way round. The one line
   more was the edge of a plate behind parts that hang over it: a DXF has no white areas. Two things are as ever in the DXF: the text on a wire duct is larger, and the
@@ -1018,7 +1022,7 @@ same code as ever (`dxf_build.py`), which got a few openings for it: no tags, ot
 - **One black spot on paper.** A side view has up to 15,879 lines. All lines of this file have a width of 0.09 to 0.18 mm, also those of uploaded parts, as in the PDF.
   A plot style of the office that sets widths by colour wins over it.
 - **Dashes that a CAD program stretches.** Nuts and sizes that nobody confirmed have real short lines, not a CAD line type.
-- **Thai letters as empty boxes.** Arial has none. Texts with Thai letters are in Tahoma, which is on every Windows. "Panel only" keeps Arial, as before.
+- **Thai letters as empty boxes.** Arial has none. Texts with Thai letters are in Tahoma, which is on every Windows.
 - **Too big or too slow.** The largest real cabinet: 1 MB to the service, 1.3 seconds of work, 34 MB of memory more, a file of 3.7 MB.
 - **A cabinet whose lines nobody can read** (made by hand, or by another program): the export stops and says so. Never half a drawing.
 - **Guard:** `cabinetDxf.test.ts`, `cabinetLines.test.ts`, `dxfClient.test.ts`, `service/test_in_cabinet.py`; 161 mistakes were planted on purpose in the web and in the service, every one makes a
@@ -1048,3 +1052,32 @@ selected on it.
 - **Guard:** `cabinetScreen.test.ts`, `cabinetLines.test.ts`, `cabinetOptions.test.ts`; 85 mistakes were planted on purpose, every one makes a test fail. By hand: 21 runs in a
   browser with a stand-in database, also with fingers and on a phone size.
 - **Not tested:** Safari and Firefox, a real phone or tablet, the real database.
+
+## R6-41. Parts on the doors: what could go wrong — ✅ BUILT (2027-01-01)
+`LayoutCabinet.parts` keeps them: kind, door, the middle of the part, size, tag and text. `render/doorDrawing.ts` says how they look, for the sheet, the DXF and the screen.
+- **Somebody cuts a wrong hole.** The sizes of the operator panels (`model/hmi.ts`) come from the documents of the makers, with name and date in the file. The app shows front, hole and
+  depth and says "Check the data sheet before you cut". On the sheet no size of a part is printed. A project keeps the size that it has: a change in the list changes no drawing.
+  Where a maker doesn't say how large the screen is, the drawing has a sign for it: its diagonal is right, its shape is the usual one.
+- **A part gets lost.** Another cabinet without a second door: the parts stay in the project, each is a mistake in the list, and they can be put on another door. "Remove" asks
+  first. A part of a newer version is a red box, and it is saved as it was. A layout with damaged parts says so and isn't opened.
+- **Screen, PDF and DXF show different things.** They draw the same pieces in the same order. The tests compare the plan for the DXF with the PDF page, and the DXF file with the plan.
+- **The glass or a hole isn't found.** Both are looked for in the lines of the maker (`model/doorHoles.ts`): two uprights and two flat lines that belong together. In the 28 real cabinets
+  the glass was found in all 9 with a second door, and in no other. Without it a part on the second door is only in its own view; without a hole a part goes to its usual place.
+- **Something else is taken for a hole.** That happened: the bolts of the master key lock are as large as a lamp, and so are the round corners of some window frames. Now only what
+  the maker drew counts, a round hole is a closed ring without another ring in it (that is a lock), and new parts keep off handle and locks. In the 28 real cabinets the app finds the
+  three holes that are there, and nothing else.
+- **A shared part is deleted although a door needs it.** `usedKeys`, `placesOf`, `replacePart` and `layoutsUsing` know the doors.
+- **An older DXF service leaves the parts out** without a word. The web looks for their layer in the file. If it isn't there, there is no file, and the message says why.
+- **A file changes for projects without such parts.** 354 drawings and 12 DXF files were compared with the version before: the same, letter by letter. "Panel only" of a project with
+  them is the same as without, byte by byte.
+- **Something out of a file runs in the page.** Places and sizes have to be numbers, else the layout isn't opened. Texts are escaped. Parts out of the library are pictures, as the panel is.
+- **Letters that nobody can read.** Under a part they are as large as the paper needs, in one line or two, and get smaller when the next part is near. Below 0.8 mm on A3 there is
+  a warning, also for a name plate.
+- **Thai letters.** The font in the PDF has no bold ones, and the PDF writer took another font without Thai. Such a text is printed twice now, a hair beside each other. In the DXF
+  they are in Tahoma Bold.
+- **Somebody moves a part by mistake.** The mouse has to go 3 px first, a finger has to choose the part before. It is one Undo step, and Escape stops it.
+- **Slow with many lines.** The heaviest real cabinet, 500 parts on the panel and 20 on the doors: dragging and a held arrow key take 17 ms a picture. The canvas of the panel and its
+  picture are only made again when the panel changes (`usePanel`).
+- **Guard:** `doorParts`, `doorHoles`, `doorLetters`, `doorDrawing`, `cabinetPages`, `cabinetDxf`, `test_in_cabinet.py`; about 200 mistakes were planted on purpose, every one makes a
+  test fail. By hand: 22 runs in a browser with a stand-in database, also with fingers and on a phone size.
+- **Not tested:** GstarCAD, Safari and Firefox, a real phone or tablet, the real database.

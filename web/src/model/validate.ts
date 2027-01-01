@@ -19,6 +19,8 @@ import { tooLong } from "./sheet";
 import { cabinetDamage, cabinetProblems } from "./cabinet";
 import { optionMistakes } from "./cabinetOptions";
 import { ownPanel, tooBig } from "./cabinetPanel";
+import { scaleOnA3 } from "./cabinetSheet";
+import { doorIssues, doorPartName } from "./doorParts";
 import { isObject } from "./json";
 
 export type IssueLevel = "error" | "warning";
@@ -88,6 +90,9 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
       add("warning", "PANEL_TOO_BIG", `the panel, ${mm(plateSize.w, plateSize.h)}, is bigger than the panel of this cabinet, ${mm(own.width_mm, own.height_mm)}`, "plate");
     }
     for (const mistake of optionMistakes(model.cabinet)) add("error", "BAD_OPTION", mistake, "plate");
+    if (model.cabinet.parts?.length) {
+      for (const { level, code, message, ref } of doorIssues(model.cabinet, library, scaleOnA3(drawing, model.plate))) add(level, code, message, ref);
+    }
   }
 
   // --- parts: in the library, with a size (once per part, however often it is used) ---
@@ -162,6 +167,7 @@ export function validate(model: LayoutModel, library: Library): Issue[] {
   const untagged = (id: string): Place[] => [
     ...model.elements.filter((e) => e.id === id).map((e): Place => ({ id, kind: "element", name: elementName({ ...e, tag: "" }, library[e.lib_key]) })),
     ...model.groups.filter((g) => g.id === id).map((g): Place => ({ id, kind: "group", name: setName({ ...g, tag_start: null }) })),
+    ...(model.cabinet?.parts ?? []).filter((p) => p.id === id).map((p): Place => ({ id, kind: "door", name: doorPartName({ ...p, tag: "" }, library) })),
   ];
   for (const { tags, ids } of repeatedTags(model, library)) {
     const places = [...new Set(ids)].flatMap(untagged);

@@ -81,6 +81,7 @@ export async function layoutsUsing(libKey: string): Promise<{ id: string; name: 
     { groups: [{ lib_key: libKey }] },
     { groups: [{ cap_start_key: libKey }] },
     { groups: [{ cap_end_key: libKey }] },
+    { cabinet: { parts: [{ lib_key: libKey }] } },
   ].map((use) => projects.select("id,name").contains("layout", use)));
   if (answers.some((a) => a.error)) return null;
   const found = answers.flatMap((a) => a.data as { id: string; name: string }[]);

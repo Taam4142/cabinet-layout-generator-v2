@@ -133,8 +133,9 @@ export async function exportDxf(model: LayoutModel, library: Library, scale: Dxf
     body: JSON.stringify(dxfRequest(model, library, scale, cabinet)),
   }).catch((e: Plain) => { throw new Plain(withPartName(e.message, library)); });
   const blob = await res.blob();
-  // a service from before this step draws the panel alone, and says nothing about it
-  if (cabinet && !(await blob.text()).includes("CABINET_FRONT")) throw new Plain("The DXF service can't draw the cabinet yet: its new version is still starting. Try again in a few minutes.");
+  // an older service draws only what it knows, and says nothing about the rest. The names are those in service/dxf_in_cabinet.py
+  const file = cabinet ? await blob.text() : "", missing = !cabinet ? "" : !file.includes("CABINET_FRONT") ? "the cabinet" : cabinet.views.some((v) => v.door) && !file.includes("DOOR_PARTS") ? "the parts on the doors" : "";
+  if (missing) throw new Plain(`The DXF service can't draw ${missing} yet: its new version is still starting. Try again in a few minutes.`);
   triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);
 }
 

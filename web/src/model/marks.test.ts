@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { MARK_MM, marks } from "./marks";
 import { mistakes, unreadable, validate } from "./validate";
-import { listed, placesOf } from "./places";
+import { allPlaces, listed, placesOf } from "./places";
+import { plateKeys, usedKeys } from "./resolve";
+import { exampleCabinet } from "./cabinet.example";
 import { groupLayout } from "./sets";
 import { computeSnap } from "./align";
 import { buildBom, bomToCsv, itemNo } from "./bom";
@@ -169,6 +171,18 @@ describe("a part that is missing from the library", () => {
     expect(first).toMatchObject({ description: "PART MISSING FROM THE LIBRARY", qty: 3, missing: true });
     expect(itemNo(first)).toContain("RL1");
     expect(rest.some((r) => r.missing)).toBe(false);
+  });
+
+  it("on a door of the cabinet it counts, too", () => {
+    const parts = [{ id: "p1", kind: "own" as const, on: "front" as const, x_mm: 100, y_mm: 100, width_mm: 10, height_mm: 10, tag: "Q1", text: "", lib_key: "gone" }, { id: "p2", kind: "lamp" as const, on: "front" as const, x_mm: 200, y_mm: 100, width_mm: 29, height_mm: 29, tag: "H1", text: "" }];
+    const on: LayoutModel = { ...m, cabinet: { drawing: exampleCabinet(), parts } };
+    expect(placesOf(on, "gone").map((p) => [p.id, p.kind, p.name]).pop()).toEqual(["p1", "door", '"Q1"']);
+    expect(placesOf(on, "relay").some((p) => p.kind === "door")).toBe(false);
+    expect(allPlaces(on).filter((p) => p.kind === "door").map((p) => p.name)).toEqual(['"Q1"', '"H1"']);
+    expect([usedKeys(on).has("gone"), usedKeys({ ...on, elements: [], groups: [] }).has("gone"), plateKeys({ ...on, elements: [], groups: [] }).size]).toEqual([true, true, 0]);
+    expect(replacePart(on, "gone", "relay").cabinet!.parts!.map((p) => p.lib_key)).toEqual(["relay", undefined]);
+    expect(replacePart({ ...m, cabinet: { drawing: exampleCabinet() } }, "gone", "relay").cabinet).toEqual({ drawing: exampleCabinet() });
+    expect("cabinet" in replacePart(m, "gone", "relay")).toBe(false);
   });
 
   it("another part takes all its places at once", () => {

@@ -18,6 +18,10 @@ const PATH = /^[MLHVCQAZmlhvcqaz\d\s.,+-]*$/;
 
 const each = (v: unknown, good: (item: unknown) => boolean): boolean => Array.isArray(v) && v.every(good);
 
+/** A part on a door. One of a kind that this app doesn't know is no damage, it is shown as a mistake. */
+const doorPart = (p: unknown): boolean => isObject(p) && ["id", "kind", "on", "tag", "text"].every((k) => typeof p[k] === "string")
+  && hasNumbers(p, ["x_mm", "y_mm", "width_mm", "height_mm"]) && ["brand", "model", "unit", "lib_key"].every((k) => p[k] === undefined || typeof p[k] === "string");
+
 /** What is missing in the `cabinet` of a layout, or null. Only damage: a cabinet with a wrong size is none. */
 export function cabinetDamage(c: unknown): string | null {
   const d = isObject(c) ? c.drawing : null;
@@ -30,6 +34,7 @@ export function cabinetDamage(c: unknown): string | null {
   if (!each(nuts, (n) => hasNumbers(n, ["x_mm", "y_mm", "d_mm"]))) return "cabinet nuts";
   if (side_area !== undefined && !hasNumbers(side_area, RECT)) return "cabinet side";
   if (drawn !== undefined && !each(drawn, (p) => hasNumbers(p, ["qty"]) && isObject(p) && typeof p.description === "string")) return "cabinet parts";
+  if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
   return null;
 }
 

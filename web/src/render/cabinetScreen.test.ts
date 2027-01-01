@@ -11,7 +11,7 @@ import type { Size } from "../model/geometry";
 import { widthEm } from "../model/sheet";
 import type { Cabinet, CabinetPictures, Library } from "../model/types";
 import { FIT_PADDING, fitView } from "../share/viewport";
-import { arrange, boldAt, dragTo, panelPicture, screenViews, signs, type Arrangement, type ScreenView, type Show } from "./cabinetScreen";
+import { arrange, boldAt, dragTo, panelPicture, partPicture, screenViews, signs, type Arrangement, type ScreenView, type Show } from "./cabinetScreen";
 
 const outline = rect(0, 0, 600, 901), lock = (y: number) => circle(40, y, 14) + circle(40, y, 5);
 /** The invented cabinet (600 × 901 × 250, a roof that sticks out, a second door). Its right side is drawn, with a lock at the front. */
@@ -67,6 +67,11 @@ describe("the views on the screen", () => {
     expect(boxOf(front.ground)).toEqual([-10, -20, 620, 921]);
     expect(readLines(front.ground)[0].points).toEqual(expect.arrayContaining([{ x: 610, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 901 }]));
     expect(views("front", layout(), { front: "M0 0H600V901H0Z" })[0].ground).toBe(outline); // can't be read
+  });
+
+  it("know the scale of the A3 sheet: letters on the doors are as large as there", () => {
+    expect(new Set(views().map((v) => v.n))).toEqual(new Set([8]));
+    expect(views("front", layout({}, (c) => { c.geometry.body.height_mm = 2000; }))[0].n).toBe(10);
   });
 
   it("what the project chose is in all of them: the handle on both sides, the lamp in front of the panel", () => {
@@ -253,6 +258,17 @@ describe("the panel in it", () => {
     expect([...thin.matchAll(/stroke-width="0.3" stroke-dasharray="8 5"/g)]).toHaveLength(2);
     expect([...thick.matchAll(/stroke-width="1.2" stroke-dasharray="8 5"/g)]).toHaveLength(2);
     expect([thin, thick].map((s) => /stroke-width: (\d+)/.exec(s)![1])).toEqual(["25", "100"]);
+  });
+
+  it("a part of the library on a door is such a picture, too: only itself, with room for the line around it", () => {
+    const of = (key: string, bold: number) => { const { url, ...box } = partPicture(LIB, key, bold); return { box, svg: decodeURIComponent(url.slice(url.indexOf(",") + 1)) }; };
+    const { box, svg } = of("plc", 1);
+    expect(box).toEqual({ x: -1, y: -1, w: 72, h: 102 });
+    expect(svg).toContain('viewBox="-1 -1 72 102"');
+    expect(svg).toContain('<rect x="0" y="0" width="70" height="100" fill="#fff"');
+    expect(svg.indexOf("<defs>")).toBeLessThan(svg.indexOf("<use"));
+    expect(/stroke-width: (\d+)/.exec(of("plc", 4).svg)![1]).toBe("100");
+    expect(of("box", 1).svg).toContain('stroke-dasharray="8 5"');
   });
 
   it("a wire duct behind a lamp has no text", () => {

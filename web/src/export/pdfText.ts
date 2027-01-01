@@ -111,6 +111,10 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export const needsPdfFont = (svg: string): boolean =>
   [...svg.matchAll(TEXT_EL)].some((m) => !BUILT_IN.test(unesc(m[2])));
 
+/** The bundled font has no bold letters (asked for them, the PDF writer takes another font, without Thai). So a bold text is
+ *  printed twice, the second one so many em further right. */
+const BOLD_BY = 0.03;
+
 /** Rewrite those texts: the right shapes, placed by the printed font's own letter widths. */
 export function setInPdfFont(svg: string, font: PdfFont): string {
   return svg.replace(TEXT_EL, (whole, attrs: string, content: string) => {
@@ -124,15 +128,18 @@ export function setInPdfFont(svg: string, font: PdfFont): string {
     const size = Number(attr("font-size"));
     const pieces = shapeThai(known.join("")).map((p) => ({ ...p, w: font.widthOfString(p.text, size, 0) }));
     const total = pieces.reduce((sum, p) => sum + p.w, 0);
-    const anchor = attr("text-anchor");
-    let x = Number(attr("x")) - (anchor === "middle" ? total / 2 : anchor === "end" ? total : 0);
-    const spans = pieces.map((p) => {
-      const at = x - (p.dx / 1000) * size;
-      x += p.w;
-      return `<tspan x="${+at.toFixed(4)}">${esc(p.text)}</tspan>`;
-    });
-    const rest = attrs.replace(/(?:^| )(?:text-anchor|font-family)="[^"]*"/g, "").trim();
-    return `<text ${rest} text-anchor="start" font-family="${PDF_FONT}">${spans.join("")}</text>`;
+    const anchor = attr("text-anchor"), start = Number(attr("x")) - (anchor === "middle" ? total / 2 : anchor === "end" ? total : 0);
+    const rest = attrs.replace(/(?:^| )(?:text-anchor|font-family|font-weight)="[^"]*"/g, "").trim();
+    const write = (by: number) => {
+      let x = start + by * size;
+      const spans = pieces.map((p) => {
+        const at = x - (p.dx / 1000) * size;
+        x += p.w;
+        return `<tspan x="${+at.toFixed(4)}">${esc(p.text)}</tspan>`;
+      });
+      return `<text ${rest} text-anchor="start" font-family="${PDF_FONT}">${spans.join("")}</text>`;
+    };
+    return attr("font-weight") === "bold" ? write(-BOLD_BY / 2) + write(BOLD_BY / 2) : write(0);
   });
 }
 

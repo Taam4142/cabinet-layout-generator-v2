@@ -1,8 +1,8 @@
 """Harness: the DXF of a panel in its cabinet (runs locally AND in CI, no files or network needed).
 
 The web works out where everything is. This request is one of its own (web/src/render/cabinetDxf.example.json, its tests keep
-it up to date): an invented cabinet with a second door and every option, and a small layout. The DXF is written, read again
-like a CAD program does it, and compared with the request.
+it up to date): an invented cabinet with a second door, every option and parts on the doors, and a small layout. The DXF is
+written, read again like a CAD program does it, and compared with the request.
 """
 from __future__ import annotations
 
@@ -42,7 +42,13 @@ def close(a, b, by: float = 0.011) -> bool:
     return len(a) == len(b) and all(abs(p - q) <= by for p, q in zip(a, b))
 
 
-doc = built()
+def no_parts(r):
+    """As if nothing was on the doors. Those parts have a check of their own (16)."""
+    for view in r["cabinet"]["views"]:
+        view.pop("door", None)
+
+
+doc = built(no_parts)
 msp = doc.modelspace()
 
 # 1) one file, in real mm, with these tabs and no empty one
@@ -62,7 +68,7 @@ print("OK: every view is a block, on the same ground as the panel")
 # 3) its lines: how many, of which kind, and where. A circle is a circle, so CAD finds its middle.
 front = doc.blocks.get("CABINET_FRONT")
 kinds = Counter((e.dxftype(), e.dxf.layer) for e in front)
-assert kinds == {("LWPOLYLINE", "CABINET"): 7, ("LINE", "CABINET"): 2, ("CIRCLE", "CABINET"): 4}, kinds
+assert kinds == {("LWPOLYLINE", "CABINET"): 8, ("LINE", "CABINET"): 2, ("CIRCLE", "CABINET"): 4}, kinds
 outline = next(e for e in front.query("LWPOLYLINE") if len(e) == 4 and e.closed and (0, 0) in [tuple(p) for p in e.get_points("xy")])
 assert sorted(tuple(p) for p in outline.get_points("xy")) == [(0, 0), (0, 901), (600, 0), (600, 901)], "600 × 901, from its lower left corner"
 roof = [[tuple(p) for p in e.get_points("xy")] for e in front.query("LWPOLYLINE") if len(e) == 3]
@@ -71,7 +77,7 @@ for c in front.query("CIRCLE"):  # the handle and the master key lock on the rig
     assert c.dxf.radius in (2.6, 6.5, 11) and 540 < c.dxf.center.x < 625, (c.dxf.center, c.dxf.radius)
 # three quarters of a circle that a straight line closes; a bend with the radius 0, as real drawings have; a closed line back and forth
 odd = "M114 100A14 14 0 0 1 100 114A14 14 0 0 1 86 100A14 14 0 0 1 100 86Z", "M0 0L50 0A0 0 0 0 0 50 0L50 50", "M0 0L5 0Z"
-shapes = [e for e in built(lambda r: r["cabinet"]["views"][0].update(lines="".join(odd))).blocks.get("CABINET_FRONT")]
+shapes = [e for e in built(lambda r: (no_parts(r), r["cabinet"]["views"][0].update(lines="".join(odd)))).blocks.get("CABINET_FRONT")]
 assert [(e.dxftype(), len(e), e.closed) for e in shapes] == [("LWPOLYLINE", 4, True), ("LWPOLYLINE", 3, False), ("LWPOLYLINE", 2, True)], shapes
 print("OK: lines, circles and polylines, each in its place")
 
@@ -171,13 +177,14 @@ print("OK: Thai names are in Tahoma")
 
 # 11) thin lines, as on the PDF: else a side with thousands of lines is one black spot on paper
 for layer, thin in dxf_in_cabinet.THIN.items():
-    assert doc.layers.get(layer).dxf.lineweight == thin
+    assert layer == "DOOR_PARTS" or doc.layers.get(layer).dxf.lineweight == thin
+assert "DOOR_PARTS" not in doc.layers, "only where there are some"
 print("OK: thin lines")
 
 # 12) a size that nobody confirmed: longer dashes than the nuts, and the line that says so
 note = [e for e in msp.query("TEXT") if e.dxf.text == "LONG DASHES = SIZE NOT CONFIRMED"]
 assert len(note) == 2 and sum(close(e.get_placement()[1].vec2, (0, -45)) for e in note) == 1, "under the large panel, and in the title of the plate view"
-large = built(lambda r: r["cabinet"]["panel"].update(size=0.5, dash=2))
+large = built(lambda r: (no_parts(r), r["cabinet"]["panel"].update(size=0.5, dash=2)))
 assert len(doc.blocks.get("EQ_box").query("LINE")) == 20 and len(large.blocks.get("EQ_box").query("LINE")) == 12, "8 mm dashes, and 16 mm ones"
 half = {e.dxf.text: e for e in large.modelspace().query("TEXT")}
 assert half["800"].dxf.height == half["550"].dxf.height == half["200"].dxf.height == 8
@@ -189,7 +196,7 @@ print("OK: dashes and sizes as large as the scale of the sheet wants")
 
 # 13) mistakes are red in both drawings
 mark = {"box": {"x": 100, "y": 100, "w": 40, "h": 40}, "texts": [{"text": "MISSING", "cx": 120, "cy": 120, "em": 6}]}
-bad = built(lambda r: r["marks"].append(mark))
+bad = built(lambda r: (no_parts(r), r["marks"].append(mark)))
 for space in (bad.modelspace(), bad.blocks.get("PANEL")):
     assert Counter(e.dxftype() for e in space if e.dxf.layer == "MISTAKE") == {"WIPEOUT": 1, "LWPOLYLINE": 1, "TEXT": 1}
 assert bad.layers.get("MISTAKE").dxf.color == 1 and "MISTAKE" not in doc.layers
@@ -211,8 +218,8 @@ answer = client.post("/export", json={**REQUEST, "marks": [mark]})
 assert answer.status_code == 200 and "CABINET_FRONT" in answer.text and answer.headers["content-type"] == "application/dxf", answer.text[:200]
 assert "MISSING" in answer.text and "BILL OF MATERIALS" in answer.text, "with the mistakes and the parts list"
 alone = client.post("/export", json={k: v for k, v in REQUEST.items() if k != "cabinet"})
-assert alone.status_code == 200 and "CABINET_FRONT" not in alone.text and "NUTS" not in alone.text and "THAI" not in alone.text
-assert ezdxf.read(io.StringIO(alone.text)).layouts.names_in_taborder() == ["Model", "Layout1", "A3 SHEET", "BOM"]
+assert alone.status_code == 200 and "CABINET_FRONT" not in alone.text and "NUTS" not in alone.text and "ARIAL_BOLD" not in alone.text
+assert ezdxf.read(io.StringIO(alone.text)).layouts.names_in_taborder() == ["Model", "A3 SHEET", "BOM"]
 small_scale = client.post("/export", json={**REQUEST, "scale": 0.01})
 assert small_scale.status_code == 400 and "real size" in small_scale.json()["detail"]
 broken = copy.deepcopy(REQUEST)
@@ -221,4 +228,48 @@ logging.disable(logging.CRITICAL)  # its log would look like a failed test
 answer = client.post("/export", json=broken)
 assert answer.status_code == 500 and "nobody can read" in answer.json()["detail"], "never a wrong drawing"
 print("OK: /export gives the cabinet only when the web sends it")
+
+# 16) parts on the doors: each hides what is behind it, then come its lines, and the texts of a door come last
+full = built()
+assert full.layers.get("DOOR_PARTS").dxf.lineweight == 13 and full.layers.get("DOOR_PARTS").dxf.color == 7
+seen = Counter()
+for view, v in VIEWS.items():
+    old, block = len(doc.blocks.get(dxf_in_cabinet.BLOCKS[view])), full.blocks.get(dxf_in_cabinet.BLOCKS[view])
+    entities = list(block)[old:]  # what is new stands behind all the rest, so it is in front of it
+    for thing in v.get("door", []):
+        if "text" in thing:
+            e = entities.pop(0)
+            thai, bold = any("\u0e00" <= c <= "\u0e7f" for c in thing["text"]), bool(thing.get("bold"))
+            assert e.dxftype() == "TEXT" and e.dxf.text == thing["text"] and e.dxf.style == {(0, 0): "ARIAL", (0, 1): "ARIAL_BOLD", (1, 1): "THAI_BOLD"}[thai, bold], (e.dxf.text, e.dxf.style)
+            assert close(e.get_placement()[1].vec2, (thing["x"], v["height"] - thing["y"])) and abs(e.dxf.height - thing["em"] * CAP) < 1e-6 and e.dxf.halign == 1
+            seen["text"] += 1
+            continue
+        a = (thing.get("red") or {}).get("box") or thing["area"]
+        mask = entities.pop(0)
+        box = bbox.extents([mask], fast=True)
+        assert mask.dxftype() == "WIPEOUT" and close((box.extmin.x, box.extmax.y, box.size.x, box.size.y), (a["x"], v["height"] - a["y"], a["w"], a["h"]))
+        if thing.get("red"):
+            assert [(e.dxftype(), e.dxf.layer) for e in (mask, *entities[:4])] == [("WIPEOUT", "MISTAKE"), ("LWPOLYLINE", "MISTAKE")] + [("TEXT", "MISTAKE")] * 3
+            assert [e.dxf.text for e in entities[1:4]] == ["X9", "PART", "MISSING"]
+            del entities[:4]
+            seen["red"] += 1
+        elif thing.get("lib_key"):
+            e = entities.pop(0)
+            assert (e.dxftype(), e.dxf.name) == ("INSERT", f"EQ_{thing['lib_key']}") and mask.dxf.layer == "DOOR_PARTS"
+            assert close(e.dxf.insert.vec2, (a["x"], v["height"] - a["y"] - a["h"])), "its lower left corner"
+            if thing["lib_key"] == "box":  # a custom part has its name in it
+                assert entities.pop(0).dxf.text == "BOX"
+            seen["block"] += 1
+        else:
+            count = thing["lines"].count("M")
+            assert count and all(e.dxf.layer == "DOOR_PARTS" for e in (mask, *entities[:count]))
+            around = bbox.extents(entities[:count], fast=False)
+            assert around.extmin.x >= a["x"] - 0.02 and around.extmax.x <= a["x"] + a["w"] + 0.02 and around.extmax.y <= v["height"] - a["y"] + 0.02 and around.extmin.y >= v["height"] - a["y"] - a["h"] - 0.02
+            del entities[:count]
+            seen["lines"] += 1
+    assert not entities, f"{view}: {entities}"
+assert seen == {"lines": 4 + 2 + 4, "block": 1 + 1 + 1, "red": 1, "text": 9 + 7}, seen
+assert full.styles.get("THAI_BOLD").dxf.font == "tahomabd.ttf"
+assert Counter(e.dxf.name for e in full.modelspace().query("INSERT") if e.dxf.name.startswith("EQ_")) == counted[msp], "on the drawing of the panel nothing is new"
+print("OK: the parts on the doors are where the web wants them, in front of the door")
 print("ALL ASSERTIONS PASSED")

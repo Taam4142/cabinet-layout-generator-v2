@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { exampleCabinet } from "./cabinet.example";
 import { bundleParts, partFileNames } from "./bundle";
 import { newModel } from "./factory";
 import type { Library, LayoutModel } from "./types";
@@ -37,6 +38,12 @@ describe("bundleParts", () => {
     const parts = bundleParts(m, library);
     expect(parts.map((p) => p.lib_key)).toEqual(["plc", "psu", "term", "cover"]);
     expect(parts.every((p) => p.block_ref.startsWith("blk_"))).toBe(true);
+  });
+
+  it("takes what is on the doors of the cabinet, too", () => {
+    const on = { id: "p", kind: "own" as const, on: "front" as const, x_mm: 1, y_mm: 1, width_mm: 1, height_mm: 1, tag: "", text: "" };
+    const m: LayoutModel = { ...modelWith({ elements: [el("e1", "plc")] }), cabinet: { drawing: exampleCabinet(), parts: [{ ...on, lib_key: "psu" }, { ...on, id: "q", kind: "lamp" }] } };
+    expect(bundleParts(m, library).map((p) => p.lib_key)).toEqual(["plc", "psu"]);
   });
 
   it("skips rect/custom parts and unplaced library entries", () => {
