@@ -86,6 +86,13 @@ insert into public.project_events (project_id, actor, action) values (:'rtu', :'
 insert into public.project_revisions (project_id, layout, saved_by, saved_at)
   select :'rtu', '{}', :'anna', now() - n * interval '1 minute' from generate_series(1, 25) n;
 select t.ok((select count(*) from public.project_revisions) = 20, 'the history keeps the last 20 saves');
+insert into public.project_revisions (project_id, layout, saved_by, saved_at) values (:'rtu', '{}', :'anna', '2099-01-01');
+insert into public.project_events (project_id, actor, action, at) values (:'rtu', :'anna', 'shared', '2099-01-01');
+select t.ok((select max(saved_at) <= clock_timestamp() from public.project_revisions) and (select max(at) <= clock_timestamp() from public.project_events),
+  'the time of a save and of an event is that of the database');
+reset role;
+delete from public.project_events where action = 'shared';
+select t.be(:'anna') as x \gset
 select t.ok(t.changed(format('insert into public.projects (owner, layout) values (%L, ''{}'')', :'boss')) = 0
   and t.changed(format('insert into public.folders (owner) values (%L)', :'boss')) = 0
   and t.changed(format('insert into public.project_events (actor, action) values (%L, ''deleted'')', :'boss')) = 0
@@ -108,6 +115,19 @@ select t.be(:'early') as x \gset
 select t.ok(t.changed('update public.projects set rev = ''B''') = 1 and t.changed('update public.folders set name = ''Job 7''') = 1
   and t.changed('delete from public.projects') = 0 and t.changed('delete from public.folders') = 0,
   'layouts and folders of others: change yes, delete no');
+-- two steps: a question doesn't see yet what its own functions have changed
+select t.changed(format('update public.projects set owner = %L, created_at = ''2000-01-01''', :'early')) + t.changed(format('update public.folders set owner = %L', :'early')) as n \gset
+select t.ok(:n = 2 and (select owner = :'anna' and created_at > now() - interval '1 hour' from public.projects) and (select owner = :'anna' from public.folders)
+  and t.changed('delete from public.projects') = 0 and t.changed('delete from public.folders') = 0, '… and nobody makes them their own');
+select t.ok((select updated_by = :'anna' from public.projects), 'a layout says who made it …');
+select t.changed(format('update public.projects set updated_by = %L', :'boss')) as n \gset
+select t.ok(:n = 1 and (select updated_by = :'early' from public.projects),
+  '… and who changed it, not somebody else');
+select t.be(:'anna') as x \gset
+select t.changed('update public.projects set folder_id = (select id from public.folders), share_view = ''panel''') as n \gset
+select t.ok((select updated_by = :'early' and folder_id is not null from public.projects), 'moving and sharing it is not changing it');
+select t.changed('update public.projects set layout = layout || ''{"x": 1}''') as n \gset
+select t.ok((select updated_by = :'anna' from public.projects), '… a new drawing is');
 
 -- ═══ people from outside ═══
 select t.be(:'stranger') as x \gset
@@ -121,20 +141,20 @@ select t.ok(t.visible() = 0 and t.changed('update public.projects set rev = ''X'
   and t.changed('insert into public.allowed_emails (email) values (''me@example.com'')') = 0, 'a visitor sees nothing and changes nothing');
 select t.ok((select count(*) from public.shared_project('token-2')) = 0 and (select count(*) from public.shared_project(null)) = 0,
   'a wrong share link shows nothing');
-select t.ok((select name = 'RTU-07' and catalog ? 'up_1' and not catalog ? 'up_2' from public.shared_project('token-1')),
+select t.ok((select name = 'RTU-07' and catalog ? 'up_1' and not catalog ? 'up_2' and not catalog::text like '%created_by%' from public.shared_project('token-1')),
   'the right one shows that layout with its own parts');
 
 -- ═══ cabinets ═══
 reset role;
-create function t.add_cabinet(who uuid, picture text, old uuid default null) returns uuid language sql as $$
-  insert into public.cabinets (brand, series, model, type, width_mm, height_mm, depth_mm, geometry, pictures, created_by, replaces)
-  values ('ACME', 'EX', 'EX-06', 'wall', 600, 900, 250, '{}', jsonb_build_object('front', picture), who, old) returning id $$;
-create function t.can_add(who uuid, old uuid default null) returns boolean language plpgsql as $$
-begin perform t.add_cabinet(who, 'M9 9', old); return true; exception when insufficient_privilege then return false; end $$;
+create function t.add_cabinet(who uuid, picture text, old uuid default null, hidden timestamptz default null) returns uuid language sql as $$
+  insert into public.cabinets (brand, series, model, type, width_mm, height_mm, depth_mm, geometry, pictures, created_by, replaces, hidden_at)
+  values ('ACME', 'EX', 'EX-06', 'wall', 600, 900, 250, '{}', jsonb_build_object('front', picture), who, old, hidden) returning id $$;
+create function t.can_add(who uuid, old uuid default null, hidden timestamptz default null) returns boolean language plpgsql as $$
+begin perform t.add_cabinet(who, 'M9 9', old, hidden); return true; exception when insufficient_privilege then return false; end $$;
 select t.be(:'anna') as x \gset
-select t.add_cabinet(:'anna', 'M0 0H600') as cab \gset
-select t.ok(not t.can_add(:'boss') and not t.can_add(:'anna', :'cab'),
-  'cabinets: a colleague adds them, not in the name of somebody else and not in place of another');
+select t.add_cabinet(:'anna', 'M0 0H600', null, now()) as cab \gset
+select t.ok(not t.can_add(:'anna') and not t.can_add(:'boss', null, now()) and not t.can_add(:'anna', :'cab', now()),
+  'cabinets: a colleague stores one that came with a file, but not in the list, not in the name of somebody else, not in place of another');
 select t.ok(t.changed('update public.cabinets set hidden_at = now()') = 0 and t.changed('delete from public.cabinets') = 0,
   '… and neither hides nor deletes one');
 insert into public.cabinet_lines (brand, series, lines, updated_by) values ('ACME', 'EX', '{RAL 7032}', :'anna');

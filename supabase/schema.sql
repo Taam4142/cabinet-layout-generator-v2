@@ -287,13 +287,14 @@ create trigger hide_replaced after insert on public.cabinets
   for each row when (new.replaces is not null) execute function public.hide_replaced_cabinet();
 
 alter table public.cabinets enable row level security;
--- like the shared parts: any member may add, only admins edit (replace) and delete (hide).
+-- only admins put one into the list, edit (replace) and delete (hide) it. A member may add a hidden one: a layout out of a
+-- file can bring a cabinet that this database doesn't have.
 drop policy if exists "members read cabinets" on public.cabinets;
 create policy "members read cabinets" on public.cabinets
   for select using (public.is_member());
 drop policy if exists "members add cabinets" on public.cabinets;
 create policy "members add cabinets" on public.cabinets
-  for insert with check (public.is_member() and created_by = auth.uid() and (replaces is null or public.is_admin()));
+  for insert with check (public.is_member() and created_by = auth.uid() and (public.is_admin() or (replaces is null and hidden_at is not null)));
 drop policy if exists "admins hide cabinets" on public.cabinets;
 create policy "admins hide cabinets" on public.cabinets
   for update using (public.is_admin()) with check (public.is_admin());
@@ -355,7 +356,7 @@ language sql security definer stable set search_path = public as $$
   select s.name, s.layout,
     (select coalesce(jsonb_object_agg(l.key, l.value), '{}'::jsonb)
      from jsonb_each(s.library) l where l.key in (select u.key from used u)),
-    (select coalesce(jsonb_object_agg(li.lib_key, to_jsonb(li)), '{}'::jsonb)
+    (select coalesce(jsonb_object_agg(li.lib_key, to_jsonb(li) - 'created_by'), '{}'::jsonb)
      from public.library_items li where li.lib_key in (select u.key from used u)),
     s.updated_at,
     (select c.pictures from public.cabinets c where c.id::text = s.layout->'cabinet'->'drawing'->>'id')
@@ -388,6 +389,59 @@ drop policy if exists "members add events" on public.project_events;
 create policy "members add events" on public.project_events
   for insert with check (public.is_member() and actor = auth.uid());
 -- no update/delete policies: the audit trail is append-only.
+
+-- ── who did it, and when: the database says it, not the browser ──────────────
+-- The rules above decide who may write a row, these what must be true in it. Without a signed-in person (the SQL editor,
+-- a restored backup) everything stays as it is given.
+create or replace function public.stamp_project()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if tg_op = 'INSERT' then
+    new.updated_by := auth.uid();
+    return new;
+  end if;
+  new.owner := old.owner; -- who made it may delete it, so nobody takes that over
+  new.created_at := old.created_at;
+  if new.updated_by is distinct from old.updated_by or new.layout is distinct from old.layout then
+    new.updated_by := auth.uid(); -- moving it into a folder or sharing it is not saving it
+  end if;
+  return new;
+end $$;
+drop trigger if exists stamp_project on public.projects;
+create trigger stamp_project before insert or update on public.projects
+  for each row execute function public.stamp_project();
+
+create or replace function public.stamp_folder()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is not null then new.owner := old.owner; end if;
+  return new;
+end $$;
+drop trigger if exists stamp_folder on public.folders;
+create trigger stamp_folder before update on public.folders
+  for each row execute function public.stamp_folder();
+
+-- the history keeps the newest 20, and the log is read by time: a wrong clock must not push the right ones out
+create or replace function public.stamp_revision()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is not null then new.saved_at := clock_timestamp(); end if;
+  return new;
+end $$;
+drop trigger if exists stamp_revision on public.project_revisions;
+create trigger stamp_revision before insert on public.project_revisions
+  for each row execute function public.stamp_revision();
+
+create or replace function public.stamp_event()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is not null then new.at := clock_timestamp(); end if;
+  return new;
+end $$;
+drop trigger if exists stamp_event on public.project_events;
+create trigger stamp_event before insert on public.project_events
+  for each row execute function public.stamp_event();
 
 -- =====================================================================
 -- System status — small key/value heartbeats (RISK_REVIEW R4-1)

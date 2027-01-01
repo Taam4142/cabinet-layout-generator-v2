@@ -117,3 +117,18 @@ describe("text position — the same on screen, in the PDF and in the DXF", () =
     expect(at(90).rest).toContain(`rotate(90 ${host.x_mm + 5} ${host.y_mm + 46})`);
   });
 });
+
+describe("names out of a file", () => {
+  it("an id is a text in the drawing, whatever is in it", () => {
+    const id = `"><meta http-equiv="refresh"/>`, model = newModel("T");
+    const at = { x_mm: 1, y_mm: 1 };
+    model.elements = [{ id, lib_key: "gone", tag: "A", ...at, rot_deg: 0, gap_before_mm: 0, clearance_to_duct_mm: 0, group_id: null, locked: false }];
+    model.ducts = [{ id, ...at, length_mm: 50, width_mm: 40, label_h_mm: 60, rot_deg: 0 }];
+    model.labels = [{ id, text: id, anchor: `element:${id}`, dx_mm: 0, dy_mm: 0, rot_deg: 0 }];
+    const lib = { gone: { lib_key: "gone", source: "rect", name: id, width_mm: 9, height_mm: 9 } as RectLibItem };
+    const svg = renderToSvg(model, lib);
+    expect(svg).not.toContain("<meta");
+    expect(svg.match(/data-id="&quot;&gt;&lt;meta/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(renderToSvg({ ...model, elements: model.elements.map((e) => ({ ...e, id: 7 as unknown as string })) }, lib)).toContain(`data-id="7"`); // a file can have anything
+  });
+});

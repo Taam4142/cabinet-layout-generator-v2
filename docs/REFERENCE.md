@@ -144,7 +144,7 @@ cabinet-layout-generator-v2/
 │     │                            depthDrawing.ts (the boxes of the depth check, only for the screen) ·
 │     │                            cabinetScreen.ts (the same views and both sides for the tab, arranged for the window) ·
 │     │                            paperTags.ts (part tags on paper, readable) ·
-│     │                            embedSvg.ts (part linework: define-once/<use>, sanitize)
+│     │                            embedSvg.ts (part linework: define-once/<use>) · onlyDrawing.ts (what may be in it)
 │     ├─ export/                   inBrowser (PDF/PNG/SVG via jsPDF/svg2pdf/canvas) · bundle (ZIP) · pdfFont + pdfText (Thai/symbols)
 │     ├─ editor/                   StageTabs (Panel | Cabinet) · FabricStage (canvas view-binding) · CabinetStage with CabinetDrawing (the cabinet, inline SVG; the shared page has it too) ·
 │     │                            partPicture (each part drawing once) ·
@@ -178,6 +178,7 @@ cabinet-layout-generator-v2/
 │     ├─ service/dxfClient.ts      the ONLY code that talks to the ezdxf service (export/upload/ping/fetchBlock)
 │     └─ App.tsx + App.css         the shell (~500 lines: state + wiring; views extracted)
 └─ service/                        FastAPI + ezdxf 1.4.4, deployed on Render
+   ├─ gate.py                      in front of all endpoints: the sign-in and the size, before a body is read
    ├─ app.py                       /health {storage,auth,require_auth,access_list} · /upload (20MB, to_mm) · /export (JWT) · /block (bundle) ·
    │                               /cabinet (reads a cabinet drawing, one at a time, keeps nothing)
    ├─ dxf_build.py                 deterministic assembler — the ONE top-left↔bottom-left flip; AMR sheet + BOM tabs
@@ -186,7 +187,7 @@ cabinet-layout-generator-v2/
    ├─ dxf_cabinet.py               a cabinet drawing as plain facts: path data, texts, dimensions
    ├─ store.py · auth.py           Storage block store (block-id validated) · JWT verify (HS256 + JWKS, fail-closed) + the access list
    ├─ test_build.py · test_auth.py · test_upload_rail.py · test_upload.py · test_block.py · test_cabinet.py ·
-   │  test_in_cabinet.py           harnesses — all run in CI; the last one with a request that the web wrote (render/cabinetDxf.example.json)
+   │  test_gate.py · test_in_cabinet.py  harnesses — all run in CI; the last one with a request that the web wrote (render/cabinetDxf.example.json)
    └─ render.yaml · .env.example   (generated, untracked: _blocks/ · out_service.* · __pycache__)
 ```
 

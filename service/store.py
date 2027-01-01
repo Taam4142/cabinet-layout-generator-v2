@@ -22,7 +22,7 @@ _CACHE_DIR.mkdir(exist_ok=True)
 # traversal or URL syntax through a client-supplied block_ref (RISK_REVIEW R3 M2).
 # The /export path routes client library block_refs through path()/exists(), so
 # this is the single chokepoint that covers them all.
-_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 
 class InvalidBlockId(ValueError):
@@ -30,7 +30,7 @@ class InvalidBlockId(ValueError):
 
 
 def _valid(block_id: str) -> str:
-    if not isinstance(block_id, str) or not _ID_RE.match(block_id):
+    if not isinstance(block_id, str) or not _ID_RE.fullmatch(block_id):
         raise InvalidBlockId(f"invalid block id: {block_id!r}")
     return block_id
 

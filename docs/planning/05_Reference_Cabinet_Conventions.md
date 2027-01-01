@@ -1,16 +1,16 @@
 ---
 doc: 05 — Reference (observed house style) — as-built refresh
-title: AMR / BMA Cabinet Layout Conventions & Component Library Seed
-source: 8 as-built GA drawings (2026-05-30) + Project 01's realised seed (2026-06)
+title: Cabinet Layout Conventions & Component Library Seed
+source: a set of as-built GA drawings + Project 01's realised seed (2026-06)
 status: reference data — PARTLY REALISED in Project 01's library
 confidence: high on structure/vocabulary; one dimension now measured, rest still estimates
 last_updated: 2026-06-06
-supersedes: the pre-build 05_Reference_AMR_BMA_Cabinet_Conventions.md
+supersedes: the pre-build version of this file
 ---
 
-# AMR / BMA Cabinet Layout — Conventions & Component Library (as-built)
+# Cabinet Layout — Conventions & Component Library (as-built)
 
-> **What this is.** The real house style from eight as-built BMA/AMR pump-station GA drawings, now
+> **What this is.** The real house style from a set of as-built GA drawings, now
 > cross-referenced with **what Project 01 actually implemented**. The observed conventions (enclosures,
 > ducts, band order, tags, title blocks) are unchanged — they're field observations. The **library seed
 > (§9)** is updated to the live `web/src/model/library.ts`: corrected keys, one **measured** dimension,
@@ -20,10 +20,9 @@ supersedes: the pre-build 05_Reference_AMR_BMA_Cabinet_Conventions.md
 
 ## 1. The source drawings (unchanged)
 
-Eight as-builts for BMA (Department of Drainage and Sewerage) pump/drainage SCADA stations by AMR Asia:
-`32_station`, `68_station`, `bang_ma`, `suan_dusit` (tall floor); `phai_sing_to`, `suan_dusit_wall`,
-`wat_bueng`, `Tunnel-Layout` (wide box). 7 of 8 A4 landscape; `Tunnel-Layout` is A3 and **carries a full
-BOM table** (§7). No extractable text layer — read visually. Source CAD: **GstarCAD 2020**.
+A set of as-built cabinets, tall floor-standing ones and wide boxes. Most are A4 landscape, one is A3 and **carries a
+full BOM table** (§7). No extractable text layer — read visually. Source CAD: **GstarCAD 2020**. The drawings and where
+they come from are not public.
 
 > **[as-built confirmed]** Generated DXF from Project 01 opens directly in GstarCAD 2020 (units, base
 > point, layers, monochrome). The Step-0 spike used the real **IDEC FC6A-D16R1CEE** DXF
@@ -102,24 +101,24 @@ classification) should recognise.
 
 ## 7. The real BOM — canonical component set (unchanged reference)
 
-*(verbatim from the `Tunnel-Layout` schedule — the standard SCADA-RTU panel build)*
+*(the kinds of parts in one typical RTU panel, with rounded numbers)*
 
 | Qty | Component | Category |
 |----:|-----------|----------|
-| 1 | PLC IDEC FC6A-R16CE | PLC CPU |
-| 1 | AI Mod IDEC FC6A-J8A1 | Analog input |
-| 1 | DI Mod IDEC FC6A-N32B3 | Digital input |
-| 1 | DIO Mod IDEC FC6A-M24BR1 | Digital I/O |
-| 1 | Modem Robustel R1520-R4 | Cellular router |
+| 1 | PLC | PLC CPU |
+| 1 | AI module | Analog input |
+| 1 | DI module | Digital input |
+| 1 | DIO module | Digital I/O |
+| 1 | Modem | Router |
 | 1 | Switching Supply | 24 VDC PSU |
 | 1 | MCP 2P | Main breaker |
 | 1 | SPD / 1 Surge Arrester | Surge protection |
 | 1 | Ground Bar 6 | Earth bar |
 | 1 | Receptacle / 1 Thermostat NO | Service / fan |
-| 53 | Relay 220VAC 2C · 8 Relay 24VDC 2C | Interposing relays |
-| 102 | Terminal 2.5mm² 2C (Degson) · 25 × 4C | Feed-through terminals |
+| 60 | Relay 2C | Interposing relays |
+| 120 | Terminal 2.5mm² 2C · 4C | Feed-through terminals |
 | 1 | Terminal Block 40 Pin · 2 Terminal Fuse Holder | Terminals |
-| 56 | End Cover · 24 End Plate 2C · 6 End Plate 4C · 30 End Stopper Marker | **Accessories** |
+| 120 | End Cover · End Plate · End Stopper Marker | **Accessories** |
 
 > For **Project 03**: these drawings *embed a BOM table* (extraction target + validation), and
 > **accessories are real BOM lines**. **[as-built note]** Project 01 now models the **stopper** and its
@@ -130,10 +129,10 @@ classification) should recognise.
 
 ## 8. Title-block fields (for Project 04, unchanged)
 
-Two+ templates: **BMA SCADA** (REMARK · CONTRACTOR · PROJECT · CONTRACT NO · TITLE · SITE LOCATION ·
+Two+ templates: **a SCADA sheet** (REMARK · CONTRACTOR · PROJECT · CONTRACT NO · TITLE · SITE LOCATION ·
 DESIGN/DRAWN/CHECKED BY · SCALE · JOB NO · SHEET NO · CAD REF · DRAWING NO · REV/DATE/DESCRIPTION) and
-**Dept. of Drainage grid** (border grid · DESIGNER · CLIENT · TITLE · SCALE · PROJECT NO · DRAWING NO ·
-SHEET · REV), plus a T.PRO CONNECT sub-contractor variant. Title is consistently "EXTERNAL AND INTERNAL
+**a client's grid sheet** (border grid · DESIGNER · CLIENT · TITLE · SCALE · PROJECT NO · DRAWING NO ·
+SHEET · REV), plus a sub-contractor variant. Title is consistently "EXTERNAL AND INTERNAL
 GENERAL ARRANGEMENT". **[as-built note]** Project 01's DXF does **not** yet emit an attributed title-block
 block (PDF/page output carries a title *line*); 04 still owns title blocks.
 
@@ -209,4 +208,4 @@ widths are reliable; others remain `confirm:true` estimates to replace from data
 
 1. **Duct size** — confirm 40×60 (still open). 2. **Row count** varies 4–9 (order fixed). 3. **Template
 variants** — ≥ 3 + sub-contractor. 4. **Module dimensions** — FC6A-D16 measured; the rest still
-`confirm:true`. 5. **PoE/modem mix** varies per station.
+`confirm:true`. 5. **PoE/modem mix** varies.

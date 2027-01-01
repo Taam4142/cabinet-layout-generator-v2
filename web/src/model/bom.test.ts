@@ -176,4 +176,11 @@ describe("bomToCsv", () => {
     const csv = bomToCsv(buildBom(m, LIB));
     expect(csv).toContain("1,RTU CABINET,LOCAL,-,1");
   });
+
+  it("a text never becomes a formula in Excel, and a number or a dash stays what it is", () => {
+    const m = model(), row = (description: string) => ({ id: description, item_no: "-", description, manufacturer: "-5", model: "", qty: 1 });
+    m.bom_extras = [`=HYPERLINK("https://x.example")`, "+1+1", "@SUM(A1)", "- RAL 7035", "\tx", "A = B"].map(row);
+    expect(bomToCsv(buildBom(m, LIB)).split("\r\n").slice(-7, -1)).toEqual([`-,"'=HYPERLINK(""https://x.example"")",-5,-,1`, "-,'+1+1,-5,-,1", "-,'@SUM(A1),-5,-,1",
+      "-,'- RAL 7035,-5,-,1", "-,x,-5,-,1", "-,A = B,-5,-,1"]);
+  });
 });

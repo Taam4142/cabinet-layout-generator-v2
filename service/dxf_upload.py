@@ -19,7 +19,7 @@ import ezdxf
 from ezdxf import bbox
 from ezdxf.addons.drawing import RenderContext, Frontend, layout as dlayout
 from ezdxf.addons.drawing import svg as ezsvg
-from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
+from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration, LinePolicy
 
 import store
 
@@ -27,6 +27,12 @@ log = logging.getLogger("uvicorn.error")
 
 # $INSUNITS as people say it
 UNITS = {0: "not given", 1: "inches", 2: "feet", 4: "mm", 5: "cm", 6: "m"}
+
+
+# The drawing of a part has up to 2,000 things. Blocks inside blocks can make millions out of a small file.
+MAX_THINGS = 20_000
+# A dashed line becomes its dashes: in a drawing of kilometres (a forgotten line, wrong units) these are millions, too.
+DASHES_UP_TO_MM = 10_000
 
 
 class NotReadable(ValueError):
@@ -47,6 +53,28 @@ def read_dxf(data: bytes):
         raise NotReadable("This file can't be read as DXF. Save it again as DXF in your CAD program, then upload that file.") from exc
     finally:
         os.unlink(name)
+
+
+def how_many(doc) -> int:
+    """How many things are drawn, with all blocks taken apart. Each block is counted once, so this is quick for any file."""
+    counted: dict[str, int] = {}
+
+    def count(entities, inside: tuple[str, ...]) -> int:
+        total = 0
+        for e in entities:
+            total += 1
+            name = e.dxf.name if e.dxftype() == "INSERT" else None
+            if name is None or name in inside or name not in doc.blocks:
+                continue
+            if name not in counted:
+                counted[name] = count(doc.blocks[name], (*inside, name))
+            total += counted[name] * max(1, e.mcount)
+        return total
+
+    try:
+        return count(doc.modelspace(), ())
+    except RecursionError:
+        return MAX_THINGS + 1
 
 
 def _in_mm(doc, to_mm: float) -> bytes:
@@ -72,6 +100,8 @@ def _in_mm(doc, to_mm: float) -> bytes:
 def process_upload(data: bytes, to_mm: float = 1.0) -> dict[str, Any]:
     """`to_mm`: how many mm one unit of the drawing is, chosen by the engineer (25.4 for inches)."""
     doc = read_dxf(data)
+    if how_many(doc) > MAX_THINGS:
+        raise NotReadable(f"This drawing has more than {MAX_THINGS:,} lines and texts. Save only the part as DXF, then upload that file.")
     if to_mm != 1:
         data = _in_mm(doc, to_mm)
     msp = doc.modelspace()
@@ -98,7 +128,8 @@ def process_upload(data: bytes, to_mm: float = 1.0) -> dict[str, Any]:
     # mask (WIPEOUT) is white. On the dark screen of CAD letters are white, and later nobody can tell them from a mask
     ctx = RenderContext(doc)
     backend = ezsvg.SVGBackend()
-    Frontend(ctx, backend, Configuration(background_policy=BackgroundPolicy.WHITE)).draw_layout(msp)
+    dashes = LinePolicy.ACCURATE if max(width_mm, height_mm) <= DASHES_UP_TO_MM else LinePolicy.SOLID
+    Frontend(ctx, backend, Configuration(background_policy=BackgroundPolicy.WHITE, line_policy=dashes, hatching_timeout=5)).draw_layout(msp)
     page = dlayout.Page(0, 0, dlayout.Units.mm, margins=dlayout.Margins.all(0))
     # a part of "1.4 × 3.5" (inches) would be all line: draw it big enough to be recognised
     big = 1.0 if insunits == 4 else max(1.0, 50 / max(width_mm, height_mm))

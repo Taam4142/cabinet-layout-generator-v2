@@ -77,7 +77,7 @@ browser → export PDF/PNG/SVG in-browser, DXF via the service.
 
 ```jsonc
 {
-  "project":  { "id": "uuid", "name": "Pump Station 32", "panel_tag": "MCC-01", "rev": "A" },
+  "project":  { "id": "uuid", "name": "Pump Station 1", "panel_tag": "MCC-01", "rev": "A" },
   "plate":    { "width_mm": 800, "height_mm": 1500, "origin": "top_left" },
   "defaults": { "gap_between_equipment_mm": 0.1, "clearance_equipment_to_duct_mm": 3 },
 

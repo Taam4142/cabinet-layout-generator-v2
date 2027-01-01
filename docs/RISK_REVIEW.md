@@ -803,7 +803,7 @@ The engineer chose the order: lost work first. The theme: every function was rig
   there (`auth.retry()`), and the page "isn't on the access list any more" comes. **A new message of that kind has to ask too.**
   Unsaved work stays in the browser and is offered after "Check again".
 - **Fix, DXF service:** `auth.py` asks `is_member` with the person's own token, a "yes" counts for a minute. Without a clear answer the token
-  alone has to do, or one hiccup would stop DXF for the whole team. `/health` says `"access_list": false` then.
+  alone had to do, or one hiccup would stop DXF for the whole team (since R6-48: a "yes" of the last day). `/health` says `"access_list": false` then.
 - **Not locked out by it:** share links, they are for everybody who has one (Share → Revoke link), and files that were downloaded.
 - **Guard:** `test_schema.sql` (31 rules now, the file before this fix fails three), `test_auth.py`, `session.test.ts`, `dxfClient.test.ts`. Once, by
   hand: updates from all ten older versions of the file, `auth.py` with a real PostgREST, the app in a browser.
@@ -1191,3 +1191,18 @@ Until now everything about cabinets asked `openCabinets`, and that asked for an 
 - **Guard:** no new logic, so no new unit tests: the 1181 there are still pass, and `test_schema.sql` holds who may write what. By hand, in a browser with a stand-in database: all
   checks about cabinets as an admin, the same as a member where a member can do it, and 14 new ones for a member, without the server, without a cloud, with an empty list, and in five sizes.
 - **Not tested:** a real phone or tablet, Safari and Firefox, the real database.
+
+## R6-48. A second look at who can send what — ✅ FIXED (2027-01-01), needs one re-run of `supabase/schema.sql`
+- **The DXF service looked at the sign-in after it had read the request.** FastAPI works like that with `Depends`. Now `gate.py` stands in front of all endpoints: who is it, how much comes, and only then the body is read. A new
+  endpoint is behind it by itself. The pages that describe the service are off.
+- **One drawing could keep everybody waiting.** `/upload` counts what would be drawn before it draws it (blocks inside blocks count as often as they are used), and works beside the others. Limits: 20,000 things in a part (the
+  biggest real one has 2,000), 10,000 parts in a layout, 10 MB for an export, no single dashes in a drawing of more than 10 m.
+- **No clear answer from the access list** was a yes. Now it is one only for who was on the list in the last day. **Before this goes live, `/health` has to say `"access_list": true` once after a DXF export:** else the
+  database never answers that question, and nobody would get a DXF.
+- **The drawing of a part comes out of files and share links.** A list of what is not allowed is never complete, so `onlyDrawing.ts` is a list of what is. The PDF reads the sheet as a picture, not as a piece of a web page
+  (`svgElement.ts`), and the ids in it are written like all other texts.
+- **The database believed who saved a layout and when.** Triggers say it now, so the last 20 versions are the last 20, and "owner or admin deletes" holds. A member can only store a hidden cabinet (one that came with a file).
+- **Old libraries.** All of the service are new; the web tools, too. What `npm audit` still shows (jsdom, in Fabric) is for a server and is not in the page.
+- **Same files as before?** 48 files of the app (PDF, PNG, SVG, DXF, CSV, ZIP) old against new: the same. In the service 25 real parts, 7 cabinets and 8 drawings: the same.
+- **Guard:** `test_gate.py`, `test_auth.py`, `test_schema.sql`, `onlyDrawing`, `toSvg`, `bom`.
+- **Not tested:** the real gateway of Supabase, Render with the new libraries.

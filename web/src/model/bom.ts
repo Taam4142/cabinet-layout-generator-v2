@@ -157,8 +157,12 @@ const table = (bom: Bom): (string | number)[][] =>
 /** The BOM as an Excel file (see xlsx.ts). */
 export const bomToXlsx = (bom: Bom): Record<string, string> => xlsxFiles("BOM", COLUMNS, table(bom));
 
+/** A program that opens the CSV takes =, +, - and @ at the start for a formula. In front of a ' it is a text. */
+const asText = (v: string | number) => (typeof v === "string" && /^[=+@\t\r]|^-(?![\d.,]*$)/.test(v) ? `'${v}` : v);
+
 /** The BOM as CSV for other programs (header + one row per part; CRLF, quoted cells). */
 export function bomToCsv(bom: Bom): string {
-  const quoted = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
+  const cell = (v: string | number) => String(asText(v));
+  const quoted = (v: string | number) => (/[",\r\n]/.test(cell(v)) ? `"${cell(v).replace(/"/g, '""')}"` : cell(v));
   return [COLUMNS.map((c) => c.head), ...table(bom)].map((row) => row.map(quoted).join(",") + "\r\n").join("");
 }

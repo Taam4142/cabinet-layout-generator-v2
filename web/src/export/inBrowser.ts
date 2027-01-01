@@ -19,6 +19,7 @@ import { renderToSvg } from "../render/toSvg";
 import { composePageSvg, composeBomPagesSvg, type Paper } from "../render/page";
 import { cabinetSvgs, composeCabinetPages } from "../render/cabinetPages";
 import { pdfFont } from "./pdfFont";
+import { svgElement } from "./svgElement";
 import { needsPdfFont, restoreCharacters, setInPdfFont } from "./pdfText";
 import { Plain } from "../lib/why";
 
@@ -104,8 +105,8 @@ async function svgIntoPdf(pdf: jsPDF, svg: string, wMm: number, hMm: number): Pr
   holder.style.position = "fixed";
   holder.style.left = "-10000px";
   holder.style.top = "0";
-  holder.innerHTML = font ? setInPdfFont(svg, font) : svg;
-  const el = holder.firstElementChild as SVGSVGElement;
+  const el = svgElement(font ? setInPdfFont(svg, font) : svg);
+  holder.appendChild(el);
   document.body.appendChild(holder);
   try {
     await svg2pdf(el, pdf, { x: 0, y: 0, width: wMm, height: hMm });

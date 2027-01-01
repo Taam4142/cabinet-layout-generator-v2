@@ -966,6 +966,19 @@ class DxfAssembler:
         return self.doc
 
 
+# A set is one line in a layout, however many parts it has: 80,000 parts took 11 seconds. A full cabinet has 500.
+MAX_PARTS = 10_000
+
+
+def how_many_parts(model: dict[str, Any]) -> float:
+    def count(group: Any) -> float:
+        try:
+            return max(0.0, float(group["count"]))
+        except (KeyError, TypeError, ValueError):
+            return 0.0  # shown as a mistake, not drawn
+    return len(model.get("elements") or []) + sum(map(count, model.get("groups") or []))
+
+
 def assemble(model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
              bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
     return DxfAssembler(model, library, scale, bom, marks).build()

@@ -15,7 +15,7 @@ reality, not from guesses.
 | [`02_Wiring_Terminal_Diagram_Generator.md`](02_Wiring_Terminal_Diagram_Generator.md) | Project 02 brief | Planned — now able to reuse 01's real model |
 | [`03_Drawing_BOM_Extraction.md`](03_Drawing_BOM_Extraction.md) | Project 03 brief | Planned — 01 now emits clean `EQ_<key>` blocks |
 | [`04_Drawing_Set_Automation.md`](04_Drawing_Set_Automation.md) | Project 04 brief | Planned — least affected |
-| [`05_Reference_AMR_BMA_Cabinet_Conventions.md`](05_Reference_AMR_BMA_Cabinet_Conventions.md) | Observed house style + library seed | Reference — **partly realised** in 01's seed |
+| [`05_Reference_Cabinet_Conventions.md`](05_Reference_Cabinet_Conventions.md) | Observed house style + library seed | Reference — **partly realised** in 01's seed |
 
 ## The biggest deltas the build produced
 
