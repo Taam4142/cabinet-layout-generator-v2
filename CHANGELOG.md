@@ -10,6 +10,8 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+## [1.2.0] — 2027-01-02 — wire ducts and DIN rails
+
 ### Added — parts that don't sit on a DIN rail
 - **A tick box at each part:** "Doesn't sit on a DIN rail", for a receptacle, a modem, a PoE switch. In the window of ✎, when you upload a part, and on the right. Ground bars have it already, by their category.
 - **The rail of the row stops 10 mm before such a part**, and its end goes along when you move, add or delete one. An end that you put somewhere else yourself stays there.
@@ -1033,7 +1035,8 @@ plus PDF/PNG/SVG, all rendered from one JSON model.
 - Library dimensions marked `confirm:true` are estimates pending datasheet/DXF measurement; the IDEC
   FC6A-D16 was measured from its DXF at 70.19 × 103.29 mm.
 
-[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taam4142/cabinet-layout-generator-v2/compare/v0.6.0...v1.0.0

@@ -92,6 +92,7 @@ only structure messy input into the validated schema — it never emits a coordi
 **Sets, ducts & accessories**
 - **Add a set** — N identical parts, rail-aligned, **auto-numbered in place** (`B101…B112`) with optional **start/end caps** (end covers); explode later for singles. **⇤⇥ Insert beside** any part and the row **shifts open automatically**.
 - **Wire ducts** snap **exactly onto any of the 4 plate borders**; row ducts **auto-span between the side ducts** (one-click **Fit width** re-spans).
+- **DIN rails** come with the first part of a row, flat or upright, and move with it. The BOM says how many **wire ducts and rails** to buy, and how to cut them.
 - **Label plates** lock to a stopper (move/rotate/delete as one, still count as two in the BOM). **Custom parts** — a blank device you size and name yourself, for anything without a CAD file yet.
 
 **Rows & validation**
