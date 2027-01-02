@@ -32,11 +32,12 @@ describe("the Excel file", () => {
     const psu = addElement(newModel("T"), "psu", lib);
     const m = addSet(updateElement(psu.model, psu.id, { tag: "PS01" }), "term", 12, { tag_start: "1" }).model;
     const bom = buildBom(m, lib);
-    expect(bomToCsv(bom)).toBe('Item No,Description,Manufacturer,Model,Qty\r\nPS01,"PSU 24V, ""5 A""",MEANWELL,-,1\r\n1-12,TERMINAL,-,00123,12\r\n');
+    expect(bomToCsv(bom)).toBe('Item No,Description,Manufacturer,Model,Qty\r\nPS01,"PSU 24V, ""5 A""",MEANWELL,-,1\r\n1-12,TERMINAL,-,00123,12\r\nWIRE DUCT,"WIRE DUCT 60X60 MM, 2 M",-,-,2\r\n');
     expect(cells(bomToXlsx(bom)).map((r) => r.map((c) => c[2]))).toEqual([
       ["Item No", "Description", "Manufacturer", "Model", "Qty"],
       ["PS01", "PSU 24V, &quot;5 A&quot;", "MEANWELL", "-", "1"],
       ["1-12", "TERMINAL", "-", "00123", "12"],
+      ["WIRE DUCT", "WIRE DUCT 60X60 MM, 2 M", "-", "-", "2"],
     ]);
   });
 });

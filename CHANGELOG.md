@@ -10,6 +10,17 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — wire ducts in the BOM
+- **One line for each size of wire duct**, at the end of the panel, in all files: PDF, Excel, CSV, the BOM tab of the DXF, and on the share link. Old layouts have it at once.
+- **How many to buy:** ducts are sold in 2 m. The app looks for the best way to cut, and no piece is made of two short ones. In each duct 20 mm stay free with two
+  pieces and 50 mm with more, because the saw takes some and a cut can go wrong.
+- **For checking, in the BOM window only:** how long each piece is, and which ones come out of the same duct.
+- **Brand, model and other words** can be typed right there. The app offers them in your next project. If you typed the ducts by hand before, it says so.
+- **Lengths** above the drawing: each duct shows its length. Click a number to change it. In no file and not on the share link.
+
+### Fixed
+- BOM window, with a cabinet in the layout: a click into the middle of the quantity of a typed line made it one less. It hit a tiny arrow.
+
 ## [1.1.1] — 2027-01-01 — safer, and what a test of real use found
 
 ### Fixed — what a test of real use found in 1.1.0

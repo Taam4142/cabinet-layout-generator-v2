@@ -16,7 +16,7 @@ import { unconfirmedKeys } from "./confirm";
 import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName, type Place } from "./places";
 import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
-import { cabinetDamage, cabinetProblems } from "./cabinet";
+import { bomTexts, cabinetDamage, cabinetProblems } from "./cabinet";
 import { optionMistakes } from "./cabinetOptions";
 import type { Inside } from "./cabinetDepth";
 import { ownPanel, tooBig } from "./cabinetPanel";
@@ -65,6 +65,7 @@ export function unreadable(m: unknown): string | null {
       if (list === "labels" && (typeof item.anchor !== "string" || typeof item.text !== "string")) return bad(list);
     }
   }
+  if (m.bom_texts !== undefined && !bomTexts(m.bom_texts)) return bad("texts in the parts list");
   const missing = m.cabinet == null ? null : cabinetDamage(m.cabinet);
   return missing && bad(missing);
 }

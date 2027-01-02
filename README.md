@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/bb68b439-7094-4dad-8d85-d54cbbb48df8
   <img alt="TypeScript"  src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
   <img alt="Python"      src="https://img.shields.io/badge/Python-FastAPI%20%2B%20ezdxf-3776ab?logo=python&logoColor=white">
   <img alt="Supabase"    src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white">
-  <img alt="Tests"       src="https://img.shields.io/badge/tests-1207%20%2B%208%20harnesses-2ea44f">
+  <img alt="Tests"       src="https://img.shields.io/badge/tests-1234%20%2B%208%20harnesses-2ea44f">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
@@ -113,7 +113,7 @@ https://github.com/user-attachments/assets/dc03ff80-933b-418e-8064-f46cefd0374b
 - **PDF / PNG** — real drawing sheets: frame, zone grid, and the company **title block matched 1:1** from the shop template (blank fields stay blank). The drawing fills the paper, so the sheet says NOT TO SCALE; to measure, use the DXF.
 - **With a cabinet** you choose: *panel only*, or *panel in cabinet* — the cabinet first, then the panel alone, both at an exact scale (1:2 to 1:20), as PDF, PNG, SVG or one DXF in real size with the tabs **CABINET**, **PANEL** and **BOM**.
 - **DXF** — layers `DUCT`/`EQUIP`/`TEXT`/`GROUND`, 1:1 or 1:100, monochrome (only what can't be drawn is red, on `MISTAKE`); every part a named block `EQ_<key>`, plus the **"A3 SHEET"** and **"BOM"** paper-space tabs.
-- **BOM** in shop format (ITEM NO. with `B101-B112` ranges · DESCRIPTION · MANUFACTURER · MODEL · QTY, plus manual rows), with the cabinet and everything on its doors — as an **Excel** file, **CSV**, a framed **PDF sheet**, and the DXF tab.
+- **BOM** in shop format (ITEM NO. with `B101-B112` ranges · DESCRIPTION · MANUFACTURER · MODEL · QTY, plus manual rows), with the cabinet, everything on its doors, and how many wire ducts to buy — as an **Excel** file, **CSV**, a framed **PDF sheet**, and the DXF tab.
 
 **Team & sharing**
 - Email-allowlist sign-in; **cloud projects in shared folders** with "saved by who/when", a stale-save conflict guard, **revision history** (restore the last ~20), an **audit log**, crash-safe drafts, and nightly backups.
@@ -141,7 +141,7 @@ flowchart LR
 
 - **One renderer** (`model → SVG`) feeds the live preview *and* the PDF/PNG/SVG exports — they can't drift. (On paper only the part tags get a size of their own, so that you can read them.)
 - **One coordinate transform** flips the editor's top-left origin to DXF's bottom-left, in a single place.
-- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (1207 web tests + 8 service harnesses in CI).
+- **Pure, unit-tested core** — re-flow, packing, bbox/rotation math and the transform have no UI dependency (1234 web tests + 8 service harnesses in CI).
 
 ---
 

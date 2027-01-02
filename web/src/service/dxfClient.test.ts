@@ -66,7 +66,7 @@ describe("what the DXF service answers, in words for people", () => {
     it("with its cabinet: what is drawn where goes along, in real size", async () => {
       const { link, asked } = service("BLOCK\nCABINET_FRONT\n");
       await exportDxf(layout, {}, "1:1", cabinet);
-      expect(asked()).toMatchObject({ scale: 1, cabinet, bom: [], marks: [] });
+      expect(asked()).toMatchObject({ scale: 1, cabinet, bom: [{ description: "WIRE DUCT 60X60 MM, 2 M", qty: 2 }], marks: [] });
       expect([link.download, link.click.mock.calls.length]).toEqual(["Pump_house.dxf", 1]);
     });
     it("only the panel: as ever", async () => {

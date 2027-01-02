@@ -22,6 +22,18 @@ export function ductText(d: Duct): { text: string; em: number } {
   return { text, em: Math.min(0.6 * d.width_mm, (0.96 * d.length_mm) / (0.62 * text.length)) };
 }
 
+/**
+ * Where the length of a duct stands when somebody wants to see it, on the screen only: near its right or upper end, flat if it is wide enough
+ * there. `alone`: there is no room beside the text of the duct, so the number takes its place.
+ */
+export function ductLength(d: Duct): { text: string; em: number; x: number; y: number; w: number; h: number; turn: boolean; alone: boolean } {
+  const upright = d.rot_deg % 180 !== 0, text = String(+d.length_mm.toFixed(1)), em = Math.min(20, 0.5 * d.width_mm), long = 0.58 * text.length * em + 0.5 * em, high = 1.3 * em;
+  const turn = upright && long > 0.92 * d.width_mm, along = upright && !turn ? high : long, name = ductText(d), END = upright ? 50 : 14; // beside the handle; an upright one often has a nut of the cabinet there
+  const alone = (d.length_mm - 0.62 * name.text.length * name.em) / 2 < END + along + 8;
+  const at = alone ? d.length_mm / 2 : upright ? END + along / 2 : d.length_mm - END - along / 2; // the middle, from its left or upper end
+  return { text, em, x: d.x_mm + (upright ? d.width_mm / 2 : at), y: d.y_mm + (upright ? at : d.width_mm / 2), w: long, h: high, turn, alone };
+}
+
 /** "door": on a door of the cabinet, or in it beside the panel. "side": a fan or a filter on one of its sides. "lines": its spec lines. */
 export interface Place { id: string; kind: EntityKind | "door" | "side" | "lines"; name: string }
 

@@ -518,6 +518,22 @@
    "model": "",
    "qty": 3,
    "confirm": false
+  },
+  {
+   "item_no": "WIRE DUCT",
+   "description": "WIRE DUCT 60X60 MM, 2 M",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
+  },
+  {
+   "item_no": "WIRE DUCT",
+   "description": "WIRE DUCT 40X60 MM, 2 M",
+   "manufacturer": "",
+   "model": "",
+   "qty": 1,
+   "confirm": false
   }
  ],
  "marks": [],

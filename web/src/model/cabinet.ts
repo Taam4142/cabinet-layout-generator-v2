@@ -28,6 +28,9 @@ const doorPart = (p: unknown): boolean => isObject(p) && ["id", "kind", "on", "t
 /** The same for a fan or a filter. */
 const cover = (o: unknown): boolean => isObject(o) && typeof o.side === "string" && hasNumbers(o, ["inch", "y_mm"]) && mayHave(o, "depth_mm");
 
+/** What somebody typed in the parts list, each line by its key. */
+export const bomTexts = (bom: unknown): boolean => isObject(bom) && Object.values(bom).every((row) => isObject(row) && Object.values(row).every((t) => typeof t === "string"));
+
 /** What is missing in the `cabinet` of a layout, or null. Only damage: a cabinet with a wrong size is none. */
 export function cabinetDamage(c: unknown): string | null {
   const d = isObject(c) ? c.drawing : null;
@@ -44,7 +47,7 @@ export function cabinetDamage(c: unknown): string | null {
   if (isObject(c) && c.parts !== undefined && !each(c.parts, doorPart)) return "parts on the doors";
   if (isObject(c) && ![c.fans, c.filters].every((list) => list === undefined || each(list, cover))) return "fans and filters";
   if (isObject(c) && c.lines !== undefined && !each(c.lines, (l) => typeof l === "string")) return "spec lines";
-  if (isObject(c) && c.bom !== undefined && !(isObject(c.bom) && Object.values(c.bom).every((row) => isObject(row) && Object.values(row).every((t) => typeof t === "string")))) return "texts in the parts list";
+  if (isObject(c) && c.bom !== undefined && !bomTexts(c.bom)) return "texts in the parts list";
   return null;
 }
 

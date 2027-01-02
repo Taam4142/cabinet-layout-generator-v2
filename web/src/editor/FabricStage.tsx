@@ -14,11 +14,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, Circle, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
-import { ductText } from "../model/places";
+import { ductLength, ductText } from "../model/places";
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
-import { anchorHost, type EntityKind } from "../model/edit";
+import { anchorHost, ductDimsFromBox, type EntityKind } from "../model/edit";
 import { stepTag } from "../model/tags";
 import { groupLayout } from "../model/sets";
 import { hintFor, type Hint } from "../model/hint";
@@ -72,6 +72,10 @@ interface Props {
   onDropPart: (libKey: string, x_mm: number, y_mm: number) => void;
   /** Clicked a row dimension — open an inline editor at the cursor. */
   onEditRow: (index: number, clientX: number, clientY: number) => void;
+  /** The length of every duct stands on it: for checking, in no file. */
+  lengths: boolean;
+  /** Clicked the length of this duct. */
+  onEditLength: (id: string, clientX: number, clientY: number) => void;
 }
 
 /** offX/offY: model-origin minus rect-origin, for entities whose interactive rect
@@ -88,6 +92,8 @@ interface Role {
   home?: { x: number; y: number };
   /** click opens the row height with this number */
   rowdim?: { index: number };
+  /** click opens the length of this duct */
+  length?: { id: string };
   /** only for a moment: guide line while dragging, frame of a selection */
   brief?: "guide" | "selected";
 }
@@ -112,6 +118,21 @@ class Nut extends Circle {
     super._renderStroke(ctx);
   }
 }
+
+/** The length of a duct, in a frame. */
+class LengthTag extends FabricText {
+  override _renderBackground(ctx: CanvasRenderingContext2D): void {
+    const w = this.width + 0.5 * this.fontSize, h = 1.3 * this.fontSize;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = LENGTH_BLUE;
+    ctx.lineWidth = 0.05 * this.fontSize;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 0.2 * this.fontSize);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+const LENGTH_BLUE = "#1d4ed8";
 
 const EQUIP_OPTS = {
   // Fabric v6 defaults origin to center; we position everything by its TOP-LEFT
@@ -138,7 +159,7 @@ function applyZoom(canvas: Canvas, z: number, ax: number, ay: number) {
 }
 
 export default function FabricStage(props: Props) {
-  const { model, library, zoom, selectedIds, fitNonce, overlapIds, tightIds } = props;
+  const { model, library, zoom, selectedIds, fitNonce, overlapIds, tightIds, lengths } = props;
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const elRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<Canvas | null>(null);
@@ -275,8 +296,13 @@ export default function FabricStage(props: Props) {
     canvas.on("object:moving", ({ target }) => { snap(target); follow(target); });
     // the text of a duct stays in its middle while the duct is made longer or wider
     canvas.on("object:scaling", ({ target: t }) => {
-      const text = canvas.getObjects().find((o) => role(o).of === role(t).data?.id);
+      const id = role(t).data?.id, d = ref.current.model.ducts.find((o) => o.id === id);
+      const text = canvas.getObjects().find((o) => role(o).of === id), number = canvas.getObjects().find((o) => role(o).length?.id === id);
       text?.set({ left: t.left + (t.width * t.scaleX) / 2, top: t.top + (t.height * t.scaleY) / 2 });
+      if (!d || !number) return;
+      const now = ductLength({ ...d, x_mm: t.left, y_mm: t.top, ...ductDimsFromBox(d.rot_deg, t.width * t.scaleX, t.height * t.scaleY) });
+      if (text !== number) text?.set({ visible: !now.alone });
+      number.set({ text: now.text, left: now.x, top: now.y });
     });
     canvas.on("object:modified", (e) => {
       const t = e.target;
@@ -308,7 +334,7 @@ export default function FabricStage(props: Props) {
 
     // drag empty space = pan; SHIFT+drag empty space = marquee (rubber-band select)
     let panning = false;
-    let rowPress: { index: number; x: number; y: number } | null = null; // pressed on a row dimension
+    let numberPress: { open: (x: number, y: number) => void; x: number; y: number } | null = null; // pressed on a row dimension, or on the length of a duct
     let lastX = 0;
     let lastY = 0;
     let tap: { meta?: Meta; x: number; y: number } | null = null; // a finger came down: a tap, or it wants to push
@@ -337,11 +363,11 @@ export default function FabricStage(props: Props) {
     canvas.on("mouse:out", ({ e }) => { if ((e as PointerEvent).pointerType !== "touch") setTip(null); }); // a finger is always "out" after a tap
     canvas.on("mouse:down", (opt) => {
       setTip(null);
-      const rd = role(opt.target).rowdim;
-      if (rd) {
+      const { rowdim, length } = role(opt.target);
+      if (rowdim || length) {
         // the box opens on release: the press itself takes the focus away again, which closed it at once
         const ev = opt.e as MouseEvent;
-        rowPress = { index: rd.index, x: ev.clientX, y: ev.clientY };
+        numberPress = { open: (x, y) => (rowdim ? ref.current.onEditRow(rowdim.index, x, y) : ref.current.onEditLength(length!.id, x, y)), x: ev.clientX, y: ev.clientY };
         return; // don't pan or change selection
       }
       const meta = role(opt.target).data;
@@ -420,11 +446,11 @@ export default function FabricStage(props: Props) {
         canvas.requestRenderAll();
         return;
       }
-      if (rowPress) {
-        const { index, x, y } = rowPress;
+      if (numberPress) {
+        const { open, x, y } = numberPress;
         const ev = opt.e as MouseEvent;
-        rowPress = null;
-        if (Math.hypot(ev.clientX - x, ev.clientY - y) < 6) ref.current.onEditRow(index, x, y); // a click, not a drag
+        numberPress = null;
+        if (Math.hypot(ev.clientX - x, ev.clientY - y) < 6) open(x, y); // a click, not a drag
         return;
       }
       const e = opt.e as MouseEvent;
@@ -441,7 +467,7 @@ export default function FabricStage(props: Props) {
 
     const noFingers = onTwoFingers(wrap, () => {
       panning = false;
-      tap = marqueeFrom = rowPress = null;
+      tap = marqueeFrom = numberPress = null;
       setTip(null);
       const t = canvas._currentTransform?.target;
       if (t) {
@@ -524,14 +550,22 @@ export default function FabricStage(props: Props) {
       ductRect.setControlsVisibility({ mtr: false, tl: false, tr: false, bl: false, br: false, ml: true, mr: true, mt: true, mb: true });
       add(ductRect, { data: { id: d.id, kind: "duct" } });
       // label on the canvas too, matching the export: "WIRE DUCT 40X60 MM"
-      const { text, em } = ductText(d);
-      add(new Textbox(text, {
+      const { text, em } = ductText(d), number = lengths ? ductLength(d) : null;
+      if (!number?.alone) add(new Textbox(text, {
         left: d.x_mm + w / 2, top: d.y_mm + h / 2,
         originX: "center", originY: "center",
         width: horizontal ? w : h, fontSize: em,
         fontFamily: "Arial", textAlign: "center", angle: horizontal ? 0 : VERTICAL_TEXT_DEG,
         selectable: false, evented: false,
       }), { of: d.id });
+      // in front of it, so it can be clicked; its frame is larger than the text
+      if (number) {
+        add(new LengthTag(number.text, {
+          left: number.x, top: number.y, originX: "center", originY: "center", angle: number.turn ? VERTICAL_TEXT_DEG : 0,
+          fontSize: number.em, fontFamily: "Arial", fontWeight: "bold", fill: LENGTH_BLUE, objectCaching: false, padding: 0.25 * number.em,
+          selectable: false, hoverCursor: "pointer",
+        }), { of: d.id, length: { id: d.id } });
+      }
     }
 
     for (const g of model.groups) {
@@ -679,7 +713,7 @@ export default function FabricStage(props: Props) {
     canvas.requestRenderAll();
     // NOTE: selectedIds is intentionally NOT a dependency — selection changes must
     // not recreate objects (that interrupts an in-progress drag). See the effect below.
-  }, [model, library, overlapIds, tightIds, nuts]);
+  }, [model, library, overlapIds, tightIds, nuts, lengths]);
 
   // update selection visuals on selection change, without recreating objects
   useEffect(() => {

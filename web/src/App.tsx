@@ -144,6 +144,8 @@ export default function App() {
   const [paper, setPaper] = useState<Paper>("A3");
   const [upload, setUpload] = useState<Upload>(NO_UPLOAD);
   const [rowEdit, setRowEdit] = useState<{ index: number; x: number; y: number } | null>(null);
+  const [lengths, setLengths] = useState(false); // stand on the wire ducts
+  const [lengthEdit, setLengthEdit] = useState<{ id: string; x: number; y: number } | null>(null);
   const [rowMode, setRowMode] = useState<RowResizeMode>("push");
   const [plateAsk, setPlateAsk] = useState<{ to: LayoutModel["plate"]; cabinet?: Cabinet } | null>(null); // the new size, while it asks about the ducts
 
@@ -251,6 +253,13 @@ export default function App() {
     set(lastRowEdit.current.after, again);
   }
   const rowEditHeight = rowEdit && detectRows(model)[rowEdit.index]?.height;
+
+  const ductEdit = lengthEdit && model.ducts.find((d) => d.id === lengthEdit.id);
+  /** The length of a duct, typed in the box on the drawing. */
+  function doDuctLength(id: string, v: number, again: boolean) {
+    if (!(v > 0)) { setStatus({ kind: "error", message: "A wire duct must be longer than 0 mm.", edit: true }); return; }
+    set((m) => updateDuct(m, id, { length_mm: v }), again);
+  }
 
   // live ezdxf-service availability (DXF upload/export need it; PDF/PNG/SVG don't)
   const [svc, setSvc] = useState<"checking" | "online" | "offline">("checking");
@@ -647,9 +656,8 @@ export default function App() {
 
       <main className="stage">
         {/* without a cloud there is no list of cabinets, but a layout out of a file can have one */}
-        {(cloudEnabled || model.cabinet || onCabinet) && (
-          <StageTabs tab={stage.tab} onTab={openTab} cabinet={model.cabinet?.drawing} show={show} onShow={onShow} />
-        )}
+        <StageTabs tab={stage.tab} onTab={cloudEnabled || model.cabinet || onCabinet ? openTab : null} cabinet={model.cabinet?.drawing} show={show} onShow={onShow}
+          lengths={lengths} onLengths={setLengths} />
         <div className="sheet">
           <FabricStage
             model={onPanel} library={library} zoom={zoom} alignEnabled={alignEnabled}
@@ -666,6 +674,7 @@ export default function App() {
             onResizeDuct={resizeDuct}
             onDropPart={dropPart}
             onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
+            lengths={lengths} onEditLength={(id, x, y) => setLengthEdit({ id, x, y })}
           />
           {stage.seen && (
             <CabinetStage ref={cabinetStage} active={onCabinet} model={model} library={library} areas={areas} inside={depthShown ? found : null} show={show}
@@ -732,6 +741,12 @@ export default function App() {
         <NumberInput className="rowedit" autoFocus step={5} value={rowEditHeight} aria-label={`Row ${rowEdit.index + 1} height (mm)`}
           style={{ left: rowEdit.x, top: rowEdit.y }} onFocus={(e) => e.target.select()}
           onCommit={(v, again) => doRowHeight(rowEdit.index, v, again)} onDone={() => setRowEdit(null)} />
+      )}
+
+      {lengthEdit && ductEdit && (
+        <NumberInput className="rowedit" autoFocus step={5} value={ductEdit.length_mm} aria-label="Length of this duct (mm)"
+          style={{ left: lengthEdit.x, top: lengthEdit.y }} onFocus={(e) => e.target.select()}
+          onCommit={(v, again) => doDuctLength(lengthEdit.id, v, again)} onDone={() => setLengthEdit(null)} />
       )}
 
       {cloud.projectsOpen && (

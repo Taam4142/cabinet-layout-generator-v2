@@ -17,11 +17,13 @@
  *  - `confirm` (an unconfirmed size estimate) is flagged per row.
  *  - A part that is missing from the library is counted too, as a row that says so, at the
  *    top. It used to be left out, so the list was short without a word.
+ *  - The wire ducts stand behind the parts of the panel: one line for each size, with how many the shop has
+ *    to buy (stock.ts). Their lengths are not in the rows: nobody wants them on paper.
  *  - A layout with a cabinet has that first, with all that is on its doors and sides
  *    (cabinetBom.ts). "Panel only" is the layout without it: `withCabinet(model, null)`.
  */
 import type { BomText, LayoutModel, Library, LibItem } from "./types";
-import { cabinetRows, type BomField } from "./cabinetBom";
+import { cabinetRows, stockRows, type BomField, type Kind } from "./cabinetBom";
 import { BANDS } from "./library";
 import { collapseTags, tagsOf } from "./tags";
 import { xlsxFiles, type Column } from "./xlsx";
@@ -50,6 +52,8 @@ export interface BomRow {
   fields?: readonly BomField[];
   /** What the app writes there as long as nobody typed anything. */
   usual?: BomText;
+  /** What it is about, to find the same thing in a line that somebody typed by hand. */
+  kind?: Kind;
 }
 
 export interface Bom {
@@ -135,7 +139,7 @@ export function buildBom(model: LayoutModel, library: Library): Bom {
       group: "typed",
     }));
 
-  const rows = [...cabinet, ...deviceRows, ...extras];
+  const rows = [...cabinet, ...deviceRows, ...stockRows(model), ...extras];
   return { rows, totalParts: rows.reduce((s, r) => s + r.qty, 0) };
 }
 
