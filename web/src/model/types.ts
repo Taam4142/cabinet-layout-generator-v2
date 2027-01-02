@@ -328,6 +328,8 @@ interface LibItemBase {
    * centre (height/2). Used by the editor's rail-snap alignment. (brief §7 / DIN)
    */
   rail_offset_mm?: number;
+  /** true: it doesn't sit on a DIN rail (a receptacle, a modem), false: it does. Not there: its category says it (rails.ts). */
+  off_rail?: boolean;
   /** So far it stands out from the plate, with its rail; on a door: so far behind it. Out of a data sheet, never guessed: not there
    *  = nobody typed it yet, and then the depth check leaves the part out (depth.ts). */
   depth_mm?: number;

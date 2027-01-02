@@ -11,6 +11,7 @@ import type { LibItem } from "../model/types";
 import DepthField from "./DepthField";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
+import OffRailField from "./OffRailField";
 
 export interface PartEdit {
   name: string;
@@ -21,6 +22,8 @@ export interface PartEdit {
   railOffsetMm: number;
   /** null = nobody knows it */
   depthMm: number | null;
+  /** null = as its category says */
+  offRail: boolean | null;
 }
 
 interface Props {
@@ -40,12 +43,13 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
   const [model, setModel] = useState(item.model ?? "");
   const [description, setDescription] = useState(item.description ?? "");
   const [railOffset, setRailOffset] = useState<number>(item.rail_offset_mm ?? item.height_mm / 2);
+  const [offRail, setOffRail] = useState<boolean | null>(item.off_rail ?? null);
   const [depth, setDepth] = useState<number | null>(item.depth_mm ?? null);
 
   const save = () => {
     if (name.trim()) onSave({
       name: name.trim(), band, manufacturer: manufacturer.trim(), model: model.trim(),
-      description: description.trim(), railOffsetMm: railOffset, depthMm: depth,
+      description: description.trim(), railOffsetMm: railOffset, depthMm: depth, offRail,
     });
   };
 
@@ -86,6 +90,7 @@ export default function EditPartModal({ item, shared, isAdmin, onSave, onCancel 
           hooks match. Set it to the part's centre ({(item.height_mm / 2).toFixed(1)} mm) for centre alignment.
         </p>
 
+        <OffRailField value={offRail} band={band} onChange={setOffRail} />
         <DepthField value={depth} onChange={setDepth} />
 
         <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>

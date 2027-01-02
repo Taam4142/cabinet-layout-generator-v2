@@ -236,6 +236,14 @@ to the display name, and gives the app its rights on the tables itself, which a 
 
 > Until then everything works as before, only a depth can't be saved on a shared part: the app says that it was not changed.
 
+## Parts that don't sit on a DIN rail — one schema re-run (2027-01-02)
+
+1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run** (idempotent). It adds one column, `library_items.off_rail`. No layout or part is changed.
+2. **Tick the parts:** edit the receptacle with ✎, tick **Doesn't sit on a DIN rail**, save. The same for the modem, the PoE switch and whatever else is screwed onto the plate. Ground bars have the tick already, by their category.
+3. **Verify:** open the part again: the tick is there.
+
+> Until then everything works as before, only this tick can't be saved on a shared part: the app says that it was not changed.
+
 ## Who saved it, and when — one schema re-run (2027-01-01)
 
 1. **Schema (once):** SQL Editor → **New query** → paste all of `supabase/schema.sql` → **Run** (idempotent). No layout, part or cabinet is changed.

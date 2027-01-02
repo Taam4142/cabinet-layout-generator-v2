@@ -1240,3 +1240,13 @@ Until now everything about cabinets asked `openCabinets`, and that asked for an 
 - **Turned sets** ran from left to right, whatever their angle. Changed in `sets.ts` and `dxf_build.py`. Layouts with such a set look different now; it was wrong before.
 - **Guard:** `model/rails.test.ts`, `render/rails.test.ts`, `stock`, `dxfClient`, `test_build.py`, `test_in_cabinet.py`, `test_gate.py`.
 - **Not tested:** GstarCAD itself.
+
+## R6-52. Parts that don't sit on a DIN rail — ✅ DONE (2027-01-02)
+- **Who says it:** a person, once for each part (`off_rail`). Nobody said it: only the category "Ground bar" counts, never a guess from the name.
+- **An end that moves by itself:** `railsKeepEnds` moves only an end that is where the app would put it (`endsOf`). One that somebody dragged or typed stays. An end beside another rail stays, too: two rails in one
+  row must not grow into each other.
+- **In the middle of a row** a rail is not divided by itself: somebody may be dragging the part to the end of the row. The list says it (`RAIL_UNDER_PART`), and Fit makes two.
+- **A tick changes all layouts, but only this one at once:** the rails of another layout are as long as before, because nothing there tells a chosen length from an old one. Its list says that a rail goes
+  under the part, a click on that line selects the rail, and Fit makes it right.
+- **The database:** one new column. Without it the app works as before, only the tick of a shared part isn't saved, and the app says so (as with the depth).
+- **Guard:** `model/rails.test.ts` ("parts that don't sit on a rail"), `libraryStore`, `supabase/test_schema.sql`.

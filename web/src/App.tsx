@@ -69,7 +69,7 @@ import ExportModal, { type ExportFile } from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
-import { addRail, dragRailEnds, railsGoAlong, railsKeepEnds } from "./model/rails";
+import { addRail, dragRailEnds, railsGoAlong, railsKeepEnds, railsWithParts, sitsOnRail } from "./model/rails";
 import { isUpright } from "./model/railShape";
 import { toFreeSpot } from "./model/spot";
 import { resizePlate, resizePlateWithDucts } from "./model/plate";
@@ -122,9 +122,9 @@ export default function App() {
   const isAdmin = auth.profile?.is_admin === true;
   /** Edit the drawing: one Undo step, or with `again` a part of the step before (a held arrow key). */
   const set = useCallback<SetModel>((next, again) => commit((d) => {
-    const m = railsKeepEnds(d.model, typeof next === "function" ? next(d.model) : next); // a rail that goes to a duct still does when that duct moves
+    const m = railsKeepEnds(d.model, typeof next === "function" ? next(d.model) : next, library); // a rail that goes to a duct still does when that duct moves
     return m === d.model ? d : { ...d, model: m };
-  }, again), [commit]);
+  }, again), [commit, library]);
   const [selections, setSelections] = useState<Selection[]>([]);
   const [alignEnabled, setAlignEnabled] = useState(true); // rail-snap on drag
   const [pane, setPane] = useState<"parts" | "drawing" | "details">("drawing"); // a small screen shows one of the three
@@ -258,7 +258,7 @@ export default function App() {
     const problem = rowHeightProblem(model, index, v, rowMode);
     if (problem) { setStatus({ kind: "error", message: problem, edit: true }); return; }
     const change = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
-    lastRowEdit.current = { ...change, after: railsKeepEnds(change.before, change.after) };
+    lastRowEdit.current = { ...change, after: railsKeepEnds(change.before, change.after, library) };
     set(lastRowEdit.current.after, again);
   }
   const rowEditHeight = rowEdit && detectRows(model)[rowEdit.index]?.height;
@@ -490,6 +490,7 @@ export default function App() {
       manufacturer: patch.manufacturer, model: patch.model, description: patch.description,
       rail_offset_mm: patch.railOffsetMm,
       ...(patch.depthMm !== (library[libKey]?.depth_mm ?? null) && { depth_mm: patch.depthMm }), // only a new one: an older database has no place for it
+      ...(patch.offRail !== (library[libKey]?.off_rail ?? null) && { off_rail: patch.offRail }), // the same
     });
   }
 
@@ -497,11 +498,14 @@ export default function App() {
    *  catalog, for everyone and at once, so Undo can't take it back. Only admins get here with one. */
   async function savePartFields(libKey: string, fields: PartFields) {
     const old = sharedLib[libKey];
-    const withFields = (i: LibItem, { depth_mm, ...f }: PartFields): LibItem => ({ ...i, ...f, ...("depth_mm" in fields && { depth_mm: depth_mm ?? undefined }) });
-    if (!old) { editPart(libKey, (i) => withFields(i, fields)); return; }
+    const withFields = (i: LibItem, { depth_mm, off_rail, ...f }: PartFields): LibItem =>
+      ({ ...i, ...f, ...("depth_mm" in fields && { depth_mm: depth_mm ?? undefined }), ...("off_rail" in fields && { off_rail: off_rail ?? undefined }) });
+    // it doesn't sit on a rail any more, or it does now: the rails of this layout follow
+    const now = { ...library, [libKey]: withFields(library[libKey], fields) }, refit = (m: LayoutModel) => (sitsOnRail(library[libKey]) === sitsOnRail(now[libKey]) ? m : railsWithParts(m, library, now));
+    if (!old) { commit((d) => (d.parts[libKey] ? { model: refit(d.model), parts: { ...d.parts, [libKey]: withFields(d.parts[libKey], fields) } } : d)); return; }
     const show = (f: PartFields) => catalog.store.change((s) => (s[libKey] ? { ...s, [libKey]: withFields(s[libKey], f) } : s));
     show(fields);
-    if (await updateLibraryItem(libKey, fields)) { setStatus({ kind: "done", label: "Changed for everyone" }); return; }
+    if (await updateLibraryItem(libKey, fields)) { set(refit); setStatus({ kind: "done", label: "Changed for everyone" }); return; }
     show(Object.fromEntries(Object.keys(fields).map((k) => [k, old[k as keyof PartFields]])));
     setStatus({ kind: "error", message: `"${old.name}" was not changed: the server said no or didn't answer.` });
   }
@@ -586,7 +590,7 @@ export default function App() {
         : stop(u, why(e)))));
   }, [partNow]);
 
-  async function confirmUpload({ name, shared, band, meta, railOffsetMm, depthMm, toMm }: PartForm) {
+  async function confirmUpload({ name, shared, band, meta, railOffsetMm, depthMm, offRail, toMm }: PartForm) {
     if (!partNow?.result) return;
     const part = toMm === 1 ? partNow.result : await uploadDxf(partNow.file, toMm);
     if (partOpen.current !== partNow) return; // the window was closed meanwhile
@@ -595,6 +599,7 @@ export default function App() {
       lib_key: key, name, source: "dxf", band,
       rail_offset_mm: railOffsetMm, // DIN-rail datum (from the DXF origin, or the user's value)
       ...(depthMm ? { depth_mm: depthMm } : {}),
+      ...(offRail !== null && { off_rail: offRail }),
       ...(meta.manufacturer ? { manufacturer: meta.manufacturer } : {}),
       ...(meta.model ? { model: meta.model } : {}),
       ...(meta.description ? { description: meta.description } : {}),

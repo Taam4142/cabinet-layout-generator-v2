@@ -100,12 +100,13 @@ Built in 13 steps, for admins only until the last one.
   (admins, RISK_REVIEW R6-46).
 - ✅ **Step 13, for everybody** — DONE (2027-01-01): the whole team chooses cabinets and uses all of the above, only admins change the list. In the user guide and the README, with a picture and a video (RISK_REVIEW R6-47). Released as v1.1.0.
 
-## Wire ducts and DIN rails in the BOM — IN PROGRESS (from 2027-01-02)
+## Wire ducts and DIN rails in the BOM — DONE (2027-01-02)
 - ✅ **Step 1, wire ducts** — DONE (2027-01-02): one line for each size with how many pieces of 2 m to buy, how to cut them (only in the window of the BOM), and the lengths on
   the plate (only on the screen). [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-50.
 - ✅ **Step 2, DIN rails** — DONE (2027-01-02): under the parts of each row, flat or upright, with a length that people can change; in all files and on the share link, and in the BOM in pieces
   of 1 m. A set that stands upright runs from top to bottom. [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-51.
-- **Step 3:** a part can say that it doesn't sit on a rail (a receptacle, a modem, a ground bar). The rail stops before it.
+- ✅ **Step 3, parts that don't sit on a rail** — DONE (2027-01-02): a tick box at each part; the rail stops before it and follows it. [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-52.
+  **To do by the engineer:** run `supabase/schema.sql` once, then tick the receptacle, the modem and the PoE switch (docs/PHASE2_SETUP.md).
 
 ## Backlog (deferred, in rough priority order)
 

@@ -70,4 +70,14 @@ describe("how deep a part is", () => {
     await updateLibraryItem("deep", { depth_mm: null });
     expect(db.tables.library_items[1].depth_mm).toBeNull();
   });
+
+  it("whether it sits on a DIN rail: what nobody said is not there, also not in a database that has no place for it", async () => {
+    db.reset({ library_items: [{ ...row, off_rail: true }, { ...row, lib_key: "a", off_rail: null }, { ...row, lib_key: "b", off_rail: false }, { ...row, lib_key: "c" }] });
+    const all = (await listLibraryItems())!;
+    expect([all.psu, all.a, all.b, all.c].map((i) => ("off_rail" in i ? i.off_rail : "-"))).toEqual([true, "-", false, "-"]);
+    db.reset({ library_items: [] });
+    await addLibraryItem(part, "anna");
+    await addLibraryItem({ ...part, lib_key: "rcp", off_rail: true }, "anna");
+    expect(db.tables.library_items.map((r) => ["off_rail" in r, r.off_rail])).toEqual([[false, undefined], [true, true]]);
+  });
 });

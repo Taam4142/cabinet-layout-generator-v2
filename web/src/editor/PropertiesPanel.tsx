@@ -18,7 +18,7 @@ import {
   setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
-import { addRails, fitRail, railsGoAlong, rowsWithoutRail } from "../model/rails";
+import { addRails, fitRail, offByCategory, railsGoAlong, rowsWithoutRail, sitsOnRail } from "../model/rails";
 import { isUpright } from "../model/railShape";
 import type { Selection } from "./FabricStage";
 import type { PartFields } from "../store/libraryStore";
@@ -150,7 +150,7 @@ export default function PropertiesPanel({
           {(() => {
             const it = library[selEl.lib_key];
             if (!it) return null;
-            if (it.source === "rect" && it.custom) return <CustomPartFields item={it} editPart={editPart} />;
+            if (it.source === "rect" && it.custom) return <CustomPartFields item={it} editPart={editPart} onOffRail={(off) => savePart(selEl.lib_key, { off_rail: off })} />;
             return <Row label="Library"><span className="ro">{it.name}</span></Row>;
           })()}
           <Field label="Tag" value={selEl.tag} onChange={(v) => patchEl(selEl.id, { tag: v })} />
@@ -204,7 +204,7 @@ export default function PropertiesPanel({
           <Num label="X (mm)" value={selRail.x_mm} onChange={(v, again) => patchRail(selRail.id, { x_mm: v }, again)} />
           <Num label="Y (mm)" value={selRail.y_mm} onChange={(v, again) => patchRail(selRail.id, { y_mm: v }, again)} />
           <Num label="Length (mm)" above={0} value={selRail.length_mm} onChange={(v, again) => patchRail(selRail.id, { length_mm: v }, again)} />
-          <p className="muted small">Drag its ends, or type how long it is. With Align on, an end stops 3 mm before a duct and 10 mm before a part.</p>
+          <p className="muted small">Drag its ends, or type how long it is. With Align on, an end stops 3 mm before a duct and 10 mm before a part. Is there something that doesn't sit on a rail? Say it at that part, and the rail stops there by itself.</p>
           <div className="panel-actions">
             <button type="button" disabled={railFits === model} onClick={() => set(railFits)}
               title={railFits === model ? "It goes from duct to duct already" : "From duct to duct again"}>Fit {isUpright(selRail.rot_deg) ? "height" : "width"}</button>
@@ -345,6 +345,12 @@ function PartFieldset({ item, bom, shared, isAdmin, onChange }:
       <Row label="Rail offset (mm)">
         <NumberInput step={0.5} lazy value={item.rail_offset_mm ?? item.height_mm / 2} aria-label="Rail offset (mm)" onCommit={(v) => onChange({ rail_offset_mm: v })} />
       </Row>
+      {bom && !(item.source === "rect" && item.custom) && ( // a custom part has it among its own fields
+        <Row label="Not on a DIN rail">
+          <input type="checkbox" aria-label="Not on a DIN rail" title="For what is screwed onto the plate, a receptacle for example. The rail of its row stops 10 mm before it"
+            checked={!sitsOnRail(item)} onChange={(e) => onChange({ off_rail: e.target.checked === offByCategory(item.band) ? null : e.target.checked })} />
+        </Row>
+      )}
       {bom && (
         <>
           <p className="bom-fields-head">BOM details <span>(shown in the Bill of Materials)</span></p>
