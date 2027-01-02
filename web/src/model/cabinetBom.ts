@@ -22,7 +22,7 @@ const TEXTS: readonly BomField[] = ["description", "manufacturer", "model"];
 const ALL: readonly BomField[] = ["item_no", ...TEXTS];
 
 /** What a line is about, to find the same thing in a line that somebody typed by hand. */
-export type Kind = "cabinet" | CoverKind | "hmi" | "plate" | "lamp" | "meter" | "selector" | "button" | "handle" | "key" | "light" | "switch" | "duct";
+export type Kind = "cabinet" | CoverKind | "hmi" | "plate" | "lamp" | "meter" | "selector" | "button" | "handle" | "key" | "light" | "switch" | "duct" | "rail";
 
 interface Line {
   /** Says what it is: whatever somebody typed for red lamps belongs to red lamps, also when there are none for a moment. */
@@ -190,13 +190,15 @@ const WORDS: Record<Kind, RegExp> = {
   fan: /\bfans?(\b|\d)/i, filter: /\bfilters?\b/i, hmi: /\bhmi(\b|\d)|\btouch ?(screen|panel)|\boperator panel/i, plate: /\bname ?-?plates?\b/i,
   lamp: /\b(pilot|signal|indicat\w+) (lamp|light)s?\b/i, meter: /(^|[^\d\s])\s*\bmeter\b/i, selector: /\bselector/i, button: /\bpush ?-?buttons?\b/i,
   handle: /\bhandles?\b/i, key: /\bmaster ?-?key|\bkey ?-?lock/i, light: /\b(lamps?|lights?|flu?ou?rescent|led t\d)\b/i, switch: /\b(limit|micro|door) ?-?switch/i,
-  cabinet: /\b(cabinets?|enclosures?)\b/i, duct: /\b(ducts?|trunkings?|wire ?-?ways?)\b|วายดักท์|รางวาย/i,
+  cabinet: /\b(cabinets?|enclosures?)\b/i, duct: /\b(ducts?|trunkings?|wire ?-?ways?)\b|วายดักท์|รางวาย/i, rail: /\bdin ?-?rails?\b|ราง ?(din|ดิน)/i,
 };
+/** What sits on a rail has its name in the text, too: "DIN RAIL TERMINAL BLOCK", "END STOPPER FOR DIN RAIL". */
+const ON_A_RAIL = /\b(terminals?|blocks?|fuses?|holders?|stop(pers?)?|ends?|clamps?|labels?|markers?|connectors?|relays?|sockets?|supply|supplies|breakers?|mount(ed|ing)?|brackets?|adapt[eo]rs?|for|type)\b/i;
 const KINDS = Object.keys(WORDS) as Kind[];
 
 /** What a typed line is about. "CABINET LAMP" is a lamp and "PILOT LAMP" is not the lamp inside, so those two only count alone. */
 function kindsIn(text: string): Kind[] {
-  const found = KINDS.filter((k) => WORDS[k].test(text)).filter((k, _, all) => k !== "light" || !all.includes("lamp"));
+  const found = KINDS.filter((k) => WORDS[k].test(text)).filter((k, _, all) => (k !== "light" || !all.includes("lamp")) && (k !== "rail" || !ON_A_RAIL.test(text)));
   return found.length > 1 ? found.filter((k) => k !== "cabinet") : found;
 }
 /** "40 x 60" and "40 × 60" are the same size as "40X60". */

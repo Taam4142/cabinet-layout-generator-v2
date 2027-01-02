@@ -1227,3 +1227,16 @@ Until now everything about cabinets asked `openCabinets`, and that asked for an 
 - **Changed in old layouts:** the BOM has one line more for each size of duct. The drawing is the same.
 - **A duct longer than 2 m** counts as whole ones and a rest, and the window says that it needs a joint.
 - **Guard:** `cutting`, `stock`, `cabinetBom`, `bomWordsStore`, `cabinetDxf.example.json` (the DXF service builds it, too).
+
+## R6-51. DIN rails — ✅ DONE (2027-01-02)
+- **A DXF has no white behind the parts**, so a whole rail would shine through them. `railLines` in `model/rails.ts` works out what people see of it, and all drawings get these lines: canvas, SVG, paper and the DXF.
+  The service only draws them, as it does with the red boxes. If somebody moves a part in CAD, there is a hole in the rail.
+- **Rails that nobody asked for:** only the first part of an empty row brings one. An old layout changes when somebody presses a button, never by itself. A rail whose last part is dragged away or deleted
+  goes, too: else every part that is added with a click and then dragged to its row would leave a rail behind, and the BOM would order it.
+- **A rail that stays behind:** it belongs to its row in `rows.ts`, `marquee.ts` and `App.tsx` (arrow keys). Its ends follow the ducts in one place for every change, `railsKeepEnds` in the `set` of `App.tsx`.
+- **The last row often has no duct below it**, so a rail doesn't belong to a row of `detectRows` but to parts that share a line (30 mm).
+- **Not everything sits on a rail:** so far the app knows only the ground bar (by its category). Everything else people do by hand, until a part can say it (step 3).
+- **An old service leaves rails out without a word:** the web looks for the layer `DIN_RAIL` in the file. The service refuses more than 20,000 lines.
+- **Turned sets** ran from left to right, whatever their angle. Changed in `sets.ts` and `dxf_build.py`. Layouts with such a set look different now; it was wrong before.
+- **Guard:** `model/rails.test.ts`, `render/rails.test.ts`, `stock`, `dxfClient`, `test_build.py`, `test_in_cabinet.py`, `test_gate.py`.
+- **Not tested:** GstarCAD itself.

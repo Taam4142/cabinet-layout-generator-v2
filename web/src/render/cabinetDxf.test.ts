@@ -5,6 +5,7 @@ import type { InCabinet } from "../model/cabinetPanel";
 import { circle, rect, roundRect } from "../model/cabinetSymbols";
 import { newModel } from "../model/factory";
 import type { Cabinet, CabinetPictures, DoorPart, Library } from "../model/types";
+import { addRails } from "../model/rails";
 import { dxfRequest } from "../service/dxfClient";
 import { cabinetDxf, type CabinetDxf } from "./cabinetDxf";
 import { composeCabinetPages } from "./cabinetPages";
@@ -209,7 +210,8 @@ describe("the DXF of a panel in its cabinet", () => {
   });
 
   it("the service tests its DXF with this request, so both sides fit together", async () => {
-    const m = layout({ ...ALL, ...COVERS, parts: PARTS, lines: LINES, bom: { "limit switch": { manufacturer: "ผู้ผลิต", model: "SW-1" } } }), request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
+    const bare = layout({ ...ALL, ...COVERS, parts: PARTS, lines: LINES, bom: { "limit switch": { manufacturer: "ผู้ผลิต", model: "SW-1" } } });
+    const m = { ...bare, rails: addRails(bare, LIB).rails!.map((r, i) => ({ ...r, id: `r${i}` })) }, request = dxfRequest(m, LIB, "1:1", cabinetDxf(m, LIB, GLASS));
     await expect(`${JSON.stringify(request, null, 1)}\n`).toMatchFileSnapshot("./cabinetDxf.example.json");
   });
 });

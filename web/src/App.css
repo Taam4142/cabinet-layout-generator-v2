@@ -357,6 +357,8 @@
 .stage-tabs .nut-key { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 2px 12px 2px 6px; font-size: 12px; line-height: 1.4; color: #374151; white-space: nowrap; }
 .stage-tabs .lengths { display: flex; align-items: center; gap: 6px; padding: 2px 12px; font-size: 12px; line-height: 1.4; color: #374151; white-space: nowrap; cursor: pointer; }
 .stage-tabs .lengths input { margin: 0; }
+.panel .no-rail { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; padding: 7px 10px; border: 1px solid #b9cffb; border-radius: 6px; background: #f5f8ff; font-size: 12px; line-height: 1.4; }
+.panel .no-rail button { flex: none; }
 .nut-key circle { fill: none; stroke: #6b7280; stroke-width: 1.2px; stroke-dasharray: 2.5 2; }
 .stage-tabs .show { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; color: #444; } /* without room it is a second line */
 .stage-tabs .seg button { font-size: 12px; padding: 4px 10px; }

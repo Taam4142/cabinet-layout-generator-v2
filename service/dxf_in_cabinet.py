@@ -8,15 +8,13 @@ blocks finds every part once, in the drawing of the panel.
 """
 from __future__ import annotations
 
-import math
-import re
 from contextlib import contextmanager
 from typing import Any, Iterator
 
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
-from dxf_build import ARIAL_CAP_PER_EM, GREY, MONO, DxfAssembler
+from dxf_build import ARIAL_CAP_PER_EM, GREY, MONO, RAIL, DxfAssembler
 
 BLOCKS = {"front": "CABINET_FRONT", "door2": "CABINET_INNER", "inner": "CABINET_PLATE", "left": "CABINET_SIDE", "right": "CABINET_SIDE"}
 BOTH_SIDES = {"left": "CABINET_LEFT", "right": "CABINET_RIGHT"}  # when a drawing has two of them
@@ -24,14 +22,15 @@ CABINET, NUTS = "CABINET", "NUTS"
 # what is on the doors, and the fans and filters. web/src/service/dxfClient.ts looks for these names: a service from before leaves them out
 DOOR, SIDE = "DOOR_PARTS", "SIDE_PARTS"
 # How thick lines are on paper (1/100 mm), about as in the PDF: a side has thousands of them. For what has no other word.
-THIN = {CABINET: 13, NUTS: 13, DOOR: 13, SIDE: 13, "PLATE": 18, "DUCT": 9, "EQUIP": 9, "TEXT": 13}
+THIN = {CABINET: 13, NUTS: 13, DOOR: 13, SIDE: 13, "PLATE": 18, "DUCT": 9, RAIL: 9, "EQUIP": 9, "TEXT": 13}
 PAPER_W, PAPER_H = 420.0, 297.0
 
 
 class InCabinet(DxfAssembler):
     def __init__(self, model: dict[str, Any], library: dict[str, Any], cabinet: dict[str, Any],
-                 bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
-        super().__init__(model, library, 1.0, bom, marks)
+                 bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None,
+                 rails: str | None = None, beside: list[str] | None = None):
+        super().__init__(model, library, 1.0, bom, marks, rails, beside)
         self.cabinet = cabinet
         panel = cabinet["panel"]
         self.size, self.dash, self.note = float(panel["size"]), float(panel["dash"]), str(panel["note"])
@@ -65,42 +64,6 @@ class InCabinet(DxfAssembler):
     def _insert(self, name: str, x: float, y: float, height: float, layer: str) -> None:
         """The block with its top left corner at (x, y)."""
         self.msp.add_blockref(name, self._to_dxf(x, y + height), dxfattribs={"layer": layer})
-
-    def _lines(self, lines: str, layer: str) -> None:
-        """Lines as the web keeps them (dxf_cabinet.py writes them), as what they are in CAD: a line, a circle or a polyline."""
-        if not re.fullmatch(r"[MLAZ\d\s.-]*", lines):
-            raise ValueError("lines that nobody can read")
-        attribs = {"layer": layer}
-        for one in re.findall(r"M[^M]+", lines):
-            words = re.findall(r"[MLAZ]|-?[\d.]+", one)
-            points: list[list[float]] = []  # x, y, and how much the line bends from there (DXF: "bulge")
-            radii: list[float] = []
-            closed, i = False, 0
-            while i < len(words):
-                if words[i] == "Z":
-                    closed, i = True, i + 1
-                    continue
-                bend = words[i] == "A"  # A radius radius 0 0 clockwise x y
-                r, clockwise = (float(words[i + 1]), words[i + 5] == "1") if bend else (0.0, False)
-                i += 6 if bend else 1
-                x, y = self._to_dxf(float(words[i]), float(words[i + 1]))
-                i += 2
-                if points:
-                    far = math.dist(points[-1][:2], (x, y))
-                    if not far:
-                        continue
-                    points[-1][2] = math.tan(math.asin(min(1.0, far / (2 * r))) / 2) * (-1 if clockwise else 1) if r else 0.0
-                    radii.append(r)
-                points.append([x, y, 0.0])
-            if closed and len(points) > 2 and points[0][:2] == points[-1][:2]:
-                points.pop()
-            r, middle = radii[0] if radii else 0.0, (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points))
-            if closed and r and radii == [r] * 4 and all(abs(math.dist(p[:2], middle) - r) < 0.02 for p in points):
-                self.msp.add_circle(middle, r, dxfattribs=attribs)  # four quarters: the web has no other circles
-            elif len(points) == 2 and not points[0][2] and not closed:
-                self.msp.add_line(points[0][:2], points[1][:2], dxfattribs=attribs)
-            elif len(points) > 1:
-                self.msp.add_lwpolyline(points, format="xyb", close=closed, dxfattribs=attribs)
 
     def _words(self, t: dict[str, Any]) -> None:
         self._text(str(t["text"]), float(t["x"]), float(t["y"]), float(t["em"]) * ARIAL_CAP_PER_EM, float(t.get("turn") or 0),
@@ -174,5 +137,6 @@ class InCabinet(DxfAssembler):
 
 
 def assemble(model: dict[str, Any], library: dict[str, Any], cabinet: dict[str, Any],
-             bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
-    return InCabinet(model, library, cabinet, bom, marks).build()
+             bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None,
+             rails: str | None = None, beside: list[str] | None = None):
+    return InCabinet(model, library, cabinet, bom, marks, rails, beside).build()

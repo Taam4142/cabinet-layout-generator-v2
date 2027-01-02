@@ -13,12 +13,12 @@
  *  - zoom buttons/Fit  → driven by the `zoom` / `fitNonce` props from App
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, Circle, Rect, Textbox, FabricText, Line, type FabricObject } from "fabric";
+import { Canvas, Circle, Rect, Textbox, FabricText, Line, Path, type FabricObject } from "fabric";
 import { ductLength, ductText } from "../model/places";
 import type { LayoutModel, Library } from "../model/types";
 import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { rotatedFootprint } from "../model/geometry";
-import { anchorHost, ductDimsFromBox, type EntityKind } from "../model/edit";
+import { anchorHost, ductDimsFromBox, moveEntity, type EntityKind } from "../model/edit";
 import { stepTag } from "../model/tags";
 import { groupLayout } from "../model/sets";
 import { hintFor, type Hint } from "../model/hint";
@@ -26,11 +26,13 @@ import { marks } from "../model/marks";
 import { marqueeSelect } from "../model/marquee";
 import { computeSnap } from "../model/align";
 import { snapDuct } from "../model/ductsnap";
+import { railHasParts, railLength, railLines, snapToRail, tagsBeside } from "../model/rails";
+import { isUpright, railBox, railsIn } from "../model/railShape";
 import { rowDims, detectRows, DIM_TEXT_MM } from "../model/rows";
 import { plateDims } from "../model/plateDims";
 import {
   contentHeight, contentLeft, contentWidth, fitFontSize, noteFontMm, tagFontMm, unconfirmedNote,
-  LABEL_FONT_MM, MARK_STYLE, NOTE_AT_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, VERTICAL_TEXT_DEG,
+  besideTagMm, LABEL_FONT_MM, MARK_STYLE, NOTE_AT_MM, TAG_GAP_MM, UNCONFIRMED_DASH_MM, VERTICAL_TEXT_DEG,
 } from "../render/toSvg";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { nutsBehind } from "../model/cabinetPanel";
@@ -68,13 +70,15 @@ interface Props {
   onZoomChange: (zoom: number) => void;
   /** Duct resized by dragging an edge: new top-left + new box size (mm). */
   onResizeDuct: (id: string, x_mm: number, y_mm: number, boxW: number, boxH: number) => void;
+  /** An end of a DIN rail was dragged: from here to there, along the rail (mm). */
+  onResizeRail: (id: string, from: number, to: number) => void;
   /** A library part dropped onto the canvas at (x_mm, y_mm). */
   onDropPart: (libKey: string, x_mm: number, y_mm: number) => void;
   /** Clicked a row dimension — open an inline editor at the cursor. */
   onEditRow: (index: number, clientX: number, clientY: number) => void;
-  /** The length of every duct stands on it: for checking, in no file. */
+  /** The length of every duct stands on it, and that of a DIN rail under its parts: for checking, in no file. */
   lengths: boolean;
-  /** Clicked the length of this duct. */
+  /** Clicked the length of this duct or rail. */
   onEditLength: (id: string, clientX: number, clientY: number) => void;
 }
 
@@ -92,7 +96,7 @@ interface Role {
   home?: { x: number; y: number };
   /** click opens the row height with this number */
   rowdim?: { index: number };
-  /** click opens the length of this duct */
+  /** click opens the length of this duct or rail */
   length?: { id: string };
   /** only for a moment: guide line while dragging, frame of a selection */
   brief?: "guide" | "selected";
@@ -119,7 +123,15 @@ class Nut extends Circle {
   }
 }
 
-/** The length of a duct, in a frame. */
+/** What people see of a DIN rail. Its lines are never thinner than those of the parts. */
+class RailLines extends Path {
+  override _renderStroke(ctx: CanvasRenderingContext2D): void {
+    this.strokeWidth = Math.max(0.3, OUTLINE_PX / (this.canvas?.getZoom() ?? 1));
+    super._renderStroke(ctx);
+  }
+}
+
+/** The length of a duct or a rail, in a frame. */
 class LengthTag extends FabricText {
   override _renderBackground(ctx: CanvasRenderingContext2D): void {
     const w = this.width + 0.5 * this.fontSize, h = 1.3 * this.fontSize;
@@ -285,18 +297,26 @@ export default function FabricStage(props: Props) {
           return;
         }
       }
-      if (ref.current.alignEnabled && meta?.kind === "element") {
-        const s = computeSnap(ref.current.model, ref.current.library, meta.id, t.left ?? 0, t.top ?? 0, detectRows(ref.current.model));
-        if (s) {
-          t.set({ left: s.x, top: s.y });
-          drawGuides(s.seamX, s.railY);
+      if (ref.current.alignEnabled && (meta?.kind === "element" || meta?.kind === "group")) {
+        const { model, library } = ref.current, now = moveEntity(model, meta.kind, meta.id, t.left + (meta.offX ?? 0), t.top + (meta.offY ?? 0));
+        const s = meta.kind === "element" ? computeSnap(model, library, meta.id, t.left, t.top, detectRows(model)) : null, rail = snapToRail(now, library, meta.id);
+        if (rail?.upright) {
+          t.set({ left: rail.x, top: rail.y });
+          drawGuides(rail.at, null);
+        } else if (rail || s) {
+          t.set({ left: s?.x ?? t.left, top: rail?.y ?? s?.y }); // a rail that is there wins over the middle of the row
+          drawGuides(s?.seamX ?? null, rail?.at ?? s?.railY ?? null);
         }
       }
     };
     canvas.on("object:moving", ({ target }) => { snap(target); follow(target); });
     // the text of a duct stays in its middle while the duct is made longer or wider
     canvas.on("object:scaling", ({ target: t }) => {
-      const id = role(t).data?.id, d = ref.current.model.ducts.find((o) => o.id === id);
+      const id = role(t).data?.id, d = ref.current.model.ducts.find((o) => o.id === id), rail = ref.current.model.rails?.find((o) => o.id === id);
+      if (rail) {
+        canvas.getObjects().find((o) => role(o).length?.id === id)?.set({ text: String(+(isUpright(rail.rot_deg) ? t.height * t.scaleY : t.width * t.scaleX).toFixed(1)) });
+        return;
+      }
       const text = canvas.getObjects().find((o) => role(o).of === id), number = canvas.getObjects().find((o) => role(o).length?.id === id);
       text?.set({ left: t.left + (t.width * t.scaleX) / 2, top: t.top + (t.height * t.scaleY) / 2 });
       if (!d || !number) return;
@@ -314,6 +334,9 @@ export default function FabricStage(props: Props) {
         const boxW = (t.width ?? 0) * (t.scaleX ?? 1);
         const boxH = (t.height ?? 0) * (t.scaleY ?? 1);
         ref.current.onResizeDuct(meta.id, +(t.left ?? 0).toFixed(2), +(t.top ?? 0).toFixed(2), boxW, boxH);
+      } else if (meta.kind === "rail" && scaled) {
+        const [from, long] = Math.abs(t.scaleY - 1) > 1e-4 ? [t.top, t.height * t.scaleY] : [t.left, t.width * t.scaleX];
+        ref.current.onResizeRail(meta.id, +from.toFixed(2), +(from + long).toFixed(2));
       } else {
         ref.current.onMove(meta.kind, meta.id,
           +((t.left ?? 0) + (meta.offX ?? 0)).toFixed(2),
@@ -568,6 +591,26 @@ export default function FabricStage(props: Props) {
       }
     }
 
+    // DIN rails: the parts hide them. Its ends can be dragged; the whole rail only when nothing is on it
+    for (const { id, path } of railLines(model, library)) {
+      add(new RailLines(path, { originX: "left", originY: "top", fill: null, stroke: "#4b5563", strokeWidth: 0.3, objectCaching: false, selectable: false, evented: false }), { of: id });
+    }
+    for (const r of railsIn(model)) {
+      const box = railBox(r), up = isUpright(r.rot_deg), fixed = railHasParts(model, library, r);
+      const rect = new Rect({
+        left: box.x, top: box.y, width: box.w, height: box.h, originX: "left", originY: "top", fill: "transparent", strokeWidth: 0,
+        hasControls: true, lockRotation: true, lockScalingFlip: true, lockMovementX: fixed, lockMovementY: fixed, hoverCursor: fixed ? "pointer" : "move",
+        borderColor: LENGTH_BLUE, cornerColor: LENGTH_BLUE, cornerSize: 9, transparentCorners: false,
+      });
+      rect.setControlsVisibility({ mtr: false, tl: false, tr: false, bl: false, br: false, ml: !up, mr: !up, mt: up, mb: up });
+      add(rect, { data: { id: r.id, kind: "rail" } });
+    }
+    const beside = tagsBeside(model, library);
+    /** A tag at the left of its part, where the next part is above it. */
+    const tagAtLeft = (text: string, x: number, y: number, h: number, cap: number) => new SmallText(text, {
+      fontSize: besideTagMm(h, cap), fontFamily: "Arial", fill: "#111", selectable: false, evented: false, originX: "right", originY: "center", left: x - TAG_GAP_MM, top: y + h / 2,
+    });
+
     for (const g of model.groups) {
       const item = library[g.lib_key];
       const layout = groupLayout(g, library);
@@ -590,7 +633,8 @@ export default function FabricStage(props: Props) {
         if (p.kind === "member" && g.tag_start) {
           const t = stepTag(g.tag_start, (p.index ?? 0) * g.tag_step);
           const th = Math.max(1.5, Math.min(capMm, (0.92 * p.w) / (Math.max(1, t.length) * 0.62)));
-          add(new SmallText(t, {
+          if (beside.has(g.id)) add(tagAtLeft(t, p.x_mm, p.y_mm, p.h, capMm), { of: g.id });
+          else add(new SmallText(t, {
             fontSize: th, fontFamily: "Arial", fill: "#111",
             selectable: false, evented: false,
             originX: "center", originY: "bottom",
@@ -618,6 +662,8 @@ export default function FabricStage(props: Props) {
           left: el.x_mm + f.w / 2, top: el.y_mm + f.h / 2,
           angle: el.rot_deg + VERTICAL_TEXT_DEG,
         }), { of: el.id });
+      } else if (el.tag && beside.has(el.id)) {
+        add(tagAtLeft(el.tag, el.x_mm, el.y_mm, f.h, tagFontMm(item.band)), { of: el.id });
       } else if (el.tag) {
         // small, centered, horizontal tag by category — shrink to fit if it'd overflow
         const cap = tagFontMm(item.band);
@@ -638,6 +684,20 @@ export default function FabricStage(props: Props) {
           left: el.x_mm + f.w / 2, top: el.y_mm + f.h / 2,
         }), { of: el.id });
       }
+    }
+
+    // how long the rails are, from end to end under their parts
+    if (lengths) for (const r of railsIn(model)) {
+      const { text, em, upright, across: a, from, to } = railLength(model, library, r), T = 5, blue = { stroke: LENGTH_BLUE, strokeWidth: 0.8, selectable: false, evented: false };
+      const line = (x1: number, y1: number, x2: number, y2: number) => add(new Line(upright ? [y1, x1, y2, x2] : [x1, y1, x2, y2], blue), { of: r.id });
+      line(from, a, to, a);
+      line(from, a - T, from, a + T);
+      line(to, a - T, to, a + T);
+      const mid = (from + to) / 2;
+      add(new LengthTag(text, {
+        left: upright ? a : mid, top: upright ? mid : a, originX: "center", originY: "center", angle: upright ? VERTICAL_TEXT_DEG : 0,
+        fontSize: em, fontFamily: "Arial", fontWeight: "bold", fill: LENGTH_BLUE, objectCaching: false, padding: 0.25 * em, selectable: false, hoverCursor: "pointer",
+      }), { of: r.id, length: { id: r.id } });
     }
 
     // stopper labels — selectable + draggable (drop -> offset from anchor)

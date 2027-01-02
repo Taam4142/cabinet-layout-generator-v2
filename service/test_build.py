@@ -169,6 +169,33 @@ start_cap_x = min(bbox.extents([c], fast=False).extmin.x for c in covers)
 assert start_cap_x < first_term_x, "start cap left of the members"
 print("OK: capped set — 2 cover blocks, rail-aligned, flanking the members")
 
+# what people see of a DIN rail comes from the web as lines; y is turned over like everything else
+_rail = "M63 122.5 L537 122.5 M112.5 137.5 L117.5 137.5 A2.5 2.5 0 0 1 117.5 142.5 L112.5 142.5 A2.5 2.5 0 0 1 112.5 137.5 Z"
+rdoc = dxf_build.assemble({**model, "rails": [{}]}, library, 1.0, rails=_rail)
+_line, = rdoc.modelspace().query('LINE[layer=="DIN_RAIL"]')
+assert abs(_line.dxf.start.y - (PLATE_H - 122.5)) < 1e-6 and (_line.dxf.start.x, _line.dxf.end.x) == (63, 537)
+_slot, = rdoc.modelspace().query('LWPOLYLINE[layer=="DIN_RAIL"]')
+_ext = bbox.extents([_slot], fast=False)
+assert _slot.closed and abs(_ext.size.x - 10) < 0.01 and abs(_ext.size.y - 5) < 0.01, f"a slot of 10 x 5 mm, not {_ext.size}"
+assert not rdoc.audit().errors and "DIN_RAIL" not in doc.layers, "and no layer without a rail"
+_small = dxf_build.assemble(model, library, 0.01, rails=_rail).modelspace()
+assert abs(_small.query('LINE[layer=="DIN_RAIL"]')[0].dxf.end.x - 5.37) < 1e-6, "1:100 too"
+_ext = bbox.extents(_small.query('LWPOLYLINE[layer=="DIN_RAIL"]'), fast=False)
+assert abs(_ext.size.x - 0.1) < 1e-4 and abs(_ext.size.y - 0.05) < 1e-4, f"its slots are round there, too: {_ext.size}"
+print("OK: DIN rails on a layer of their own, with slots")
+
+# a set that is turned by 90 or 270 stands upright: one piece below the other on one line, as in sets.test.ts, and its tags at the left
+_up_lib = {"term": {"source": "rect", "name": "T", "band": 4, "width_mm": 5, "height_mm": 50}, "cover": {"source": "rect", "name": "C", "width_mm": 2, "height_mm": 44, "rail_offset_mm": 20}}
+for _rot, _cap_x in ((90, 101), (270, 105)):
+    _set = {"id": "g", "lib_key": "term", "count": 3, "internal_gap_mm": 0.1, "x_mm": 100, "y_mm": 400, "rot_deg": _rot, "cap_start_key": "cover", "cap_end_key": "cover", "tag_start": "1"}
+    udoc = dxf_build.assemble({**model, "ducts": [], "elements": [], "labels": [], "groups": [_set]}, _up_lib, 1.0, beside=["g"])
+    _boxes = [bbox.extents([i], fast=False) for i in udoc.modelspace().query("INSERT")]
+    _got = [tuple(round(v, 2) for v in (b.extmin.x, PLATE_H - b.extmax.y, b.size.x, b.size.y)) for b in _boxes]
+    assert _got == [(_cap_x, 400, 44, 2), (100, 402.1, 50, 5), (100, 407.2, 50, 5), (100, 412.3, 50, 5), (_cap_x, 417.4, 44, 2)], _got
+    _tags = [(t.dxf.text, round(t.get_placement()[1].x, 2), round(PLATE_H - t.get_placement()[1].y, 2)) for t in udoc.modelspace().query("TEXT") if t.dxf.text in "123"]
+    assert _tags == [("1", 97.5, 404.6), ("2", 97.5, 409.7), ("3", 97.5, 414.8)], _tags
+print("OK: an upright set runs from top to bottom")
+
 # the two uploaded-part INSERTs must NOT overlap (rotated-anchor fix)
 plc = [e for e in all_inserts if e.dxf.name == "EQ_plc_sample"]
 boxes = []

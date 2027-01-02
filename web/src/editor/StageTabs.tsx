@@ -1,5 +1,5 @@
 /** The tabs above the drawing: the panel, and the cabinet around it. There it can show only one view, large. At the right is what the small
- *  dashed circles on the plate are, and on the panel a box to see how long the wire ducts are. */
+ *  dashed circles on the plate are, and on the panel a box to see how long the wire ducts and DIN rails are. */
 import { VIEW_NAME } from "../model/cabinet";
 import type { Cabinet } from "../model/types";
 import type { Show } from "../render/cabinetScreen";
@@ -38,7 +38,7 @@ export default function StageTabs({ tab, onTab, cabinet, show, onShow, lengths, 
         </span>
       )}
       {tab === "panel" && (
-        <label className="lengths" title="How long each wire duct is, for checking. Click a number to change it. The lengths are not in the files and not on the share link">
+        <label className="lengths" title="How long each wire duct and each DIN rail is, for checking. Click a number to change it. The lengths are not in the files and not on the share link">
           <input type="checkbox" checked={lengths} onChange={(e) => onLengths(e.target.checked)} /> Lengths
         </label>
       )}

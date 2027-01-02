@@ -13,6 +13,7 @@ import { drawable, ductDrawable, libItemSize } from "../model/resolve";
 import { ductText } from "../model/places";
 import { ARIAL_CAP_PER_EM as CAP } from "../model/sheet";
 import { marks } from "../model/marks";
+import { tagsBeside } from "../model/rails";
 import { groupLayout } from "../model/sets";
 import { stepTag, tagsOf } from "../model/tags";
 import { esc } from "../model/xml";
@@ -31,7 +32,7 @@ const CHAR_W = 0.62, AIR = 0.5;
 
 /** `end`: the first or last number of a strip; `box` is then that half of the strip. `named`: the part has its name
  *  in the middle (custom parts). */
-interface Tagged { text: string; key: string; box: Box; end?: "first" | "last"; named?: boolean }
+interface Tagged { text: string; key: string; box: Box; end?: "first" | "last"; named?: boolean }
 
 /** Marks above and below a letter (Thai) take no width. */
 const letters = (s: string): number => Math.max(1, s.replace(/\p{M}/gu, "").length);
@@ -43,7 +44,7 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
   const em = (paperMm: number) => paperMm / CAP / scale;
 
   // ---- what is on the plate: the tags to draw, and what they must keep clear of ----
-  const tagged: Tagged[] = [];
+  const tagged: Tagged[] = [], upright: Tagged[] = [], beside = tagsBeside(model, library); // upright: on an upright rail, the tags stand at the left
   const solid: Box[] = marks(model, library).map((m) => m.box); // parts and texts: never covered
   const ducts: Box[] = [];
 
@@ -59,14 +60,14 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
       continue;
     }
     solid.push(box);
-    if (el.tag) tagged.push({ text: el.tag, key: el.lib_key, box, named: item.source === "rect" && item.custom });
+    if (el.tag) (beside.has(el.id) ? upright : tagged).push({ text: el.tag, key: el.lib_key, box, named: item.source === "rect" && item.custom });
   }
   for (const g of model.groups) {
     const tags = tagsOf(g);
     for (const p of groupLayout(g, library)?.pieces ?? []) {
       const box = { x: p.x_mm, y: p.y_mm, w: p.w, h: p.h };
       solid.push(box);
-      if (p.kind === "member" && tags.length) tagged.push({ text: tags[p.index!], key: g.lib_key, box });
+      if (p.kind === "member" && tags.length) (beside.has(g.id) ? upright : tagged).push({ text: tags[p.index!], key: g.lib_key, box });
     }
   }
   for (const d of model.ducts) {
@@ -99,6 +100,12 @@ export function paperTags(model: LayoutModel, library: Library, scale: number): 
     const short = Math.min(...tags.map((t) => letters(t.text))) + 1;
     place(tags.filter((t) => letters(t.text) <= short));
     for (const t of tags) if (letters(t.text) > short) place([t]);
+  }
+  for (const t of stacks(upright, library)) {
+    const size = Math.min(em(TAG_MM), t.box.h / CAP), cap = CAP * size, long = letters(t.text) * CHAR_W * size, m = 0.12 * size, x = t.box.x - TAG_GAP_MM;
+    const y = t.end === "first" ? t.box.y : t.end === "last" ? t.box.y + t.box.h - cap : t.box.y + (t.box.h - cap) / 2;
+    grounds.push(`<rect x="${r3(x - long - m)}" y="${r3(y - m)}" width="${r3(long + 2 * m)}" height="${r3(cap + 2 * m)}" fill="#fff"/>`);
+    texts.push(text(t.text, x, y + cap, size, "end"));
   }
   return [...grounds, ...texts].join("");
 
@@ -176,6 +183,12 @@ function strips(tags: Tagged[], library: Library): Tagged[] {
   }
   close();
   return out;
+}
+
+/** The same for terminals that stand one below the other. */
+function stacks(tags: Tagged[], library: Library): Tagged[] {
+  const turned = ({ x, y, w, h }: Box): Box => ({ x: y, y: x, w: h, h: w });
+  return strips(tags.map((t) => ({ ...t, box: turned(t.box) })), library).map((t) => ({ ...t, box: turned(t.box) }));
 }
 
 /** One text. `centred`: y is its middle, otherwise the line it stands on. */

@@ -4,11 +4,13 @@
  * plate and lets you edit it; editing shifts the duct below (and everything below
  * it) so the other rows keep their size and the plate grows/shrinks at that row.
  */
-import type { LayoutModel, Duct, Library, Element } from "./types";
+import type { LayoutModel, Duct, Group, Library, LibItem, Element } from "./types";
 import { rotatedFootprint } from "./geometry";
 import { libItemSize } from "./resolve";
 import { railOffsetWithinFootprint } from "./align";
 import { groupLayout } from "./sets";
+import { onUprightRail } from "./rails";
+import { isUpright, railsOnLine } from "./railShape";
 
 /** Margin (mm) reserved outside the plate for the row-dimension stack. */
 export const ROW_DIM_MARGIN_MM = 90;
@@ -149,6 +151,7 @@ export function setRowHeight(
     }),
     elements: model.elements.map((e) => ({ ...e, y_mm: shift(e.y_mm) })),
     groups: model.groups.map((g) => ({ ...g, y_mm: shift(g.y_mm) })),
+    ...(model.rails && { rails: model.rails.map((r) => ({ ...r, y_mm: shift(r.y_mm) })) }),
     // labels are stored as offsets from their anchor, so they follow automatically
   };
 }
@@ -210,12 +213,15 @@ function rowEdges(model: LayoutModel): { leftEdge: number; rightLimit: number } 
   return { leftEdge, rightLimit };
 }
 
-/** Devices (elements + sets) whose centre falls in the row band, ordered left→right. */
+/** Of a set: its parts, and if it stands upright all of it. */
+const heightOf = (g: Group, item: LibItem, all: number): number => (isUpright(g.rot_deg) ? all : rotatedFootprint(libItemSize(item), g.rot_deg).h);
+
+/** Devices (elements + sets) whose centre falls in the row band, ordered left→right. Not those on an upright rail: they have a row of their own. */
 function rowDevices(model: LayoutModel, library: Library, row: Row): RowDev[] {
-  const out: RowDev[] = [];
+  const out: RowDev[] = [], upright = onUprightRail(model, library);
   const inBand = (y: number, h: number) => y + h / 2 >= row.topY && y + h / 2 <= row.bottomY;
   for (const e of model.elements) {
-    if (isPairFollower(e, library)) continue; // rides with its pair-mate, not its own slot
+    if (isPairFollower(e, library) || upright.has(e.id)) continue; // rides with its pair-mate, not its own slot
     const item = library[e.lib_key];
     if (!item) continue;
     const f = rotatedFootprint(libItemSize(item), e.rot_deg);
@@ -224,10 +230,9 @@ function rowDevices(model: LayoutModel, library: Library, row: Row): RowDev[] {
   for (const g of model.groups) {
     const item = library[g.lib_key];
     if (!item) continue;
-    const f = rotatedFootprint(libItemSize(item), g.rot_deg);
     const layout = groupLayout(g, library);
-    if (!layout) continue;
-    if (inBand(g.y_mm, f.h)) out.push({ id: g.id, w: layout.totalW, railOff: railOffsetWithinFootprint(item, g.rot_deg), clearance: model.defaults.clearance_equipment_to_duct_mm, gap: model.defaults.gap_between_equipment_mm, curX: g.x_mm });
+    if (!layout || upright.has(g.id)) continue;
+    if (inBand(g.y_mm, heightOf(g, item, layout.bbox.h))) out.push({ id: g.id, w: layout.totalW, railOff: +(layout.railY - g.y_mm).toFixed(2), clearance: model.defaults.clearance_equipment_to_duct_mm, gap: model.defaults.gap_between_equipment_mm, curX: g.x_mm });
   }
   return out.sort((a, b) => a.curX - b.curX);
 }
@@ -291,7 +296,7 @@ export function packRow(model: LayoutModel, library: Library, rowIndex: number):
 
   return {
     model: {
-      ...model,
+      ...railsOnLine(model, row.topY, row.bottomY, rowCenter),
       elements: model.elements.map((e) => {
         if (e.id in nx) return { ...e, x_mm: nx[e.id], y_mm: ny[e.id] };
         const d = e.pair_id ? pairDelta[e.pair_id] : undefined;
@@ -318,9 +323,9 @@ export function centerRowDevices(model: LayoutModel, library: Library, rowIndex:
   };
 
   // new Y for each independent in-band element (skip pair-followers — they ride along)
-  const ny: Record<string, number> = {};
+  const ny: Record<string, number> = {}, upright = onUprightRail(model, library);
   for (const e of model.elements) {
-    if (isPairFollower(e, library)) continue;
+    if (isPairFollower(e, library) || upright.has(e.id)) continue;
     const item = library[e.lib_key];
     if (!item) continue;
     const f = rotatedFootprint(libItemSize(item), e.rot_deg);
@@ -333,17 +338,16 @@ export function centerRowDevices(model: LayoutModel, library: Library, rowIndex:
   }
 
   return {
-    ...model,
+    ...railsOnLine(model, row.topY, row.bottomY, rowCenter),
     elements: model.elements.map((e) => {
       if (e.id in ny) return { ...e, y_mm: ny[e.id] };
       const dy = e.pair_id ? pairDy[e.pair_id] : undefined;
       return dy !== undefined ? { ...e, y_mm: +(e.y_mm + dy).toFixed(2) } : e;
     }),
     groups: model.groups.map((g) => {
-      const item = library[g.lib_key];
-      if (!item) return g;
-      const f = rotatedFootprint(libItemSize(item), g.rot_deg);
-      return inBand(g.y_mm, f.h) ? { ...g, y_mm: +(rowCenter - railOffsetWithinFootprint(item, g.rot_deg)).toFixed(2) } : g;
+      const item = library[g.lib_key], run = groupLayout(g, library);
+      if (!item || !run || upright.has(g.id)) return g;
+      return inBand(g.y_mm, heightOf(g, item, run.bbox.h)) ? { ...g, y_mm: +(rowCenter - (run.railY - g.y_mm)).toFixed(2) } : g;
     }),
   };
 }

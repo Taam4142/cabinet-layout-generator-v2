@@ -9,6 +9,7 @@ import { placedBoxes } from "./overlap";
 import { detectRows, type Row } from "./rows";
 import { railOffsetWithinFootprint } from "./align";
 import { drawable, libItemSize } from "./resolve";
+import { isUpright, lineOf, railsIn } from "./railShape";
 import { groupLayout } from "./sets";
 
 interface NewThing {
@@ -80,7 +81,8 @@ function freeSpot(model: LayoutModel, library: Library, part: NewThing, near: st
   for (const row of [...detectRows(model)].sort((a, b) => rank(a) - rank(b) || a.index - b.index)) {
     const there = inRow(row).sort((a, b) => b.box.x - a.box.x); // the last one first
     const before = anchor && there.includes(anchor) ? anchor : there.find((d) => d.band === part.band) ?? there[0];
-    for (const railY of [...(before ? [before.railY] : []), (row.topY + row.bottomY) / 2]) {
+    const rail = railsIn(model).find((r) => !isUpright(r.rot_deg) && lineOf(r).at > row.topY && lineOf(r).at < row.bottomY); // it is there already: on it
+    for (const railY of [...(rail ? [lineOf(rail).at] : []), ...(before ? [before.railY] : []), (row.topY + row.bottomY) / 2]) {
       const y = railY - part.rail;
       const spot = y >= row.topY && y + part.h <= row.bottomY ? onLine(y, before && before.box.x + before.box.w) : null;
       if (spot) return spot;

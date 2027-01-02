@@ -10,7 +10,8 @@ import type { LayoutModel, LibItem, Library } from "./types";
 import type { Box } from "./geometry";
 import type { EntityKind } from "./edit";
 import { setTags } from "./tags";
-import { countDrawable, drawable, ductDrawable } from "./resolve";
+import { RAIL_MM } from "./railShape";
+import { countDrawable, drawable, ductDrawable, railDrawable } from "./resolve";
 import { groupLayout } from "./sets";
 
 export const MARK_MM = 40;
@@ -65,14 +66,16 @@ export function marks(model: LayoutModel, library: Library): Mark[] {
         : [setTags(g), "SET OF", `${g.count} PARTS`]);
       continue;
     }
-    const y = run.railY - MARK_MM / 2;
-    for (const [key, name, x] of [
-      [g.cap_start_key, "START CAP", run.bbox.x - MARK_MM],
-      [g.cap_end_key, "END CAP", run.bbox.x + run.bbox.w],
+    const { railX, railY, bbox: b } = run, at = (before: boolean): [number, number] => (railX === null
+      ? [before ? b.x - MARK_MM : b.x + b.w, railY - MARK_MM / 2] : [railX - MARK_MM / 2, before ? b.y - MARK_MM : b.y + b.h]);
+    for (const [key, name, [x, y]] of [
+      [g.cap_start_key, "START CAP", at(true)],
+      [g.cap_end_key, "END CAP", at(false)],
     ] as const) if (key && !drawable(library[key])) add("group", g.id, x, y, [name, problem(key)], false);
   }
   for (const d of model.ducts) {
     if (!ductDrawable(d)) add("duct", d.id, d.x_mm, d.y_mm, ["WIRE DUCT", size(d.length_mm, d.width_mm)]);
   }
+  for (const r of model.rails ?? []) if (!railDrawable(r)) add("rail", r.id, r.x_mm, r.y_mm, ["DIN RAIL", size(r.length_mm, RAIL_MM)]);
   return out;
 }

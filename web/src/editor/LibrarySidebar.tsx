@@ -39,6 +39,7 @@ interface Props {
   onEditPart: (libKey: string) => void;
   onDeletePart: (libKey: string) => void;
   onAddDuct: (orientation: "horizontal" | "vertical") => void;
+  onAddRail: (upright: boolean) => void;
   onAddCustomPart: () => void;
   onAddSet: (spec: SetSpec) => void;
   /** Another tab is open: what people can add there. null = the panel is open. */
@@ -48,7 +49,7 @@ interface Props {
 export default function LibrarySidebar({
   library, sharedState, onRetryShared, upload, svc,
   onUpload, onCloseProblems,
-  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddCustomPart, onAddSet, other,
+  onAddPart, onEditPart, onDeletePart, onAddDuct, onAddRail, onAddCustomPart, onAddSet, other,
 }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -131,6 +132,8 @@ export default function LibrarySidebar({
         <div className="band-name">Objects</div>
         <button type="button" className="lib-item" onClick={() => onAddDuct("horizontal")}>+ Wire duct (row)</button>
         <button type="button" className="lib-item" onClick={() => onAddDuct("vertical")}>+ Wire duct (vertical)</button>
+        <button type="button" className="lib-item" title="Under the selected part, or in the next row that has none. The first part of a row brings its rail by itself" onClick={() => onAddRail(false)}>+ DIN rail (row)</button>
+        <button type="button" className="lib-item" title="An upright rail. Turn parts by 90° and drag them onto it" onClick={() => onAddRail(true)}>+ DIN rail (vertical)</button>
         <button type="button" className="lib-item" title="A blank device you size and name yourself (for parts without a CAD file)" onClick={onAddCustomPart}>+ Custom part</button>
       </div>
 

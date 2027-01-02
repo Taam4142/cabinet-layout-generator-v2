@@ -10,6 +10,20 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — DIN rails
+- **A rail under the parts of each row**, with its slots, as on a shop drawing. The parts hide it. On the screen, in PDF, PNG, SVG and DXF (layer `DIN_RAIL`), in the cabinet, and on the share link.
+- **It comes by itself:** the first part of a row brings its rail, from duct to duct with 3 mm free at both ends, and the last one takes it away. It stops before a ground bar. Old layouts stay as they
+  are until you press **Add them** (on the right, or in the BOM window).
+- **Its length:** drag an end, type it on the right, or tick **Lengths** and click the number. An end stops 3 mm before a duct and 10 mm before a part. The lengths are in no file and not on the share link.
+- **It moves with its row:** row height, Pack, Centre, Select row. An end at a duct stays at that duct when the duct moves, also with another plate size and with the button for fans.
+- **Upright rails:** **+ DIN rail (vertical)**. Turned parts close up on it, one below the other, and their tags stand at the left.
+- **In the BOM:** how many rails of 1 m to buy (35 × 7.5 mm, aluminum), cut like the ducts.
+- The list of mistakes says when a part stands only partly on its rail, or when a rail and a duct are in each other's way.
+
+### Changed
+- **A set that is turned by 90° stands upright now**, one part below the other. Before, its parts lay in one long line, end to end.
+- With Align on, a set that you drag goes to the middle of a rail, too.
+
 ### Added — wire ducts in the BOM
 - **One line for each size of wire duct**, at the end of the panel, in all files: PDF, Excel, CSV, the BOM tab of the DXF, and on the share link. Old layouts have it at once.
 - **How many to buy:** ducts are sold in 2 m. The app looks for the best way to cut, and no piece is made of two short ones. In each duct 20 mm stay free with two

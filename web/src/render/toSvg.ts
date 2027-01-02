@@ -20,6 +20,7 @@ import { dimSize, plateDims, PLATE_DIMS_BELOW_MM, PLATE_DIMS_LEFT_MM } from "../
 import { stepTag } from "../model/tags";
 import { ductText } from "../model/places";
 import { esc } from "../model/xml";
+import { railLines, tagsBeside } from "../model/rails";
 import { groupLayout } from "../model/sets";
 import { sizeUnconfirmed, unconfirmedKeys } from "../model/confirm";
 import { ARIAL_CAP_PER_EM } from "../model/sheet";
@@ -166,9 +167,16 @@ function partTag(text: string, px: number, py: number, fw: number, capMm: number
   return `<text x="${cx}" y="${py - TAG_GAP_MM}" font-size="${h}" text-anchor="middle">${esc(text)}</text>`;
 }
 
+/** Above a part that stands on an upright rail is the next one: its tag stands at its left, as high as the part allows. MUST match dxf_build.py. */
+export const besideTagMm = (fh: number, capMm: number): number => Math.max(1.5, Math.min(capMm, 0.8 * fh));
+function tagBeside(text: string, px: number, py: number, fh: number, capMm: number): string {
+  const h = besideTagMm(fh, capMm);
+  return `<text x="${px - TAG_GAP_MM}" y="${centredBaseline(py + fh / 2, h)}" font-size="${h}" text-anchor="end">${esc(text)}</text>`;
+}
+
 type Placed = Pick<Element, "id" | "lib_key" | "tag" | "x_mm" | "y_mm" | "rot_deg">;
 
-function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: boolean, pen: Pen, long: Pen): string {
+function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: boolean, pen: Pen, long: Pen, beside = false): string {
   const item = library[el.lib_key];
   if (!drawable(item)) return ""; // a red mark takes its place
   const size = libItemSize(item);
@@ -185,7 +193,7 @@ function renderElement(el: Placed, library: Library, stampArt: StampArt, tags: b
   // the real uploaded linework over the footprint rect (monochrome-plot style)
   const art = stampArt(item, el.x_mm, el.y_mm, el.rot_deg, f.w, f.h);
   // tag above the part ("in plain sight"), small + centered by category
-  const label = tags && el.tag ? partTag(el.tag, el.x_mm, el.y_mm, f.w, tagFontMm(item.band)) : "";
+  const label = tags && el.tag ? (beside ? tagBeside(el.tag, el.x_mm, el.y_mm, f.h, tagFontMm(item.band)) : partTag(el.tag, el.x_mm, el.y_mm, f.w, tagFontMm(item.band))) : "";
   // custom/generic placeholder: model/part-no centered inside, auto-fit to the box
   const center = item.source === "rect" && item.custom && item.name
     ? tagText(item.name, el.x_mm + f.w / 2, el.y_mm + f.h / 2, 0, fitFontSize(item.name, f.w, f.h))
@@ -275,6 +283,12 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
     parts.push(`</g>`);
   }
 
+  // DIN rails: on top of the ducts, and the parts hide them. Only what people see of a rail is drawn (rails.ts)
+  for (const { id, path } of railLines(model, library)) {
+    parts.push(`<g data-id="${esc(id)}" data-layer="RAIL"><path d="${path}" fill="none" stroke="#222" stroke-width="${pen(0.3)}"/></g>`);
+  }
+  const beside = tags ? tagsBeside(model, library) : new Set<string>();
+
   // groups (sets) — caps + members laid out by groupLayout (single source)
   for (const g of model.groups) {
     const item = library[g.lib_key];
@@ -287,14 +301,15 @@ export function renderPlateBody(model: LayoutModel, library: Library, { tags = t
       parts.push(pd.stamp(library[p.lib_key], p.x_mm, p.y_mm, g.rot_deg, p.w, p.h));
       // auto-number each member in place (caps stay untagged)
       if (tags && p.kind === "member" && g.tag_start) {
-        parts.push(partTag(stepTag(g.tag_start, (p.index ?? 0) * g.tag_step), p.x_mm, p.y_mm, p.w, tagFontMm(item.band)));
+        const tag = stepTag(g.tag_start, (p.index ?? 0) * g.tag_step), cap = tagFontMm(item.band);
+        parts.push(beside.has(g.id) ? tagBeside(tag, p.x_mm, p.y_mm, p.h, cap) : partTag(tag, p.x_mm, p.y_mm, p.w, cap));
       }
     }
     parts.push(`</g>`);
   }
 
   // elements
-  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags, pen, long));
+  for (const el of model.elements) parts.push(renderElement(el, library, pd.stamp, tags, pen, long, beside.has(el.id)));
 
   // labels (stopper labels)
   for (const l of model.labels) {
