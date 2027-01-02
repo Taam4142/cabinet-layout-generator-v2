@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deleteEntity, moveEntity } from "./edit";
 import { newModel } from "./factory";
 import { selectRow, marqueeSelect } from "./marquee";
-import { addRail, addRails, dragRailEnds, fitRail, railIssues, railLines, railsGoAlong, railsKeepEnds, rowsWithoutRail, snapToRail, tagsBeside } from "./rails";
+import { addRail, addRails, dragRailEnds, fitRail, railIssues, railLines, railsGoAlong, railsKeepEnds, railsWithParts, rowsWithoutRail, sitsOnRail, snapToRail, tagsBeside } from "./rails";
 import { centerRowDevices, packRow, setRowHeight } from "./rows";
 import { groupLayout } from "./sets";
 import { resizePlate, resizePlateWithDucts } from "./plate";
@@ -42,11 +42,11 @@ describe("where a rail goes", () => {
     expect(shape(addRails(plate([at("K1", "relay", 70, 600)], { ducts: [] }), LIB))).toEqual(["10 622.5 580 0"]);
   });
 
-  it("stops before a ground bar at the end of the row, not for one in the middle, and a ground bar alone needs none", () => {
+  it("stops before a ground bar at the end of the row, is two rails with one in the middle, and a ground bar alone needs none", () => {
     const bar = (x: number) => at("PE", "ground", x, 630);
     expect(shape(addRails(plate([at("K1", "relay", 70, 600), bar(400)]), LIB))).toEqual(["63 622.5 327 0"]); // 10 mm before 400
     expect(shape(addRails(plate([at("K1", "relay", 300, 600), bar(70)]), LIB))).toEqual(["180 622.5 357 0"]);
-    expect(shape(addRails(plate([at("K1", "relay", 70, 600), bar(200), at("K2", "relay", 400, 600)]), LIB))).toEqual(["63 622.5 474 0"]);
+    expect(shape(addRails(plate([at("K1", "relay", 70, 600), bar(200), at("K2", "relay", 400, 600)]), LIB))).toEqual(["63 622.5 127 0", "310 622.5 227 0"]);
     expect(rowsWithoutRail(plate([bar(70)]), LIB)).toBe(0);
   });
 
@@ -120,18 +120,18 @@ describe("rails move with their row and keep their ends at the ducts", () => {
 
   it("a wider plate, and a duct that moves", () => {
     const wide = resizePlateWithDucts(m, { width_mm: 700 })!;
-    expect(shape(railsKeepEnds(m, wide))).toEqual(["63 122.5 574 0", "63 362.5 574 0"]);
+    expect(shape(railsKeepEnds(m, wide, LIB))).toEqual(["63 122.5 574 0", "63 362.5 574 0"]);
     const moved = { ...m, ducts: m.ducts.map((d) => (d.id === "R" ? { ...d, x_mm: 520 } : d)) };
-    expect(shape(railsKeepEnds(m, moved))).toEqual(["63 122.5 454 0", "63 362.5 454 0"]);
-    expect(railsKeepEnds(m, { ...m, elements: [] }).rails, "nothing about ducts").toBe(m.rails);
+    expect(shape(railsKeepEnds(m, moved, LIB))).toEqual(["63 122.5 454 0", "63 362.5 454 0"]);
+    expect(railsKeepEnds(m, { ...m, elements: [] }, LIB).rails, "nothing about ducts").toBe(m.rails);
   });
   it("an end that somebody put somewhere else stays there", () => {
     const short = { ...m, rails: [rail(63, 122.5, 300), rail(200, 362.5, 337, 0, "s")] }, moved = { ...short, ducts: short.ducts.map((d) => (d.id === "R" ? { ...d, x_mm: 520 } : d)) };
-    expect(shape(railsKeepEnds(short, moved))).toEqual(["63 122.5 300 0", "200 362.5 317 0"]);
+    expect(shape(railsKeepEnds(short, moved, LIB))).toEqual(["63 122.5 300 0", "200 362.5 317 0"]);
   });
   it("without ducts it follows the edge of the plate", () => {
     const bare = addRails(plate([TWO[0]], { ducts: [] }), LIB);
-    expect(shape(railsKeepEnds(bare, resizePlate(bare, { width_mm: 500 })))).toEqual(["10 122.5 480 0"]);
+    expect(shape(railsKeepEnds(bare, resizePlate(bare, { width_mm: 500 }), LIB))).toEqual(["10 122.5 480 0"]);
   });
 });
 
@@ -149,6 +149,55 @@ describe("its ends", () => {
     const short = dragRailEnds(m, LIB, id, { from: 63, to: 386 }, false);
     expect(shape(fitRail(short, LIB, id))).toEqual(["63 122.5 474 0"]);
     expect(fitRail(m, LIB, id)).toBe(m);
+  });
+});
+
+describe("parts that don't sit on a rail", () => {
+  const OFF: Library = { ...LIB, rcp: { lib_key: "rcp", source: "rect", name: "Receptacle", width_mm: 70, height_mm: 120, off_rail: true }, bar: { ...LIB.ground, lib_key: "bar", off_rail: false } };
+  const K = [at("K1", "relay", 70, 100), at("K2", "relay", 90.1, 100)], rcp = (x: number, y = 80) => at("RCP", "rcp", x, y);
+  const m = addRails(plate([...K, rcp(460)]), OFF);
+
+  it("the rail stops 10 mm before it; what somebody said counts more than the category", () => {
+    expect(shape(m)).toEqual(["63 122.5 387 0"]);
+    expect([sitsOnRail(OFF.rcp), sitsOnRail(OFF.ground), sitsOnRail(OFF.bar), sitsOnRail(OFF.relay)]).toEqual([false, false, true, true]);
+    expect(rowsWithoutRail(plate([rcp(460)]), OFF)).toBe(0);
+  });
+
+  it("is it moved, added or deleted, the end goes along", () => {
+    const then = (next: LayoutModel) => shape(railsKeepEnds(m, next, OFF));
+    expect(then(moveEntity(m, "element", "RCP", 400, 80))).toEqual(["63 122.5 327 0"]);
+    expect(then(moveEntity(m, "element", "RCP", 400, 600)), "in another row").toEqual(["63 122.5 474 0"]);
+    expect(then(deleteEntity(m, "element", "RCP"))).toEqual(["63 122.5 474 0"]);
+    const full = addRails(plate(K), OFF);
+    expect(shape(railsKeepEnds(full, { ...full, elements: [...K, rcp(460)] }, OFF))).toEqual(["63 122.5 387 0"]);
+    const mine = { ...full, rails: [rail(63, 122.5, 300)] };
+    expect(shape(railsKeepEnds(mine, { ...mine, elements: [...K, rcp(460)] }, OFF)), "an end that somebody chose").toEqual(["63 122.5 300 0"]);
+  });
+
+  it("in the middle: the rail stays, the list says it, and Fit makes two of it", () => {
+    const far = at("K3", "relay", 400, 100), one = addRails(plate([...K, far]), OFF), both = { ...one, elements: [...one.elements, rcp(200)] }, next = railsKeepEnds(one, both, OFF);
+    expect(shape(next)).toEqual(["63 122.5 474 0"]);
+    expect(railIssues(next, OFF).map((i) => [i.code, i.message])).toEqual([["RAIL_UNDER_PART", 'a DIN rail goes under "RCP", which doesn\'t sit on one. Select the rail and press "Fit"']]);
+    const two = fitRail(next, OFF, next.rails![0].id);
+    expect([shape(two), railIssues(two, OFF)]).toEqual([["63 122.5 127 0", "280 122.5 257 0"], []]);
+    expect(shape(railsKeepEnds(two, deleteEntity(two, "element", "RCP"), OFF)), "without it both stay as they are").toEqual(shape(two));
+  });
+
+  it("the first part behind it brings a rail of its own, but not in an old row that has none", () => {
+    const more = { ...m, elements: [...K, { ...rcp(200) }, at("K3", "relay", 400, 100)], rails: [rail(63, 122.5, 127)] };
+    expect(shape(railsGoAlong({ ...more, elements: more.elements.slice(0, 3) }, more, OFF, ["K3"]))).toEqual(["63 122.5 127 0", "280 122.5 257 0"]);
+    const old = { ...more, rails: undefined };
+    expect(railsGoAlong({ ...old, elements: old.elements.slice(0, 3) }, old, OFF, ["K3"])).toBe(old);
+  });
+
+  it("ticked later: the rail is shorter at once, and one whose only part it was is gone; unticked it is as before", () => {
+    const before = { ...OFF, rcp: { ...OFF.rcp, off_rail: undefined } }, full = addRails(plate([...K, rcp(460), at("RCP2", "rcp", 70, 320)]), before);
+    expect(shape(full)).toEqual(["63 122.5 474 0", "63 362.5 474 0"]);
+    const ticked = railsWithParts(full, before, OFF);
+    expect(shape(ticked)).toEqual(["63 122.5 387 0"]);
+    expect(shape(railsWithParts(ticked, OFF, before))).toEqual(["63 122.5 474 0"]);
+    const none = plate(K);
+    expect(railsWithParts(none, before, OFF)).toBe(none);
   });
 });
 

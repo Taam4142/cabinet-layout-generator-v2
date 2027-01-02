@@ -23,6 +23,8 @@ export interface LibraryRow {
   description: string | null;
   /** Not there = a database whose schema.sql is older. */
   depth_mm?: number | null;
+  /** The same. null = nobody said it: its category does. */
+  off_rail?: boolean | null;
 }
 
 /** One catalog DB row → a library item (also used for the share-link RPC payload). */
@@ -38,6 +40,7 @@ export function rowToItem(r: LibraryRow): DxfLibItem {
   if (r.model) item.model = r.model;
   if (r.description) item.description = r.description;
   if (r.depth_mm != null) item.depth_mm = r.depth_mm;
+  if (r.off_rail != null) item.off_rail = r.off_rail;
   return item;
 }
 
@@ -60,13 +63,14 @@ export async function addLibraryItem(item: DxfLibItem, userId: string): Promise<
     rail_offset_mm: item.rail_offset_mm ?? null, band: item.band ?? null,
     manufacturer: item.manufacturer ?? null, model: item.model ?? null, description: item.description ?? null,
     ...(item.depth_mm !== undefined && { depth_mm: item.depth_mm }),
+    ...(item.off_rail !== undefined && { off_rail: item.off_rail }),
     created_by: userId,
   });
   return !error;
 }
 
-/** What can be changed on a part; its size and drawing come from the DXF. `depth_mm`: null = not known any more. */
-export type PartFields = Partial<Pick<DxfLibItem, "name" | "band" | "manufacturer" | "model" | "description" | "rail_offset_mm">> & { depth_mm?: number | null };
+/** What can be changed on a part; its size and drawing come from the DXF. `depth_mm`: null = not known any more, `off_rail`: null = as its category says. */
+export type PartFields = Partial<Pick<DxfLibItem, "name" | "band" | "manufacturer" | "model" | "description" | "rail_offset_mm">> & { depth_mm?: number | null; off_rail?: boolean | null };
 
 /** Change a shared part, for everyone. Only an admin may (RLS); false = nothing was changed. */
 export async function updateLibraryItem(libKey: string, fields: PartFields): Promise<boolean> {

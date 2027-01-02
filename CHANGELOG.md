@@ -10,6 +10,12 @@ re-tagged here at the same commits so the whole story lives in one place._
 
 ## [Unreleased]
 
+### Added — parts that don't sit on a DIN rail
+- **A tick box at each part:** "Doesn't sit on a DIN rail", for a receptacle, a modem, a PoE switch. In the window of ✎, when you upload a part, and on the right. Ground bars have it already, by their category.
+- **The rail of the row stops 10 mm before such a part**, and its end goes along when you move, add or delete one. An end that you put somewhere else yourself stays there.
+- **In the middle of a row** the list says that the rail goes under the part. **Fit width** makes two rails of it, and the BOM counts both.
+- **Needs `supabase/schema.sql` once more** (docs/PHASE2_SETUP.md). Until then the tick can't be saved on shared parts.
+
 ### Added — DIN rails
 - **A rail under the parts of each row**, with its slots, as on a shop drawing. The parts hide it. On the screen, in PDF, PNG, SVG and DXF (layer `DIN_RAIL`), in the cabinet, and on the share link.
 - **It comes by itself:** the first part of a row brings its rail, from duct to duct with 3 mm free at both ends, and the last one takes it away. It stops before a ground bar. Old layouts stay as they

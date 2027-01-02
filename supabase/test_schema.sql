@@ -210,7 +210,7 @@ select t.ok((select count(*) from public.projects where owner = :'anna') = 1
 
 -- ═══ an admin ═══
 select t.be(:'boss') as x \gset
-select t.ok(t.changed('update public.library_items set name = ''Relay 24V'' where lib_key = ''up_2''') = 1
+select t.ok(t.changed('update public.library_items set name = ''Relay 24V'', off_rail = true where lib_key = ''up_2''') = 1
   and t.changed('delete from public.library_items where lib_key = ''up_2''') = 1, 'an admin changes and deletes shared parts');
 insert into public.allowed_emails (email) values ('stranger@example.com');
 select t.ok(exists (select 1 from public.profiles where id = :'stranger'), 'an admin puts somebody on the list: gets access');

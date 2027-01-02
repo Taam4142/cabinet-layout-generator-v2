@@ -16,6 +16,7 @@ import { DRAWN_IN, sizeIn, type Upload } from "./partFiles";
 import DepthField from "./DepthField";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
+import OffRailField from "./OffRailField";
 
 /** BOM part data captured at upload (all optional — blank stays "-" in the BOM). */
 export interface BomMeta {
@@ -32,6 +33,8 @@ export interface PartForm {
   railOffsetMm: number;
   /** null = not known */
   depthMm: number | null;
+  /** null = as its category says */
+  offRail: boolean | null;
   /** how many mm one unit of the drawing is */
   toMm: number;
 }
@@ -65,6 +68,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
   // rail datum: prefer the DXF origin (from the service); else default to the centre
   const railIn = (mm: number) => +((result.rail_offset_mm ?? result.height_mm / 2) * mm).toFixed(3);
   const [railOffset, setRailOffset] = useState<number>(railIn(1));
+  const [offRail, setOffRail] = useState<boolean | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -75,7 +79,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
     setProblem("");
     try {
       await onConfirm({
-        name: name.trim(), shared: canShare && shared, band, railOffsetMm: railOffset, depthMm: depth, toMm,
+        name: name.trim(), shared: canShare && shared, band, railOffsetMm: railOffset, depthMm: depth, offRail, toMm,
         meta: { manufacturer: manufacturer.trim(), model: model.trim(), description: description.trim() },
       });
     } catch (e) {
@@ -123,6 +127,7 @@ export default function UploadModal({ result, defaultName, position, waiting, li
           : "Default: the part's centre (the DXF 0,0 wasn't inside the outline). Set this to the rail line so devices align by the rail."}
       </p>
 
+      <OffRailField value={offRail} band={band} onChange={setOffRail} />
       <DepthField value={depth} onChange={setDepth} />
 
       <label className="prow">
