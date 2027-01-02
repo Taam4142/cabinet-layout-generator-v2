@@ -5,13 +5,13 @@
  * these so the JSON model stays the single source of truth (CLAUDE.md §5). Each
  * returns a NEW model (structural sharing where cheap) so undo/redo can snapshot.
  */
-import type { LayoutModel, Element, Duct, Group, Label, Library, RectLibItem } from "./types";
+import type { LayoutModel, Element, Duct, Group, Label, Library, Rail, RectLibItem } from "./types";
 import { libItemSize } from "./resolve";
 import { rotatedFootprint } from "./geometry";
 import { groupLayout } from "./sets";
 import { stepTag } from "./tags";
 
-export type EntityKind = "element" | "duct" | "group" | "label";
+export type EntityKind = "element" | "duct" | "group" | "label" | "rail";
 
 let _uid = 0;
 export function uid(prefix: string): string {
@@ -101,6 +101,7 @@ export function moveEntity(
   if (kind === "group") {
     return { ...model, groups: model.groups.map((g) => (g.id === id ? { ...g, x_mm, y_mm } : g)) };
   }
+  if (kind === "rail") return updateRail(model, id, { x_mm, y_mm });
   if (kind === "label") {
     // labels store an offset from their anchor; convert the dropped absolute pos
     const label = model.labels.find((l) => l.id === id);
@@ -144,6 +145,13 @@ export function setRotation(model: LayoutModel, kind: EntityKind, id: string, de
 export function updateElement(model: LayoutModel, id: string, patch: Partial<Element>): LayoutModel {
   return { ...model, elements: model.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) };
 }
+
+export const updateRail = (model: LayoutModel, id: string, patch: Partial<Rail>): LayoutModel => ({ ...model, rails: (model.rails ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+/** Without a rail nothing of them stays in the layout. */
+export const keepRails = ({ rails, ...model }: LayoutModel, keep: (r: Rail) => boolean): LayoutModel => {
+  const left = (rails ?? []).filter(keep);
+  return left.length ? { ...model, rails: left } : model;
+};
 
 export function updateDuct(model: LayoutModel, id: string, patch: Partial<Duct>): LayoutModel {
   return { ...model, ducts: model.ducts.map((d) => (d.id === id ? { ...d, ...patch } : d)) };
@@ -305,6 +313,7 @@ export function deleteEntity(model: LayoutModel, kind: EntityKind, id: string): 
     });
     return { ...model, elements: model.elements.filter((e) => !removeIds.has(e.id)), labels };
   }
+  if (kind === "rail") return keepRails(model, (r) => r.id !== id);
   const anchor = `${kind}:${id}`;
   const labels = model.labels.filter((l) => l.anchor !== anchor && l.id !== (kind === "label" ? id : ""));
   if (kind === "duct") {

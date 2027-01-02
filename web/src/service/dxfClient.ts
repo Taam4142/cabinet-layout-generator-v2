@@ -14,6 +14,7 @@ import { buildBom, itemNo } from "../model/bom";
 import { withCabinet } from "../model/cabinetPanel";
 import { sizeUnconfirmed } from "../model/confirm";
 import { marks } from "../model/marks";
+import { railLines, tagsBeside } from "../model/rails";
 import { fileStem } from "../model/filename";
 import { Plain, SIGN_IN_AGAIN } from "../lib/why";
 import type { CabinetDxf } from "../render/cabinetDxf";
@@ -123,21 +124,24 @@ export function dxfRequest(model: LayoutModel, library: Library, scale: DxfScale
     qty: r.qty,
     confirm: r.confirm,
   }));
-  // what can't be drawn: the service only draws these red boxes, it doesn't work them out again
-  return { model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library), ...(cabinet && { cabinet }) };
+  // what can't be drawn: the service only draws these red boxes, it doesn't work them out again. The same goes for what people see of the DIN rails,
+  // and for which tags stand at the left of their parts
+  const rails = railLines(model, library).map((r) => r.path).join(" "), beside = [...tagsBeside(model, library)];
+  return { model, library: leanLibrary, scale: SCALE_FACTOR[scale], bom, marks: marks(model, library), ...(rails && { rails }), ...(beside.length && { beside }), ...(cabinet && { cabinet }) };
 }
 
 /** Assemble + download a .dxf for the given model. Throws on failure. */
 export async function exportDxf(model: LayoutModel, library: Library, scale: DxfScale, cabinet?: CabinetDxf): Promise<void> {
+  const request = dxfRequest(model, library, scale, cabinet);
   const res = await ask(`/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify(dxfRequest(model, library, scale, cabinet)),
+    body: JSON.stringify(request),
   }).catch((e: Plain) => { throw new Plain(withPartName(e.message, library)); });
   const blob = await res.blob();
   // an older service draws only what it knows, and says nothing about the rest. The names are those in service/dxf_in_cabinet.py
-  const file = cabinet ? await blob.text() : "", has = (side: boolean) => !!cabinet?.views.some((v) => v.door && isSide(v.view) === side);
-  const missing = ([[!!cabinet, "CABINET_FRONT", "the cabinet"], [has(false), "DOOR_PARTS", "the parts on the doors"], [has(true), "SIDE_PARTS", "the fans and filters"]] as const)
+  const file = cabinet || request.rails ? await blob.text() : "", has = (side: boolean) => !!cabinet?.views.some((v) => v.door && isSide(v.view) === side);
+  const missing = ([[!!cabinet, "CABINET_FRONT", "the cabinet"], [has(false), "DOOR_PARTS", "the parts on the doors"], [has(true), "SIDE_PARTS", "the fans and filters"], [!!request.rails, "DIN_RAIL", "the DIN rails"]] as const)
     .find(([there, name]) => there && !file.includes(name))?.[2];
   if (missing) throw new Plain(`The DXF service can't draw ${missing} yet: its new version is still starting. Try again in a few minutes.`);
   triggerDownload(blob, `${fileStem(model.project.name)}.dxf`);

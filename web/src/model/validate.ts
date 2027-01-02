@@ -9,11 +9,13 @@
  */
 import type { LayoutModel, Library } from "./types";
 import { placedBox, boxWithinPlate } from "./geometry";
-import { countDrawable, drawable, ductDrawable, libItemSize, usedKeys } from "./resolve";
+import { countDrawable, drawable, ductDrawable, libItemSize, railDrawable, usedKeys } from "./resolve";
 import { findOverlaps, placedBoxes, tightClearances } from "./overlap";
 import { detectRows, rowOverflowMm } from "./rows";
 import { unconfirmedKeys } from "./confirm";
-import { allPlaces, ductName, elementName, labelName, listed, placesOf, setName, type Place } from "./places";
+import { allPlaces, ductName, elementName, labelName, listed, placesOf, railName, setName, type Place } from "./places";
+import { railIssues } from "./rails";
+import { railBox, railsIn } from "./railShape";
 import { collapseTags, repeatedTags } from "./tags";
 import { tooLong } from "./sheet";
 import { bomTexts, cabinetDamage, cabinetProblems } from "./cabinet";
@@ -66,6 +68,7 @@ export function unreadable(m: unknown): string | null {
     }
   }
   if (m.bom_texts !== undefined && !bomTexts(m.bom_texts)) return bad("texts in the parts list");
+  if (m.rails !== undefined && !(Array.isArray(m.rails) && m.rails.every((r) => isObject(r) && typeof r.id === "string" && ["x_mm", "y_mm", "length_mm", "rot_deg"].every((f) => Number.isFinite(r[f]))))) return bad("rails");
   const missing = m.cabinet == null ? null : cabinetDamage(m.cabinet);
   return missing && bad(missing);
 }
@@ -127,6 +130,7 @@ export function validate(model: LayoutModel, library: Library, areas: SideAreas 
   for (const d of model.ducts) {
     if (!ductDrawable(d)) add("error", "BAD_DUCT_SIZE", `${ductName(d)} is ${mm(d.length_mm, d.width_mm)}`, d.id);
   }
+  for (const r of model.rails ?? []) if (!railDrawable(r)) add("error", "BAD_RAIL_SIZE", `${railName(r)} is ${r.length_mm} mm long`, r.id);
   const elementIds = new Set(model.elements.map((e) => e.id));
   const groupIds = new Set(model.groups.map((g) => g.id));
   for (const g of model.groups) {
@@ -155,6 +159,11 @@ export function validate(model: LayoutModel, library: Library, areas: SideAreas 
   for (const b of placedBoxes(model, library)) {
     if (b.kind !== "element" && !boxWithinPlate(b.box, plateSize)) add("warning", "OFF_PLATE", `${b.label} extends beyond the plate`, b.id);
   }
+
+  for (const r of railsIn(model)) if (!boxWithinPlate(railBox(r), plateSize)) add("warning", "OFF_PLATE", `${railName(r)} extends beyond the plate`, r.id);
+
+  // --- DIN rails: long enough, and not under a duct ---
+  for (const { code, message, ref } of railIssues(model, library)) add("warning", code, message, ref);
 
   // --- sizes nobody confirmed: drawn dashed, and named here (once per part) ---
   for (const key of unconfirmedKeys(model, library)) {

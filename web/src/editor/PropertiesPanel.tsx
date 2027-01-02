@@ -5,7 +5,7 @@
  * here; the model, library and selection state live in App.
  */
 import { Fragment, useMemo, useRef } from "react";
-import type { Library, LibItem, LayoutModel, Element, Duct, Group } from "../model/types";
+import type { Library, LibItem, LayoutModel, Element, Duct, Group, Rail } from "../model/types";
 import { STOPPER_BANDS } from "../model/library";
 import type { Issue } from "../model/validate";
 import { marks } from "../model/marks";
@@ -14,10 +14,12 @@ import { groupLayout } from "../model/sets";
 import { detectRows, centerRowDevices, packRow, type RowResizeMode } from "../model/rows";
 import { gapBefore, setGapBefore } from "../model/gap";
 import {
-  updateElement, updateDuct, updateGroup, updateLabel, moveEntity,
+  updateElement, updateDuct, updateGroup, updateLabel, updateRail, moveEntity,
   setRotation, fitDuctWidth, explodeGroup, addLabel, addLabelPlate,
 } from "../model/edit";
 import { selectRow } from "../model/marquee";
+import { addRails, fitRail, railsGoAlong, rowsWithoutRail } from "../model/rails";
+import { isUpright } from "../model/railShape";
 import type { Selection } from "./FabricStage";
 import type { PartFields } from "../store/libraryStore";
 import BadPart from "./BadPart";
@@ -76,15 +78,19 @@ export default function PropertiesPanel({
   const selIsLabel = selItem?.source === "rect" && selItem.label_plate === true;
   const selDuct = single?.kind === "duct" ? model.ducts.find((d) => d.id === single.id) ?? null : null;
   const selGroup = single?.kind === "group" ? model.groups.find((g) => g.id === single.id) ?? null : null;
+  const selRail = single?.kind === "rail" ? model.rails?.find((r) => r.id === single.id) ?? null : null;
   const selLabel = single?.kind === "label" ? model.labels.find((l) => l.id === single.id) ?? null : null;
   const selRun = selGroup && groupLayout(selGroup, library); // null: it can't be drawn
   const selRed = !!selGroup && marks(model, library).some((m) => m.id === selGroup.id); // it or a cap of it
+  const noRail = useMemo(() => rowsWithoutRail(model, library), [model, library]);
+  const railFits = selRail ? fitRail(model, library, selRail.id) : model; // the same model: it goes from duct to duct already
   const fitted = selDuct ? fitDuctWidth(model, selDuct.id) : model; // the same model: no room to fit it into
 
   // Change what is selected. A field may finish when something else is selected already (see useTyped),
   // so these take the drawing as it is then, and the fields of each thing have its id as `key`.
   const patchEl = (id: string, p: Partial<Element>, again?: boolean) => set((m) => updateElement(m, id, p), again);
   const patchDuct = (id: string, p: Partial<Duct>, again?: boolean) => set((m) => updateDuct(m, id, p), again);
+  const patchRail = (id: string, p: Partial<Rail>, again?: boolean) => set((m) => updateRail(m, id, p), again);
   const patchGroup = (id: string, p: Partial<Group>, again?: boolean) => set((m) => updateGroup(m, id, p), again);
   /** With its label plate, like dragging. */
   const moveEl = (id: string, to: { x?: number; y?: number }, again: boolean) => set((m) => {
@@ -96,7 +102,8 @@ export default function PropertiesPanel({
   function rotateSelected() {
     if (!single || (single.kind !== "element" && single.kind !== "group")) return;
     const cur = selEl?.rot_deg ?? selGroup?.rot_deg ?? 0;
-    set(setRotation(model, single.kind, single.id, cur + 90));
+    const ids = [single.id, ...(selEl?.pair_id ? model.elements.filter((e) => e.pair_id === selEl.pair_id).map((e) => e.id) : [])];
+    set(railsGoAlong(model, setRotation(model, single.kind, single.id, cur + 90), library, ids));
   }
 
   function addPartLabel(kind: "element" | "group", refId: string) {
@@ -188,6 +195,19 @@ export default function PropertiesPanel({
               <button type="button" disabled={fitted === model} onClick={() => set(fitted)}
                 title={fitted === model ? "There is no room between the side ducts" : "Re-span this duct exactly between the side ducts"}>Fit width</button>
             )}
+            <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
+          </div>
+        </Fragment>
+      ) : selRail ? (
+        <Fragment key={selRail.id}>
+          <h3>DIN rail</h3>
+          <Num label="X (mm)" value={selRail.x_mm} onChange={(v, again) => patchRail(selRail.id, { x_mm: v }, again)} />
+          <Num label="Y (mm)" value={selRail.y_mm} onChange={(v, again) => patchRail(selRail.id, { y_mm: v }, again)} />
+          <Num label="Length (mm)" above={0} value={selRail.length_mm} onChange={(v, again) => patchRail(selRail.id, { length_mm: v }, again)} />
+          <p className="muted small">Drag its ends, or type how long it is. With Align on, an end stops 3 mm before a duct and 10 mm before a part.</p>
+          <div className="panel-actions">
+            <button type="button" disabled={railFits === model} onClick={() => set(railFits)}
+              title={railFits === model ? "It goes from duct to duct already" : "From duct to duct again"}>Fit {isUpright(selRail.rot_deg) ? "height" : "width"}</button>
             <button type="button" className="danger" onClick={deleteSelected}>Delete</button>
           </div>
         </Fragment>
@@ -283,6 +303,26 @@ export default function PropertiesPanel({
                       onCommit={(v, again) => onRowHeight(i, v, again)} />
                     <button type="button" title="Auto-pack this row from the left duct" aria-label={`Pack row ${i + 1}`} onClick={() => set(packRow(model, library, i).model)}>Pack</button>
                     <button type="button" title="Centre this row's devices vertically" aria-label={`Centre row ${i + 1}`} onClick={() => set(centerRowDevices(model, library, i))}>↕</button>
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+          {(noRail > 0 || !!model.rails?.length) && (
+            <>
+              <h3 className="mt">DIN rails ({model.rails?.length ?? 0})</h3>
+              {noRail > 0 && (
+                <div className="no-rail">
+                  <span>{noRail === 1 ? "1 row of parts has" : `${noRail} rows of parts have`} no DIN rail.</span>
+                  <button type="button" onClick={() => set((m) => addRails(m, library))}>Add {noRail === 1 ? "it" : "them"}</button>
+                </div>
+              )}
+              {[...(model.rails ?? [])].sort((a, b) => a.rot_deg - b.rot_deg || a.y_mm - b.y_mm || a.x_mm - b.x_mm).map((r, i) => (
+                <div key={r.id} className="prow">
+                  <span className="plabel">Rail {i + 1}{isUpright(r.rot_deg) ? ", upright" : ""} (mm)</span>
+                  <span className="pval">
+                    <NumberInput step={5} value={r.length_mm} aria-label={`Length of rail ${i + 1} (mm)`} onCommit={(v, again) => { if (v > 0) patchRail(r.id, { length_mm: v }, again); }} />
+                    <button type="button" aria-label={`Show rail ${i + 1}`} title="Select it on the drawing" onClick={() => setSelections([{ id: r.id, kind: "rail" }])}>Show</button>
                   </span>
                 </div>
               ))}

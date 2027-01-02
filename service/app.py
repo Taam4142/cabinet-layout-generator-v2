@@ -157,6 +157,10 @@ class ExportRequest(BaseModel):
     bom: list[dict[str, Any]] | None = None
     # red boxes for what can't be drawn, laid out by the web (model/marks.ts); optional too
     marks: list[dict[str, Any]] | None = None
+    # what people see of the DIN rails, as lines (model/rails.ts): here nothing hides what is behind a part
+    rails: str | None = None
+    # the parts whose tag stands at their left: on an upright rail the next part is above them
+    beside: list[str] | None = None
     # the panel in its cabinet: what is drawn where, worked out by the web (render/cabinetDxf.ts). Always in real size.
     cabinet: dict[str, Any] | None = None
 
@@ -175,9 +179,12 @@ def export(req: ExportRequest) -> Response:
         raise HTTPException(400, "A drawing with the cabinet is always in real size (1:1).")
     if dxf_build.how_many_parts(req.model) > dxf_build.MAX_PARTS:
         raise HTTPException(400, f"This layout has more than {dxf_build.MAX_PARTS:,} parts. Is the number of parts in a set right?")
+    if (req.rails or "").count("M") > dxf_build.MAX_RAIL_LINES:
+        raise HTTPException(400, "The DIN rails of this layout have too many lines. Are their lengths right?")
     try:
-        doc = (dxf_in_cabinet.assemble(req.model, req.library, req.cabinet, req.bom, req.marks) if req.cabinet
-               else dxf_build.assemble(req.model, req.library, req.scale, req.bom, req.marks))
+        more = (req.bom, req.marks, req.rails, req.beside)
+        doc = (dxf_in_cabinet.assemble(req.model, req.library, req.cabinet, *more) if req.cabinet
+               else dxf_build.assemble(req.model, req.library, req.scale, *more))
         buf = io.StringIO()
         doc.write(buf)
         data = buf.getvalue().encode("utf-8")

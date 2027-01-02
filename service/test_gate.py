@@ -125,4 +125,10 @@ for count, status in ((10_001, 400), (1e300, 400), ("1e9", 400), (9, 200)):
     assert r.status_code == status, (count, r.status_code, r.text)
 assert dxf_build.how_many_parts({"elements": [1, 2], "groups": [{"count": 5}, {"count": -9}, {"count": "x"}, {}, None]}) == 7
 print("OK: too many parts -> no")
+
+# 6) the same for the lines of the DIN rails
+for rails, status in (("M0 0 L1 1" * 20_001, 400), ("M0 0 L1 1", 200), ("M0 0 L1 1 <x>", 500)):
+    r = client.post("/export", json={"model": base, "library": {}, "rails": rails}, headers=ME)
+    assert r.status_code == status, (rails[:20], r.status_code, r.text[:200])
+print("OK: too many lines -> no")
 print("ALL GATE ASSERTIONS PASSED")

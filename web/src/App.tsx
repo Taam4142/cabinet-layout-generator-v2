@@ -39,7 +39,7 @@ import { usedKeys } from "./model/resolve";
 import { changeRowHeight, detectRows, rowHeightProblem, type RowHeightEdit, type RowResizeMode } from "./model/rows";
 import {
   addElement, moveEntity, deleteEntity,
-  updateElement, updateDuct, updateGroup, addSet, addDuct, updateLabel, ductDimsFromBox,
+  updateElement, updateDuct, updateGroup, updateRail, addSet, addDuct, updateLabel, ductDimsFromBox,
   type EntityKind,
 } from "./model/edit";
 import { useHistory } from "./editor/useHistory";
@@ -69,6 +69,8 @@ import ExportModal, { type ExportFile } from "./editor/ExportModal";
 import NewProjectModal from "./editor/NewProjectModal";
 import PlateModal from "./editor/PlateModal";
 import { insertBeside } from "./model/insert";
+import { addRail, dragRailEnds, railsGoAlong, railsKeepEnds } from "./model/rails";
+import { isUpright } from "./model/railShape";
 import { toFreeSpot } from "./model/spot";
 import { resizePlate, resizePlateWithDucts } from "./model/plate";
 import { exportDxf, uploadDxf, ping, Refused, type DxfScale } from "./service/dxfClient";
@@ -92,6 +94,12 @@ const PANEL_TAB: { tab: Tab; seen: boolean; show: Show } = { tab: "panel", seen:
 /** Where a part for a door goes in the library, if nobody chooses something else: Accessories. */
 const FOR_A_DOOR = { band: 8, manufacturer: "", shared: false };
 
+/** With the label plates that are locked to these parts. */
+const withMate = (m: LayoutModel, ids: string[]): string[] => {
+  const pairs = new Set(m.elements.filter((e) => e.pair_id && ids.includes(e.id)).map((e) => e.pair_id));
+  return [...new Set([...ids, ...m.elements.filter((e) => e.pair_id && pairs.has(e.pair_id)).map((e) => e.id)])];
+};
+
 const withoutKey = (lib: Library, key: string): Library => { const c = { ...lib }; delete c[key]; return c; };
 
 export default function App() {
@@ -114,7 +122,7 @@ export default function App() {
   const isAdmin = auth.profile?.is_admin === true;
   /** Edit the drawing: one Undo step, or with `again` a part of the step before (a held arrow key). */
   const set = useCallback<SetModel>((next, again) => commit((d) => {
-    const m = typeof next === "function" ? next(d.model) : next;
+    const m = railsKeepEnds(d.model, typeof next === "function" ? next(d.model) : next); // a rail that goes to a duct still does when that duct moves
     return m === d.model ? d : { ...d, model: m };
   }, again), [commit]);
   const [selections, setSelections] = useState<Selection[]>([]);
@@ -249,16 +257,18 @@ export default function App() {
   function doRowHeight(index: number, v: number, again: boolean) {
     const problem = rowHeightProblem(model, index, v, rowMode);
     if (problem) { setStatus({ kind: "error", message: problem, edit: true }); return; }
-    lastRowEdit.current = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
+    const change = changeRowHeight(model, index, v, rowMode, lastRowEdit.current);
+    lastRowEdit.current = { ...change, after: railsKeepEnds(change.before, change.after) };
     set(lastRowEdit.current.after, again);
   }
   const rowEditHeight = rowEdit && detectRows(model)[rowEdit.index]?.height;
 
   const ductEdit = lengthEdit && model.ducts.find((d) => d.id === lengthEdit.id);
-  /** The length of a duct, typed in the box on the drawing. */
-  function doDuctLength(id: string, v: number, again: boolean) {
-    if (!(v > 0)) { setStatus({ kind: "error", message: "A wire duct must be longer than 0 mm.", edit: true }); return; }
-    set((m) => updateDuct(m, id, { length_mm: v }), again);
+  const railEdit = lengthEdit && model.rails?.find((r) => r.id === lengthEdit.id);
+  /** The length of a duct or a rail, typed in the box on the drawing. */
+  function doLength(id: string, v: number, again: boolean) {
+    if (!(v > 0)) { setStatus({ kind: "error", message: `${railEdit ? "A DIN rail" : "A wire duct"} must be longer than 0 mm.`, edit: true }); return; }
+    set((m) => (railEdit ? updateRail : updateDuct)(m, id, { length_mm: v }), again);
   }
 
   // live ezdxf-service availability (DXF upload/export need it; PDF/PNG/SVG don't)
@@ -319,7 +329,7 @@ export default function App() {
   /** Something new was added: put it on a free place and select it. `put` makes the edit. */
   function settle(m: LayoutModel, added: Selection, put: (m: LayoutModel) => void, lib = library) {
     const free = toFreeSpot(m, lib, added.id, selections.length === 1 ? selections[0].id : null);
-    put(free ?? m);
+    put(railsGoAlong(model, free ?? m, lib, [added.id]));
     showAdded(added);
     if (!free) setStatus({ kind: "error", message: "No free place on the plate for this. It is at the top left now, on top of other things.", edit: true });
   }
@@ -327,6 +337,11 @@ export default function App() {
     const { model: m2, id } = addDuct(model, orientation);
     set(m2);
     showAdded({ id, kind: "duct" });
+  }
+  function doAddRail(upright: boolean) {
+    const { model: m2, id } = addRail(model, library, upright, selections.length === 1 ? selections[0].id : null);
+    set(m2);
+    showAdded({ id, kind: "rail" });
   }
   /** A new plate size, with `cabinet` if that is new too: one Undo step. It asks first if ducts touch the edge that moves. */
   function resizeThePlate(size: Partial<PanelSize>, cabinet?: Cabinet) {
@@ -345,7 +360,7 @@ export default function App() {
   }
   function dropPart(libKey: string, x: number, y: number) {
     const { model: m2, id } = addElement(model, libKey, library, x, y);
-    set(m2);
+    set(railsGoAlong(model, m2, library, [id]));
     setSelections([{ id, kind: "element" }]);
   }
   function resizeDuct(id: string, x: number, y: number, boxW: number, boxH: number) {
@@ -360,7 +375,7 @@ export default function App() {
     if (selections.length === 0) return;
     let m = model;
     for (const s of selections) m = deleteEntity(m, s.kind, s.id);
-    set(m);
+    set(railsGoAlong(model, m, library, withMate(model, selections.map((s) => s.id))));
     setSelections([]);
   }
   /** Move every selected object by (dx,dy) mm — arrow-key nudge. Holding the key is one Undo step. */
@@ -379,7 +394,10 @@ export default function App() {
     for (const s of selections) {
       if (s.kind === "duct") { const d = m.ducts.find((x) => x.id === s.id); if (d) m = updateDuct(m, s.id, { x_mm: r(d.x_mm + dx), y_mm: r(d.y_mm + dy) }); }
       else if (s.kind === "group") { const g = m.groups.find((x) => x.id === s.id); if (g) m = updateGroup(m, s.id, { x_mm: r(g.x_mm + dx), y_mm: r(g.y_mm + dy) }); }
-      else if (s.kind === "label") { const l = m.labels.find((x) => x.id === s.id); if (l) m = updateLabel(m, s.id, { dx_mm: r(l.dx_mm + dx), dy_mm: r(l.dy_mm + dy) }); }
+      else if (s.kind === "rail") { // in a row that moves it stays from duct to duct
+        const o = m.rails?.find((x) => x.id === s.id), alone = selections.length === 1;
+        if (o) m = updateRail(m, s.id, { x_mm: r(o.x_mm + (alone || isUpright(o.rot_deg) ? dx : 0)), y_mm: r(o.y_mm + (alone || !isUpright(o.rot_deg) ? dy : 0)) });
+      } else if (s.kind === "label") { const l = m.labels.find((x) => x.id === s.id); if (l) m = updateLabel(m, s.id, { dx_mm: r(l.dx_mm + dx), dy_mm: r(l.dy_mm + dy) }); }
     }
     set(m, held);
   }
@@ -414,11 +432,12 @@ export default function App() {
       } else if (e.key === "Escape" && selections.length) {
         setSelections([]);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
-        // select every device + label (ducts excluded — same rule as the marquee)
+        // select every device + label, and the rails they sit on (ducts excluded — same rule as the marquee)
         e.preventDefault();
         setSelections([
           ...model.elements.map((el) => ({ id: el.id, kind: "element" as const })),
           ...model.groups.map((g) => ({ id: g.id, kind: "group" as const })),
+          ...(model.rails ?? []).map((r) => ({ id: r.id, kind: "rail" as const })),
           ...model.labels.map((l) => ({ id: l.id, kind: "label" as const })),
         ]);
       }
@@ -644,7 +663,7 @@ export default function App() {
         onUpload={(files, problems) => setUpload((u) => queue(u, files, problems, onCabinet ? FOR_A_DOOR : undefined))}
         onCloseProblems={() => setUpload((u) => ({ ...u, problems: [] }))}
         onAddPart={addPart} onEditPart={setEditKey} onDeletePart={deleteLibraryPart}
-        onAddDuct={doAddDuct} onAddCustomPart={addCustomPart} onAddSet={doAddSet}
+        onAddDuct={doAddDuct} onAddRail={doAddRail} onAddCustomPart={addCustomPart} onAddSet={doAddSet}
         other={!onCabinet ? null : !model.cabinet ? {
           title: "Cabinet parts", upload: null,
           parts: <p className="muted small">Choose a cabinet first. Then its doors can get an HMI, lamps, buttons and a name plate.</p>,
@@ -669,9 +688,10 @@ export default function App() {
               const seen = new Set(prev.map((s) => s.id));
               return [...prev, ...sels.filter((s) => !seen.has(s.id))]; // union (additive sweeps)
             })}
-            onMove={(kind: EntityKind, id, x, y) => set(moveEntity(model, kind, id, x, y))}
+            onMove={(kind: EntityKind, id, x, y) => set((m) => railsGoAlong(m, moveEntity(m, kind, id, x, y), library, withMate(m, [id])))}
             onZoomChange={setZoom}
             onResizeDuct={resizeDuct}
+            onResizeRail={(id, from, to) => set((m) => dragRailEnds(m, library, id, { from, to }, alignEnabled))}
             onDropPart={dropPart}
             onEditRow={(index, x, y) => setRowEdit({ index, x, y })}
             lengths={lengths} onEditLength={(id, x, y) => setLengthEdit({ id, x, y })}
@@ -743,10 +763,10 @@ export default function App() {
           onCommit={(v, again) => doRowHeight(rowEdit.index, v, again)} onDone={() => setRowEdit(null)} />
       )}
 
-      {lengthEdit && ductEdit && (
-        <NumberInput className="rowedit" autoFocus step={5} value={ductEdit.length_mm} aria-label="Length of this duct (mm)"
+      {lengthEdit && (ductEdit ?? railEdit) && (
+        <NumberInput className="rowedit" autoFocus step={5} value={(ductEdit ?? railEdit)!.length_mm} aria-label={`Length of this ${railEdit ? "rail" : "duct"} (mm)`}
           style={{ left: lengthEdit.x, top: lengthEdit.y }} onFocus={(e) => e.target.select()}
-          onCommit={(v, again) => doDuctLength(lengthEdit.id, v, again)} onDone={() => setLengthEdit(null)} />
+          onCommit={(v, again) => doLength(lengthEdit.id, v, again)} onDone={() => setLengthEdit(null)} />
       )}
 
       {cloud.projectsOpen && (

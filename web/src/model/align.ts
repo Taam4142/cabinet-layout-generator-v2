@@ -37,6 +37,12 @@ export function railOffsetWithinFootprint(item: LibItem, rotDeg: number): number
   return f.h / 2; // 90/270: rail concept doesn't rotate cleanly — use centre
 }
 
+/** The same for a part that is turned by 90 or 270°: from the LEFT of its footprint to its rail line, which is upright then. */
+export function railAcross(item: LibItem, rotDeg: number): number {
+  const { h } = libItemSize(item), off = item.rail_offset_mm ?? h / 2;
+  return norm(rotDeg) === 270 ? off : h - off; // turned to the right, its top edge is at the right
+}
+
 function footprintW(item: LibItem, rotDeg: number): number {
   return rotatedFootprint(libItemSize(item), rotDeg).w;
 }

@@ -44,6 +44,8 @@ LAYERS = {
 }
 # red boxes in place of what can't be drawn; the layer exists only in a drawing that has some
 MISTAKE_LAYER, RED = "MISTAKE", 1
+# The same for this one: what people see of the DIN rails. web/src/service/dxfClient.ts looks for the name: a service from before leaves them out
+RAIL = "DIN_RAIL"
 GREY = 8
 # Arial has no Thai letters, and a program that doesn't look for another font shows boxes. Tahoma is on every Windows.
 TEXT_STYLE, BOLD, THAI, THAI_BOLD = "ARIAL", "ARIAL_BOLD", "THAI", "THAI_BOLD"
@@ -301,7 +303,8 @@ class _Importer(Importer):
 
 class DxfAssembler:
     def __init__(self, model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
-                 bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
+                 bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None,
+                 rails: str | None = None, beside: list[str] | None = None):
         self.model = model
         self.library = library
         self.scale = scale
@@ -310,6 +313,9 @@ class DxfAssembler:
         self.bom = bom or []
         # the same goes for the red boxes of what can't be drawn (web/src/model/marks.ts)
         self.marks = marks or []
+        # and for the DIN rails, and which tags stand at the left of their parts (web/src/model/rails.ts)
+        self.rails = rails or ""
+        self.beside = set(beside or [])
         self.plate_h = float(model["plate"]["height_mm"])
         placed = [e.get("lib_key") for e in model.get("elements", [])]
         for g in model.get("groups", []):
@@ -325,6 +331,8 @@ class DxfAssembler:
         for name, color in LAYERS.items():
             if name not in self.doc.layers:
                 self.doc.layers.add(name, color=color)
+        if self.rails:
+            self.doc.layers.add(RAIL, color=MONO)
         if TEXT_STYLE not in self.doc.styles:
             self.doc.styles.add(TEXT_STYLE, font=FONTS[TEXT_STYLE])
         self.doc.layers.add("VIEWPORTS", color=GREY, plot=False)  # the frames of the windows in the tabs: seen, never printed
@@ -378,6 +386,42 @@ class DxfAssembler:
         a = self._to_dxf(x1, y1)
         b = self._to_dxf(x2, y2)
         self.msp.add_line(a, b, dxfattribs={"layer": layer})
+
+    def _lines(self, lines: str, layer: str) -> None:
+        """Lines as the web keeps them (dxf_cabinet.py writes them), as what they are in CAD: a line, a circle or a polyline."""
+        if not re.fullmatch(r"[MLAZ\d\s.-]*", lines):
+            raise ValueError("lines that nobody can read")
+        attribs = {"layer": layer}
+        for one in re.findall(r"M[^M]+", lines):
+            words = re.findall(r"[MLAZ]|-?[\d.]+", one)
+            points: list[list[float]] = []  # x, y, and how much the line bends from there (DXF: "bulge")
+            radii: list[float] = []
+            closed, i = False, 0
+            while i < len(words):
+                if words[i] == "Z":
+                    closed, i = True, i + 1
+                    continue
+                bend = words[i] == "A"  # A radius radius 0 0 clockwise x y
+                r, clockwise = (self._s(float(words[i + 1])), words[i + 5] == "1") if bend else (0.0, False)
+                i += 6 if bend else 1
+                x, y = self._to_dxf(float(words[i]), float(words[i + 1]))
+                i += 2
+                if points:
+                    far = math.dist(points[-1][:2], (x, y))
+                    if not far:
+                        continue
+                    points[-1][2] = math.tan(math.asin(min(1.0, far / (2 * r))) / 2) * (-1 if clockwise else 1) if r else 0.0
+                    radii.append(r)
+                points.append([x, y, 0.0])
+            if closed and len(points) > 2 and points[0][:2] == points[-1][:2]:
+                points.pop()
+            r, middle = radii[0] if radii else 0.0, (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points))
+            if closed and r and radii == [r] * 4 and all(abs(math.dist(p[:2], middle) - r) < 0.02 for p in points):
+                self.msp.add_circle(middle, r, dxfattribs=attribs)  # four quarters: the web has no other circles
+            elif len(points) == 2 and not points[0][2] and not closed:
+                self.msp.add_line(points[0][:2], points[1][:2], dxfattribs=attribs)
+            elif len(points) > 1:
+                self.msp.add_lwpolyline(points, format="xyb", close=closed, dxfattribs=attribs)
 
     # ----- row dimensions (right margin) -----
 
@@ -544,12 +588,19 @@ class DxfAssembler:
             else:
                 # centered just above the part; small category font (Terminal blocks
                 # smaller so 2 digits fit), shrunk to fit if it'd overflow. Never rotated.
-                bc = ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER
-                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, item.get("band")), align=bc)
+                self._part_tag(tag, x, y_top, fw, fh, item.get("band"), el.get("id") in self.beside)
         # custom placeholder: model / part-no centered inside, auto-fit to the box
         name = item.get("name")
         if item.get("custom") and name:
             self._text(name, x + fw / 2, y_top + fh / 2, _fit_font(name, fw, fh))
+
+    def _part_tag(self, tag: str, x: float, y_top: float, fw: float, fh: float, band: object, beside: bool) -> None:
+        if beside:  # above it is the next part, so it stands at the left (tagBeside in web/src/render/toSvg.ts)
+            cap = TAG_FONT_TERMINAL_MM if band == TERMINAL_BAND else TAG_FONT_MM
+            self._text(tag, x - TAG_GAP_MM, y_top + fh / 2, max(1.5 * ARIAL_CAP_PER_EM, min(cap, 0.8 * fh)),
+                       align=ezdxf.enums.TextEntityAlignment.MIDDLE_RIGHT)
+            return
+        self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, band), align=ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER)
 
     def _block_for(self, lib_key: str, item: dict[str, Any]) -> str:
         """The named block for a part — imported DXF geometry or a unit rect."""
@@ -571,6 +622,14 @@ class DxfAssembler:
         _fw, fh = rotated_footprint(w, h, rot)
         return fh / 2  # 90/270: rail concept doesn't rotate cleanly — use centre
 
+    @staticmethod
+    def _rail_across(item: dict[str, Any], rot: float) -> float:
+        """The same for a part that is turned by 90 or 270°: from the LEFT of its footprint.
+        Mirrors railAcross in web/src/model/align.ts."""
+        h = float(item["height_mm"])
+        off = float(item.get("rail_offset_mm") or h / 2)
+        return off if rot % 360 == 270 else h - off
+
     def _place_group(self, g: dict[str, Any]) -> None:
         """A set: optional start cap, N members, optional end cap — laid out and
         rail-aligned exactly like web/src/model/sets.ts groupLayout()."""
@@ -584,6 +643,9 @@ class DxfAssembler:
         x = float(g["x_mm"])
         y_top = float(g["y_mm"])
         gap = float(g.get("internal_gap_mm", 0.1))
+        if rot % 180 == 90:
+            self._place_upright(g, item, int(count), rot, gap)
+            return
         member_rail = self._rail_off(item, rot)
         rail_y = y_top + member_rail
 
@@ -605,16 +667,38 @@ class DxfAssembler:
         block_name = self._block_for(g["lib_key"], item)
         tag_start = g.get("tag_start")
         tag_step = int(g.get("tag_step", 1))
-        bc = ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER
         for i in range(int(count)):
             self._place_block(block_name, w, h, x, y_top, rot)
             # auto-number each member in place (so a set is tagged without exploding)
             if tag_start and self.tags:
-                tag = _step_tag(str(tag_start), i * tag_step)
-                self._text(tag, x + fw / 2, y_top - TAG_GAP_MM, _tag_font(tag, fw, item.get("band")), align=bc)
+                self._part_tag(_step_tag(str(tag_start), i * tag_step), x, y_top, fw, _fh, item.get("band"), False)
             x += fw + gap
 
         place_cap(g.get("cap_end_key"))
+
+    def _place_upright(self, g: dict[str, Any], item: dict[str, Any], count: int, rot: float, gap: float) -> None:
+        """A set that is turned by 90 or 270°: one piece below the other on an upright rail, exactly like
+        upright() in web/src/model/sets.ts."""
+        rail_x = float(g["x_mm"]) + self._rail_across(item, rot)
+        y = float(g["y_mm"])
+        tag_start, tag_step = g.get("tag_start"), int(g.get("tag_step", 1))
+
+        def put(key: object, part: dict[str, Any] | None, tag: str = "") -> None:
+            nonlocal y
+            if not _drawable(part):
+                return
+            w, h = float(part["width_mm"]), float(part["height_mm"])
+            fw, fh = rotated_footprint(w, h, rot)
+            x = rail_x - self._rail_across(part, rot)
+            self._place_block(self._block_for(str(key), part), w, h, x, y, rot)
+            if tag and self.tags:
+                self._part_tag(tag, x, y, fw, fh, part.get("band"), g.get("id") in self.beside)
+            y += fh + gap
+
+        put(g.get("cap_start_key"), self.library.get(g.get("cap_start_key") or ""))
+        for i in range(count):
+            put(g["lib_key"], item, _step_tag(str(tag_start), i * tag_step) if tag_start else "")
+        put(g.get("cap_end_key"), self.library.get(g.get("cap_end_key") or ""))
 
     def _place_duct(self, d: dict[str, Any]) -> None:
         if float(d["length_mm"]) <= 0 or float(d["width_mm"]) <= 0:
@@ -937,6 +1021,8 @@ class DxfAssembler:
         self._rect(0, 0, float(p["width_mm"]), float(p["height_mm"]), "PLATE")
         for d in self.model.get("ducts", []):
             self._place_duct(d)
+        if self.rails:
+            self._lines(self.rails, RAIL)
         for g in self.model.get("groups", []):
             self._place_group(g)
         for e in self.model.get("elements", []):
@@ -970,6 +1056,8 @@ class DxfAssembler:
 
 # A set is one line in a layout, however many parts it has: 80,000 parts took 11 seconds. A full cabinet has 500.
 MAX_PARTS = 10_000
+# A rail of 1 m has 40 lines at most.
+MAX_RAIL_LINES = 20_000
 
 
 def how_many_parts(model: dict[str, Any]) -> float:
@@ -982,5 +1070,6 @@ def how_many_parts(model: dict[str, Any]) -> float:
 
 
 def assemble(model: dict[str, Any], library: dict[str, Any], scale: float = 1.0,
-             bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None):
-    return DxfAssembler(model, library, scale, bom, marks).build()
+             bom: list[dict[str, Any]] | None = None, marks: list[dict[str, Any]] | None = None,
+             rails: str | None = None, beside: list[str] | None = None):
+    return DxfAssembler(model, library, scale, bom, marks, rails, beside).build()

@@ -40,6 +40,26 @@ describe("wire ducts in the parts list", () => {
   });
 });
 
+describe("DIN rails in the parts list", () => {
+  const rail = (length_mm: number, rot_deg = 0) => ({ id: `r${++n}`, x_mm: 63, y_mm: 100, length_mm, rot_deg });
+  it("one line behind the ducts, in pieces of 1 m; no row is made of two short ones", () => {
+    const m = layout([duct(480)], { rails: Array.from({ length: 6 }, () => rail(574)) });
+    expect(list(m)).toEqual(["WIRE DUCT | WIRE DUCT 40X60 MM, 2 M |  |  | 1", "DIN RAIL | DIN RAIL 35X7.5 MM, ALUMINUM, 1 M |  |  | 6"]);
+    expect(list(layout([], { rails: [rail(474), rail(474, 90), rail(0)] }))).toEqual(["DIN RAIL | DIN RAIL 35X7.5 MM, ALUMINUM, 1 M |  |  | 1"]);
+    expect(list(layout([], { rails: [] }))).toEqual([]);
+  });
+  it("its words stay, and its length is in no file", () => {
+    const m = layout([], { rails: [rail(876.5)] }), mine = typeInBom(m, buildBom(m, {}).rows[0], { model: "R-35" });
+    expect([mine.bom_texts, list(mine)]).toEqual([{ rail: { model: "R-35" } }, ["DIN RAIL | DIN RAIL 35X7.5 MM, ALUMINUM, 1 M |  | R-35 | 1"]]);
+    const texts = [...renderToSvg(m, {}).matchAll(/<text[^>]*>([^<]*)/g)].map((t) => t[1]).join();
+    for (const file of [bomToCsv(buildBom(m, {})), texts, ...composeBomPagesSvg(m, {}, "A3").svgs]) expect(file).not.toContain("876");
+  });
+  it.each([["DIN RAIL", true], ["Din-rail 35 mm aluminium 1 m", true], ["ราง DIN", true], ["DIN RAIL TERMINAL BLOCK 1 POLE", false], ["DIN-RAIL FUSE HOLDER", false], ["END STOPPER FOR DIN RAIL", false], ["LABEL FOR DIN-RAIL CONNECTOR END CLAMP", false]])("typed by hand: %s", (text, same) => {
+    const m = layout([], { rails: [rail(474)], bom_extras: [typed("", text)] });
+    expect(typedTwice(m, buildBom(m, {}).rows).length).toBe(same ? 1 : 0);
+  });
+});
+
 describe("what people type there", () => {
   const m = layout([duct(480), duct(840, 60)]), row = (text: string, at = m) => buildBom(at, {}).rows.find((r) => r.description.includes(text))!;
 

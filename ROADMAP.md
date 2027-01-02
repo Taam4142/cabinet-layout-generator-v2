@@ -103,8 +103,8 @@ Built in 13 steps, for admins only until the last one.
 ## Wire ducts and DIN rails in the BOM — IN PROGRESS (from 2027-01-02)
 - ✅ **Step 1, wire ducts** — DONE (2027-01-02): one line for each size with how many pieces of 2 m to buy, how to cut them (only in the window of the BOM), and the lengths on
   the plate (only on the screen). [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-50.
-- **Step 2, DIN rails:** under the parts of each row, flat or upright, with a length that people can change; in all files and on the share link, and in the BOM in pieces of 1 m. A set that
-  stands upright has to run from top to bottom then: today its parts lie in one line.
+- ✅ **Step 2, DIN rails** — DONE (2027-01-02): under the parts of each row, flat or upright, with a length that people can change; in all files and on the share link, and in the BOM in pieces
+  of 1 m. A set that stands upright runs from top to bottom. [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-51.
 - **Step 3:** a part can say that it doesn't sit on a rail (a receptacle, a modem, a ground bar). The rail stops before it.
 
 ## Backlog (deferred, in rough priority order)

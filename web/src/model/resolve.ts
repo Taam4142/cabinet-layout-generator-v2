@@ -3,7 +3,7 @@
  * types (dxf / symbol / rect) carry width_mm + height_mm, so size is uniform.
  * Equipment size is read FROM the library — never editable by drag. (CLAUDE.md §2)
  */
-import type { Duct, Group, LayoutModel, LibItem, Library } from "./types";
+import type { Duct, Group, LayoutModel, LibItem, Library, Rail } from "./types";
 import type { Size } from "./geometry";
 
 export function libItemSize(item: LibItem): Size {
@@ -13,6 +13,7 @@ export function libItemSize(item: LibItem): Size {
 /** Can it be drawn? If not, a red box that says why takes its place (marks.ts). */
 export const drawable = (item: LibItem | undefined): boolean => !!item && item.width_mm > 0 && item.height_mm > 0;
 export const ductDrawable = (d: Duct): boolean => d.length_mm > 0 && d.width_mm > 0;
+export const railDrawable = (r: Rail): boolean => r.length_mm > 0;
 export const countDrawable = (g: Group): boolean => Number.isInteger(g.count) && g.count > 0;
 
 const keys = (list: (string | null | undefined)[]): Set<string> => new Set(list.filter((k): k is string => !!k));

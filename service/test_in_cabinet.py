@@ -32,7 +32,7 @@ def built(change=lambda r: None):
     r = copy.deepcopy(REQUEST)
     change(r)
     buf = io.StringIO()
-    dxf_in_cabinet.assemble(r["model"], r["library"], r["cabinet"], r["bom"], r["marks"]).write(buf)
+    dxf_in_cabinet.assemble(r["model"], r["library"], r["cabinet"], r["bom"], r["marks"], r.get("rails"), r.get("beside")).write(buf)
     buf.seek(0)
     doc = ezdxf.read(buf)
     assert not doc.audit().errors, "the DXF must be without errors"
@@ -108,7 +108,7 @@ assert counted[msp] == counted[panel] == {"EQ_relay": 1, "EQ_box": 1, "EQ_term":
 texts = {space: Counter(e.dxf.text for e in space.query("TEXT")) for space in (msp, panel)}
 assert texts[panel] == {"WIRE DUCT 60X60 MM": 1, "WIRE DUCT 40X60 MM": 1, "BOX": 1, "24VDC": 1}, f"the lamp hides the text of the top duct: {texts[panel]}"
 assert {"K1": 1, "X1": 1, "X3": 1, "200": 1, "550": 1, "800": 1, "WIRE DUCT 40X60 MM": 2}.items() <= texts[msp].items(), texts[msp]
-assert not panel.query("LINE"), "no sizes beside the small one"
+assert not panel.query('LINE[layer!="DIN_RAIL"]'), "no sizes beside the small one"
 print("OK: the panel inside is one block, and only the large one has tags and sizes")
 
 # 6) in front of the panel: the lamp and the switch hide what is behind them
@@ -189,6 +189,15 @@ for layer, thin in dxf_in_cabinet.THIN.items():
     assert layer in ("DOOR_PARTS", "SIDE_PARTS") or doc.layers.get(layer).dxf.lineweight == thin
 assert "DOOR_PARTS" not in doc.layers and "SIDE_PARTS" not in doc.layers, "only where there are some"
 print("OK: thin lines")
+
+# 11b) what people see of the DIN rails: on a layer of their own, on the large panel and in the plate view, at the same place
+def rail_lines(where):
+    return sorted(tuple(round(v, 2) for p in (e.dxf.start, e.dxf.end) for v in p.vec2) for e in where.query('LINE[layer=="DIN_RAIL"]'))
+assert len(rail_lines(msp)) > 4 and rail_lines(msp) == rail_lines(doc.blocks.get("PANEL")), "both panels have them"
+assert len(msp.query('LWPOLYLINE[layer=="DIN_RAIL"]')) == REQUEST["rails"].count("Z"), "and their slots"
+bare = built(lambda r: (no_parts(r), r.pop("rails")))
+assert "DIN_RAIL" not in bare.layers, "a layout without rails has no layer for them"
+print("OK: the DIN rails are on both panels")
 
 # 12) a size that nobody confirmed: longer dashes than the nuts, and the line that says so
 note = [e for e in msp.query("TEXT") if e.dxf.text == "LONG DASHES = SIZE NOT CONFIRMED"]

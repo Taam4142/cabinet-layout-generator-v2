@@ -67,6 +67,16 @@ export interface Duct {
   rot_deg: RotDeg;
 }
 
+/** A DIN rail under the parts of a row (rails.ts). Like a duct: its top left corner, and how long it is along its direction. 35 mm wide. */
+export interface Rail {
+  id: string;
+  x_mm: number;
+  y_mm: number;
+  length_mm: number;
+  /** 0 = flat, 90 = upright */
+  rot_deg: RotDeg;
+}
+
 export interface Element {
   id: string;
   /** Resolves against the equipment library. */
@@ -162,6 +172,8 @@ export interface LayoutModel {
   bom_extras?: BomExtra[];
   /** Typed in the parts list for what the shop cuts itself, for example who makes the wire ducts. The key says for which line (stock.ts). */
   bom_texts?: Record<string, BomText>;
+  /** DIN rails; optional. A layout from before 2027 has none until somebody adds them. */
+  rails?: Rail[];
   /** The cabinet the panel is built into; optional. Nothing on the panel depends on it. */
   cabinet?: LayoutCabinet;
 }

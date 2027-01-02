@@ -1,8 +1,8 @@
 /**
  * BOM (Bill of Materials) dialog. The top table is the deterministic parts count
  * from the layout (model/bom.ts): first the cabinet with all that is on it, then the panel. What the app
- * can't know about the cabinet's parts and the wire ducts, for example who makes them, people type right there.
- * The lengths of the ducts, and how to cut them, stand here and in no file: they are for checking. Below it,
+ * can't know about the cabinet's parts, the wire ducts and the DIN rails, for example who makes them, people type right there.
+ * The lengths of ducts and rails, and how to cut them, stand here and in no file: they are for checking. Below it,
  * "manual BOM-only items" (outlets, cables…) that aren't in the drawing but belong on the sheet. All BOM
  * data is human-entered — nothing invented (CLAUDE.md §0/§5).
  */
@@ -12,6 +12,7 @@ import { buildBom, itemNo, type BomRow } from "../model/bom";
 import { dropTyped, keepBoth, offersFor, takeOffers, takeWords, typedTwice, typeInBom, type BomField, type Twice } from "../model/cabinetBom";
 import { missingOptions } from "../model/cabinetOptions";
 import { piecesInWords, planInWords, spareMm } from "../model/cutting";
+import { addRails, rowsWithoutRail } from "../model/rails";
 import { stockLines, type StockLine } from "../model/stock";
 import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
 import { why } from "../lib/why";
@@ -46,6 +47,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
   const boxes = bom.rows.some((r) => r.fields?.length); // lines to type in
   useEffect(() => { if (boxes) void typedBefore().then((b) => { if (b) setBefore(b); }); }, [boxes]);
   const offers = useMemo(() => offersFor(model, bom.rows, before), [model, bom, before]);
+  const noRail = useMemo(() => rowsWithoutRail(model, library), [model, library]);
   const cuts = useMemo(() => new Map(stockLines(model).map((l) => [`stock:${l.key}`, l])), [model]);
   const [filled, setFilled] = useState<readonly string[]>([]); // rows that got them: somebody should look at these
   const [busy, setBusy] = useState(""); // what is being made
@@ -94,6 +96,12 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
         </div>
       )}
       {filled.length > 0 && !offers.length && <p className="bom-filled" role="status">The blue {filled.length === 1 ? "line has its" : "lines have their"} words from other projects. Look if they are right for this one.</p>}
+      {noRail > 0 && (
+        <div className="bom-offer no-rail">
+          <span>{noRail === 1 ? "1 row of parts has no DIN rail" : `${noRail} rows of parts have no DIN rail`}, so {noRail === 1 ? "it is" : "they are"} not in the list.</span>
+          <button type="button" onClick={() => set((m) => addRails(m, library))}>Add {noRail === 1 ? "the rail" : "the rails"}</button>
+        </div>
+      )}
       {bom.rows.length === 0 ? (
         <p className="bom-empty">Nothing yet — place equipment on the plate, or add a manual item below.</p>
       ) : (
@@ -162,7 +170,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
       <p className="bom-note">
         {cabinet ? "The app counts what is in the tab Cabinet and on the panel. " : "The app counts what is on the plate. "}
         {boxes && "In the boxes you can type your own words, for this project. An empty box gets the text of the app back. "}
-        {cuts.size > 0 && `The blue lengths are only in this window, not in the files and not on the share link. In each duct that is cut, ${spareMm(2)} mm stay free with two pieces and ${spareMm(3)} mm with more. `}
+        {cuts.size > 0 && `The blue lengths are only in this window, not in the files and not on the share link. In each duct and each rail that is cut, ${spareMm(2)} mm stay free with two pieces and ${spareMm(3)} mm with more. `}
         "-" = not entered (fill it in on the part). * = unconfirmed
         size estimate — verify against the datasheet before ordering.
       </p>

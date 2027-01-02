@@ -7,18 +7,19 @@
  *  - selectRow: everything sharing the anchor's DIN-rail line (one click grabs
  *    the whole run: elements, sets, and their text labels).
  *
- * Both pick up devices + labels only — wire ducts are deliberately excluded so a
- * sweep never accidentally drags the row frame.
+ * Wire ducts are deliberately excluded so a sweep never accidentally drags the row
+ * frame. A DIN rail belongs to its row; a sweep takes it only when all of it is inside.
  */
 import type { LayoutModel, Library } from "./types";
 import { rotatedFootprint } from "./geometry";
 import { drawable, libItemSize } from "./resolve";
 import { railOffsetWithinFootprint, SNAP_RAIL_MM } from "./align";
 import { groupLayout } from "./sets";
+import { isUpright, lineOf, railBox, railsIn } from "./railShape";
 import { marks } from "./marks";
 import { anchorHost } from "./edit";
 
-export type SelKind = "element" | "group" | "label";
+export type SelKind = "element" | "group" | "label" | "rail";
 export interface Sel {
   id: string;
   kind: SelKind;
@@ -42,6 +43,7 @@ function selectableBoxes(model: LayoutModel, library: Library): Array<Sel & { bo
   }
   // the red box of a mistake, so a sweep can also collect those
   for (const m of marks(model, library)) if (m.whole && m.kind !== "duct") out.push({ id: m.id, kind: m.kind, box: m.box });
+  for (const r of railsIn(model)) out.push({ id: r.id, kind: "rail", box: railBox(r) });
   for (const l of model.labels) {
     const host = anchorHost(model, l.anchor);
     if (!host) continue;
@@ -71,7 +73,7 @@ export function marqueeSelect(
   const mode: "window" | "crossing" = x2 >= x1 ? "window" : "crossing";
   const box: BBox = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
   return selectableBoxes(model, library)
-    .filter((s) => (mode === "window" ? contains(box, s.box) : intersects(box, s.box)))
+    .filter((s) => (mode === "window" ? contains(box, s.box) : intersects(box, s.box) && s.kind !== "rail"))
     .map(({ id, kind }) => ({ id, kind }));
 }
 
@@ -102,6 +104,7 @@ export function selectRow(model: LayoutModel, library: Library, anchor: Sel): Se
     const layout = groupLayout(g, library);
     if (layout && inBand(layout.railY)) out.push({ id: g.id, kind: "group" });
   }
+  for (const r of railsIn(model)) if (!isUpright(r.rot_deg) && inBand(lineOf(r).at)) out.push({ id: r.id, kind: "rail" });
   const hostIds = new Set(out.map((s) => s.id));
   for (const l of model.labels) {
     const ref = l.anchor.split(":")[1];

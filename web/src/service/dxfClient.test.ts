@@ -69,6 +69,14 @@ describe("what the DXF service answers, in words for people", () => {
       expect(asked()).toMatchObject({ scale: 1, cabinet, bom: [{ description: "WIRE DUCT 60X60 MM, 2 M", qty: 2 }], marks: [] });
       expect([link.download, link.click.mock.calls.length]).toEqual(["Pump_house.dxf", 1]);
     });
+    it("with DIN rails: a service that can't draw them yet must not leave them out without a word", async () => {
+      const m = { ...layout, rails: [{ id: "r", x_mm: 63, y_mm: 100, length_mm: 300, rot_deg: 0 }] }, old = service("BLOCK\n");
+      await expect(exportDxf(m, {}, "1:1")).rejects.toThrow("The DXF service can't draw the DIN rails yet: its new version is still starting. Try again in a few minutes.");
+      expect(old.link.click.mock.calls.length).toBe(0);
+      const { link } = service("LAYER\nDIN_RAIL\n");
+      await exportDxf(m, {}, "1:1");
+      expect(link.click.mock.calls.length).toBe(1);
+    });
     it("only the panel: as ever", async () => {
       const { link, asked } = service("BLOCK\n");
       await exportDxf(layout, {}, "1:100");
