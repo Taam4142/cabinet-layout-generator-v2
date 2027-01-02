@@ -160,6 +160,8 @@ export interface LayoutModel {
   display: DisplayPrefs;
   /** Manual BOM-only lines (cabinet, name plates, fans…); optional. */
   bom_extras?: BomExtra[];
+  /** Typed in the parts list for what the shop cuts itself, for example who makes the wire ducts. The key says for which line (stock.ts). */
+  bom_texts?: Record<string, BomText>;
   /** The cabinet the panel is built into; optional. Nothing on the panel depends on it. */
   cabinet?: LayoutCabinet;
 }

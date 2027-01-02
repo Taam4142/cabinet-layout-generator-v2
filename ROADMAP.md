@@ -100,6 +100,13 @@ Built in 13 steps, for admins only until the last one.
   (admins, RISK_REVIEW R6-46).
 - ✅ **Step 13, for everybody** — DONE (2027-01-01): the whole team chooses cabinets and uses all of the above, only admins change the list. In the user guide and the README, with a picture and a video (RISK_REVIEW R6-47). Released as v1.1.0.
 
+## Wire ducts and DIN rails in the BOM — IN PROGRESS (from 2027-01-02)
+- ✅ **Step 1, wire ducts** — DONE (2027-01-02): one line for each size with how many pieces of 2 m to buy, how to cut them (only in the window of the BOM), and the lengths on
+  the plate (only on the screen). [docs/RISK_REVIEW.md](docs/RISK_REVIEW.md) R6-50.
+- **Step 2, DIN rails:** under the parts of each row, flat or upright, with a length that people can change; in all files and on the share link, and in the BOM in pieces of 1 m. A set that
+  stands upright has to run from top to bottom then: today its parts lie in one line.
+- **Step 3:** a part can say that it doesn't sit on a rail (a receptacle, a modem, a ground bar). The rail stops before it.
+
 ## Backlog (deferred, in rough priority order)
 
 ### What the real-use test found (2026-12-25) — ✅ DONE, one step by the engineer is left

@@ -16,7 +16,7 @@ const part = (kind: string, tag: string, more: Partial<DoorPart> = {}): DoorPart
 const layout = (cabinet: Partial<LayoutCabinet> = {}, more: Partial<LayoutModel> = {}): LayoutModel => {
   const drawing = exampleCabinet();
   delete drawing.geometry.drawn;
-  return { ...newModel("T", "tall_floor", null), ...more, cabinet: { drawing, ...cabinet } };
+  return { ...newModel("T", "tall_floor", null), ducts: [], ...more, cabinet: { drawing, ...cabinet } };
 };
 const device = (tag: string): Element => ({ id: tag, lib_key: "socket", tag, x_mm: 0, y_mm: 0, rot_deg: 0, gap_before_mm: 0, clearance_to_duct_mm: 0, group_id: null, locked: false });
 /** As it stands in the list. */
@@ -105,7 +105,7 @@ describe("the cabinet in the parts list", () => {
 
 describe("what somebody types in the list", () => {
   const red = () => layout({ parts: [part("lamp", "H1", { colour: "Red" }), part("lamp", "H2", { colour: "Green" })] });
-  const put = (m: LayoutModel, text: string, change: Parameters<typeof typeInBom>[2]): LayoutModel => ({ ...m, cabinet: typeInBom(m.cabinet!, rowOf(m, text), change) });
+  const put = (m: LayoutModel, text: string, change: Parameters<typeof typeInBom>[2]): LayoutModel => typeInBom(m, rowOf(m, text), change);
 
   it("stands in this line, and in no other one", () => {
     const m = put(put(red(), "RED", { manufacturer: " TEST & CO " }), "RED", { model: "L-22R" });
@@ -136,7 +136,7 @@ describe("what somebody types in the list", () => {
 
 describe("typed before, in other layouts", () => {
   const m = layout({ parts: [part("lamp", "H1", { colour: "Red" }), part("lamp", "H2", { colour: "Green" }), part("hmi", "HMI01", { brand: "IDEC", model: "HG1G" })], limit_switch: true });
-  const offers = (before: Parameters<typeof offersFor>[2], at = m) => offersFor(at.cabinet!, buildBom(at, LIB).rows, before), brief = (o: ReturnType<typeof offers>) => o.map((x) => [x.row.description, x.words]);
+  const offers = (before: Parameters<typeof offersFor>[2], at = m) => offersFor(at, buildBom(at, LIB).rows, before), brief = (o: ReturnType<typeof offers>) => o.map((x) => [x.row.description, x.words]);
 
   it("the newest words for the same line, and nothing for the others", () => {
     expect(brief(offers([{ "lamp Blue": { model: "B" } }, { "lamp Red": { manufacturer: "NEW", model: " R2 " } }, { "lamp Red": { manufacturer: "OLD", description: "X" }, "limit switch": { model: "SW" } }]))).toEqual([

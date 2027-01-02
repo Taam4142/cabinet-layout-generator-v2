@@ -1,15 +1,18 @@
 /**
  * BOM (Bill of Materials) dialog. The top table is the deterministic parts count
  * from the layout (model/bom.ts): first the cabinet with all that is on it, then the panel. What the app
- * can't know about the cabinet's parts, for example who makes the lamps, people type right there. Below it,
+ * can't know about the cabinet's parts and the wire ducts, for example who makes them, people type right there.
+ * The lengths of the ducts, and how to cut them, stand here and in no file: they are for checking. Below it,
  * "manual BOM-only items" (outlets, cables…) that aren't in the drawing but belong on the sheet. All BOM
  * data is human-entered — nothing invented (CLAUDE.md §0/§5).
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { LayoutModel, Library, BomExtra, BomText } from "../model/types";
 import { buildBom, itemNo, type BomRow } from "../model/bom";
 import { dropTyped, keepBoth, offersFor, takeOffers, takeWords, typedTwice, typeInBom, type BomField, type Twice } from "../model/cabinetBom";
 import { missingOptions } from "../model/cabinetOptions";
+import { piecesInWords, planInWords, spareMm } from "../model/cutting";
+import { stockLines, type StockLine } from "../model/stock";
 import { downloadBomCsv, downloadBomPdf, downloadBomXlsx } from "../export/inBrowser";
 import { why } from "../lib/why";
 import type { Paper } from "../render/page";
@@ -40,9 +43,10 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
   const [pictures] = usePictures(cabinet && (cabinet.lock || cabinet.master_key || cabinet.lamp) ? cabinet.drawing.id : undefined);
   const notDrawn = cabinet && pictures ? missingOptions({ ...cabinet, side: undefined }, pictures) : [];
   const [before, setBefore] = useState<Record<string, BomText>[]>([]); // typed in other layouts; no answer = nothing to offer
-  const counted = !!cabinet;
-  useEffect(() => { if (counted) void typedBefore().then((b) => { if (b) setBefore(b); }); }, [counted]);
-  const offers = useMemo(() => (cabinet ? offersFor(cabinet, bom.rows, before) : []), [cabinet, bom, before]);
+  const boxes = bom.rows.some((r) => r.fields?.length); // lines to type in
+  useEffect(() => { if (boxes) void typedBefore().then((b) => { if (b) setBefore(b); }); }, [boxes]);
+  const offers = useMemo(() => offersFor(model, bom.rows, before), [model, bom, before]);
+  const cuts = useMemo(() => new Map(stockLines(model).map((l) => [`stock:${l.key}`, l])), [model]);
   const [filled, setFilled] = useState<readonly string[]>([]); // rows that got them: somebody should look at these
   const [busy, setBusy] = useState(""); // what is being made
   const [problem, setProblem] = useState("");
@@ -53,7 +57,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
   const patchExtra = (id: string, p: Partial<BomExtra>) =>
     onChangeExtras((all) => all.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const removeExtra = (id: string) => onChangeExtras((all) => all.filter((x) => x.id !== id));
-  const type = (row: BomRow, change: BomText) => set((m) => (m.cabinet ? { ...m, cabinet: typeInBom(m.cabinet, row, change) } : m));
+  const type = (row: BomRow, change: BomText) => set((m) => typeInBom(m, row, change));
 
   const download = async (what: string, make: () => void | Promise<void>) => {
     setBusy(what);
@@ -93,7 +97,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
       {bom.rows.length === 0 ? (
         <p className="bom-empty">Nothing yet — place equipment on the plate, or add a manual item below.</p>
       ) : (
-        <table className={`bom-table${cabinet ? " boxes" : ""}`}>
+        <table className={`bom-table${boxes ? " boxes" : ""}`}>
           <thead>
             <tr>
               <th>Item No.</th><th>Description</th><th>Manufacturer</th><th>Model</th><th className="num">Qty</th>
@@ -104,7 +108,15 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
             return rows.length > 0 && (
               <tbody key={group}>
                 {cabinet && <tr className="bom-group"><th colSpan={5} scope="rowgroup">{GROUPS[group]}</th></tr>}
-                {rows.map((r) => <Row key={r.key} row={r} filled={filled.includes(r.key)} onType={(change) => type(r, change)} />)}
+                {rows.map((r) => {
+                  const cut = cuts.get(r.key);
+                  return (
+                    <Fragment key={r.key}>
+                      <Row row={r} filled={filled.includes(r.key)} onType={(change) => type(r, change)} />
+                      {cut && <Lengths {...cut} />}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             );
           })}
@@ -118,7 +130,7 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
       <p className="bom-fields-head">
         Manual BOM-only items <span>{cabinet ? "(what is not in the drawing — outlets, cables…)" : "(not on the plate — cabinet, name plates, lamp, fans, outlets)"}</span>
       </p>
-      <table className={`bom-table bom-extras-table${cabinet ? " boxes" : ""}`}>
+      <table className={`bom-table bom-extras-table${boxes ? " boxes" : ""}`}>
         <thead>
           <tr>
             <th>Item No.</th><th>Description</th><th>Manufacturer</th><th>Model</th><th className="num">Qty</th><th />
@@ -148,8 +160,10 @@ export default function BomModal({ model, library, paper, set, onClose }: Props)
         </p>
       )}
       <p className="bom-note">
-        {cabinet && "The app counts what is in the tab Cabinet and on the panel. In the boxes you can type your own words, for this project. An empty box gets the text of the app back. "}
-        {cabinet ? "" : "Device rows are counted from the plate. "}"-" = not entered (fill it in on the part). * = unconfirmed
+        {cabinet ? "The app counts what is in the tab Cabinet and on the panel. " : "The app counts what is on the plate. "}
+        {boxes && "In the boxes you can type your own words, for this project. An empty box gets the text of the app back. "}
+        {cuts.size > 0 && `The blue lengths are only in this window, not in the files and not on the share link. In each duct that is cut, ${spareMm(2)} mm stay free with two pieces and ${spareMm(3)} mm with more. `}
+        "-" = not entered (fill it in on the part). * = unconfirmed
         size estimate — verify against the datasheet before ordering.
       </p>
     </Modal>
@@ -178,6 +192,21 @@ function Row({ row: r, filled, onType }: { row: BomRow; filled: boolean; onType:
   );
 }
 
+/** How long the pieces are and how to cut them, under the line. In no file. */
+function Lengths({ unit, cut }: StockLine) {
+  const m = unit / 1000, n = cut.pieces.length;
+  return (
+    <tr className="bom-cut">
+      <td />
+      <td colSpan={4}>
+        <b>{n === 1 ? "1 piece" : `${n} pieces`}:</b> {piecesInWords(cut)}
+        <ol>{planInWords(cut, unit).map((text) => <li key={text}>{text}</li>)}</ol>
+        {cut.tooLong.length > 0 && <p className="bom-joint">Longer than {m} m, so it needs a joint: {piecesInWords({ ...cut, pieces: cut.tooLong })}</p>}
+      </td>
+    </tr>
+  );
+}
+
 const inShort = (text: string) => (text.length > 60 ? `${text.slice(0, 58).trimEnd()}…` : text);
 
 /** Lines that somebody typed by hand, before the app could count them. Nothing goes away without a click. */
@@ -190,7 +219,7 @@ function TwiceBox({ twice, onTake, onRemove, onKeep }: { twice: Twice[]; onTake:
           const typed = inShort([extra.item_no, extra.description].filter((t) => t.trim()).join(" ") || extra.model), name = `“${typed}”`;
           return (
             <li key={extra.id}>
-              <span>You: {name} × {extra.qty}<br />App: “{inShort([itemNo(row), row.description].filter((t) => t !== "-").join(" "))}” × {row.qty}</span>
+              <span>You: {name} × {extra.qty}<br />App: “{inShort(row.description.startsWith(itemNo(row)) || itemNo(row) === "-" ? row.description : `${itemNo(row)} ${row.description}`)}” × {row.qty}</span>
               <span className="bom-twice-do">
                 {!!row.fields?.length && <button type="button" title="Your line goes, and its words stand in the line that the app counts" aria-label={`Use my words of ${name}`} onClick={() => onTake({ extra, row })}>Use my words</button>}
                 <button type="button" title="Your line goes" aria-label={`Remove my line ${name}`} onClick={() => onRemove(extra.id)}>Remove mine</button>

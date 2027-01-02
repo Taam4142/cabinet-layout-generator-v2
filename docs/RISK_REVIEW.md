@@ -1216,3 +1216,14 @@ Until now everything about cabinets asked `openCabinets`, and that asked for an 
 - **Changed in old drawings:** the text on a wire duct that is shorter than its text. Nothing else.
 - **Guard:** `depth`, `fanRoom`, `backKey`, `decimalComma`, `confirm` by `doorDrawing` and `cabinetBom`, `toSvg`, `test_build.py`. By hand in a browser: all checks as admin and as member, and ten new ones.
 - **Not tested:** the Back key of a real phone.
+
+## R6-50. Wire ducts in the BOM — ✅ DONE (2027-01-02)
+- **Adding up the lengths orders too few.** Nine pieces of together 5570 mm are three ducts of 2 m by adding, but then two of them have only 35 mm left for three cuts. And a rest that is too
+  short for the next piece is lost, because nobody joins two short ones. So `model/cutting.ts` works out how to cut: first-fit from the longest, and only if that could be one too many, all ways, with a limit of 20,000 tries.
+  At the limit it can say too many, never too few.
+- **Lengths on paper:** nobody wants them there. They are not in the rows of the BOM (`model/stock.ts` has them, `BomModal.tsx` and `FabricStage.tsx` ask for them), and a test looks for them in every file.
+- **Counted twice:** people typed ducts by hand before. `typedTwice` finds those lines, and a person decides.
+- **Typed words** are in `LayoutModel.bom_texts`, not at the cabinet: a layout can have none. An older version of the app keeps them and doesn't show them.
+- **Changed in old layouts:** the BOM has one line more for each size of duct. The drawing is the same.
+- **A duct longer than 2 m** counts as whole ones and a rest, and the window says that it needs a joint.
+- **Guard:** `cutting`, `stock`, `cabinetBom`, `bomWordsStore`, `cabinetDxf.example.json` (the DXF service builds it, too).

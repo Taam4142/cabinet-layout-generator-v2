@@ -253,6 +253,7 @@
         <li><b>Snap to borders:</b> with Align on, drag a duct toward a plate edge — it lands exactly on the border (all four sides).</li>
         <li><b>Row ducts auto-span:</b> a new <kbd>+ Wire duct (row)</kbd> automatically stretches between the left and right side ducts — no measuring.</li>
         <li><b>Another plate size:</b> type the width or height (nothing selected, on the right) and press <kbd>Enter</kbd>. The app asks if the ducts at the edge should follow. Parts stay where they are. The height stands at the left of the plate and the width below it, on the screen and in every file.</li>
+        <li><b>Lengths:</b> tick <kbd>Lengths</kbd> above the drawing, and each duct shows how long it is. Click a number to change it. The lengths are for checking: they are in no file and not on the share link.</li>
         <li><b>Re-fit any time:</b> select a row duct and press <kbd>Fit width</kbd> to re-span it exactly between the side ducts.</li>
         <li><b>Duct length</b> is the one shape you may drag to resize (grab a side handle); width snaps to the standard faces.</li>
       </ul>
@@ -390,6 +391,7 @@
       <ul>
         <li><kbd>BOM</kbd> in the toolbar counts every placed part — shop format: <b>ITEM NO. · DESCRIPTION · MANUFACTURER · MODEL · QTY</b>. Consecutive tags collapse to ranges (<code>B101-B112</code>); unentered fields print <code>-</code>.</li>
         <li><b>With a cabinet</b> the list starts with it and everything on its doors and sides. Lamps and buttons have one line for each colour. What the app can't know, for example who makes them, you type in the boxes of the list. If your team typed it in one of the last projects, the app offers it.</li>
+        <li><b>Wire ducts</b> are in the list, one line for each size. They are sold in 2 m, so the app works out how to cut them, and no piece is made of two short ones. In each duct 20 mm stay free with two pieces and 50 mm with more, for the saw. The <b>blue</b> text under the line says how long each piece is and how to cut. It is only in this window. Type who makes them into the boxes.</li>
         <li>Add <b>manual BOM-only rows</b> for items that are not in the drawing (outlets, cables; without a cabinet in the layout also the cabinet itself, name plates, lamp, fans). If a line may be counted twice, because you typed it by hand and the app counts it too, the list shows both and asks.</li>
         <li>Download it for <b>Excel</b>, as <b>CSV</b> for other programs (Excel would turn the tags <code>1-12</code> of a CSV into a date), or as a <b>PDF drawing sheet</b> — the BOM table laid out on the same framed title-block page as the layout. The exported DXF carries it too, as a <b>BOM layout tab</b>.</li>
       </ul>

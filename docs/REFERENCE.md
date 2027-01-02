@@ -137,6 +137,7 @@ cabinet-layout-generator-v2/
 │     │   doorParts (HMI, lamps … on its doors: add, move, snap, what is wrong) · doorHoles (holes and glass that the maker drew) ·
 │     │   specLines (text at the bottom right of that sheet; size and steel follow the cabinet) ·
 │     │   cabinetBom (the cabinet in the parts list: what is counted, what people typed for it, what may be counted twice) ·
+│     │   stock (wire ducts in the parts list, one line for each size) · cutting (how many to buy, and how to cut them) ·
 │     │   doorLetters (on a name plate, under a part) · hmi (operator panels and their sizes) · json (+ *.test.ts)
 │     ├─ render/                   toSvg.ts THE renderer (preview = PDF/PNG/SVG) · page.ts paper fit +
 │     │                            BOM pages · cabinetPages.ts (the panel in its cabinet, two sheets) · cabinetDxf.ts (the same for the DXF service:
